@@ -86,7 +86,7 @@ export function FactorDialog({kind, onClose}: DialogProps): ReactElement {
                     onSubmit={() => confirmation.mutate(setup.id)}
                     onCancel={onClose}
                 >
-                    <p>Scan this with your authenticator app, or enter the key by hand.</p>
+                    <p className="text-ink-soft">Scan this with your authenticator app, or enter the key by hand.</p>
                     {setup.uri !== undefined && <QrImage text={setup.uri} />}
                     {setup.secret !== undefined && <Snippet value={setup.secret} label="Copy key" />}
                     <Field label="Code from the app" hint="Six digits. A code works once.">

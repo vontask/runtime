@@ -11,7 +11,7 @@ import {DataTable, type Column} from "@/ui/data-table";
 import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions, Section} from "@/ui/page";
 import {createSlug} from "@/ui/slug";
 import {useToast} from "@/ui/toast";
 import {SearchField, Toolbar} from "@/ui/toolbar";
@@ -77,8 +77,9 @@ export function EnvironmentPanel(): ReactElement {
                     </Empty>
                 )
                 : (
-                    <Section title="In use" note="Every deployment goes to exactly one environment.">
-                        <Toolbar label="Environments" actions={create}>
+                    <>
+                        <PageActions>{create}</PageActions>
+                        <Toolbar label="Environments">
                             <SearchField
                                 label="Find an environment"
                                 placeholder="Name or slug"
@@ -107,7 +108,7 @@ export function EnvironmentPanel(): ReactElement {
                                 </>
                             ) : undefined}
                         />
-                    </Section>
+                    </>
                 )}
             {archived.length > 0 && (
                 <Section title="Archived">

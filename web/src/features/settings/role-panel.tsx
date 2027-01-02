@@ -9,9 +9,10 @@ import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
 import {DataTable} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
+import {Icon} from "@/ui/icon";
 import {Item} from "@/ui/menu";
 import {Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions, Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
 import {RoleDialog} from "./role-dialog";
@@ -39,12 +40,14 @@ export function RolePanel(): ReactElement {
 
     return (
         <>
+            <PageActions>
+                {manageable && (
+                    <Button tone="primary" icon="add" onClick={() => setCreatorOpen(true)}>New role</Button>
+                )}
+            </PageActions>
             <Section
                 title="Custom roles"
                 note="A role with exactly the permissions you choose. Changing one changes everyone who holds it."
-                actions={manageable && (
-                    <Button tone="primary" icon="add" onClick={() => setCreatorOpen(true)}>New role</Button>
-                )}
             >
                 {custom.length === 0
                     ? (
@@ -78,8 +81,13 @@ export function RolePanel(): ReactElement {
                                     label: "Allows",
                                     render: role => (
                                         <>
-                                            <details>
-                                                <summary className="cursor-pointer">
+                                            <details className="group">
+                                                <summary className="flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+                                                    <Icon
+                                                        name="down"
+                                                        size={12}
+                                                        className="-rotate-90 text-ink-mute group-open:rotate-0"
+                                                    />
                                                     {countNoun(role.permissions.length, "permission")}
                                                 </summary>
                                                 <span className="text-ink-soft">

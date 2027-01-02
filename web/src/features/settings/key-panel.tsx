@@ -4,12 +4,12 @@ import type {ReactElement} from "react";
 import type {Schema} from "@/api/client";
 import {keysQuery} from "@/api/queries";
 import {DataTable} from "@/ui/data-table";
-import {formatExact} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
 import {Status, type StatusTone} from "@/ui/status";
 
 type State = Schema<"MasterKey">["state"];
+
+const WHEN = new Intl.DateTimeFormat("en-AU", {dateStyle: "medium", timeStyle: "short"});
 
 const ROTATION_PERIOD = 10_000;
 
@@ -59,7 +59,7 @@ export function KeyPanel(): ReactElement {
     const legacy: string = describeUsage(unassigned);
 
     return (
-        <Section title="Master keys" note="They encrypt secrets and sign the audit log. Only their IDs are shown.">
+        <>
             {legacy !== "" && <Callout tone="warning">Not yet recorded against any key: {legacy}.</Callout>}
             <DataTable
                 label="Master keys"
@@ -75,10 +75,10 @@ export function KeyPanel(): ReactElement {
                             <>
                                 <code className="font-mono text-code break-all">{key.keyId}</code>
                                 {key.activatedAt !== undefined && (
-                                    <p className="text-note text-ink-mute">Activated {formatExact(key.activatedAt)}</p>
+                                    <p className="text-note text-ink-mute">Activated {WHEN.format(new Date(key.activatedAt))}</p>
                                 )}
                                 {key.retiredAt !== undefined && (
-                                    <p className="text-note text-ink-mute">Retired {formatExact(key.retiredAt)}</p>
+                                    <p className="text-note text-ink-mute">Retired {WHEN.format(new Date(key.retiredAt))}</p>
                                 )}
                             </>
                         ),
@@ -112,6 +112,6 @@ export function KeyPanel(): ReactElement {
                 <code className="font-mono text-code">runtime master-key activate</code> with its ID and a reason. Remove
                 the old key once it shows as Retired, and keep a copy while you keep database backups made before then.
             </p>
-        </Section>
+        </>
     );
 }

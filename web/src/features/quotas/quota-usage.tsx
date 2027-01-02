@@ -5,12 +5,13 @@ import type {ReactElement} from "react";
 import {api, unwrap, type Schema} from "@/api/client";
 import {membersQuery, tokensQuery} from "@/api/queries";
 import {useWorkspace, type Workspace} from "@/app/workspace";
+import {usePlaceName} from "@/features/access/place-name";
 import {Field, Select} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Callout} from "@/ui/notice";
 import {Section} from "@/ui/page";
 
-import {quotaPrincipal, quotaResourceLabel, quotaScope, quotaValue} from "./quota-text";
+import {quotaPrincipal, quotaResourceLabel, quotaValue} from "./quota-text";
 
 type QuotaPreview = Schema<"QuotaPreview">;
 
@@ -37,13 +38,10 @@ function previewQuery(workspaceId: string, target: PreviewTarget) {
     });
 }
 
-function describeScope(path: string): string {
-    return quotaScope(path) === "/" ? "Whole workspace" : path;
-}
-
 /** What is left at one place for one user or token, and which limit decides it. */
 export function QuotaUsage({scopes}: {readonly scopes: readonly Schema<"Scope">[]}): ReactElement {
     const workspace: Workspace = useWorkspace();
+    const placeName = usePlaceName();
     const rootScope = workspace.tree.root?.scope.id;
     const [scopeId, setPreviewScope] = useState<string | undefined>(rootScope);
     const [principal, setPreviewPrincipal] = useState("");
@@ -67,7 +65,7 @@ export function QuotaUsage({scopes}: {readonly scopes: readonly Schema<"Scope">[
                         >
                             {scopes.map(scope => (
                                 <option key={scope.id} value={scope.id}>
-                                    {describeScope(scope.path)}
+                                    {placeName(scope.id, scope.path)}
                                 </option>
                             ))}
                         </Select>
@@ -113,40 +111,48 @@ function PrincipalSelect({id, value, onChange}: PrincipalSelectProps): ReactElem
     );
 }
 
+/** Only what has a limit is listed, because the rest says nothing. */
 function PreviewTable({preview}: {readonly preview: QuotaPreview}): ReactElement {
-    return (
-        <Ledger label="Quota usage preview" columns={["Resource", "Where", "For", "Limit", "Used", "Remaining"]}>
-            {preview.resources.flatMap(usage => {
-                if (usage.limits.length === 0) {
-                    return [
-                        <tr key={usage.resource}>
-                            <Cell>{quotaResourceLabel(usage.resource)}</Cell>
-                            <Cell label="Where">{describeScope(preview.scopePath)}</Cell>
-                            <Cell label="For">
-                                {quotaPrincipal(preview.principalKind, preview.principalId, preview.principalName)}
-                            </Cell>
-                            <Cell label="Limit">No limit</Cell>
-                            <Cell label="Used" />
-                            <Cell label="Remaining" />
-                        </tr>,
-                    ];
-                }
+    const placeName = usePlaceName();
+    const limited = preview.resources.filter(({limits}) => limits.length > 0);
 
-                return usage.limits.map(limit => (
-                    <tr key={`${usage.resource}:${limit.quotaId}`}>
-                        <Cell>{quotaResourceLabel(usage.resource)}</Cell>
-                        <Cell label="Where">
-                            {describeScope(limit.scopePath)}
-                        </Cell>
-                        <Cell label="For">
-                            {quotaPrincipal(limit.principalKind, limit.principalId, limit.principalName)}
-                        </Cell>
-                        <Cell label="Limit">{quotaValue(usage.unit, limit.limit)}</Cell>
-                        <Cell label="Used">{quotaValue(usage.unit, limit.used)}</Cell>
-                        <Cell label="Remaining">{quotaValue(usage.unit, limit.remaining)}</Cell>
-                    </tr>
-                ));
-            })}
-        </Ledger>
+    return (
+        <>
+            {limited.length > 0 && (
+                <Ledger label="Quota usage preview" columns={["Resource", "Where", "For", "Used", "Remaining"]}>
+                    {limited.flatMap(usage => usage.limits.map(limit => (
+                        <tr key={`${usage.resource}:${limit.quotaId}`}>
+                            <Cell>{quotaResourceLabel(usage.resource)}</Cell>
+                            <Cell label="Where">{placeName(limit.scopeId, limit.scopePath)}</Cell>
+                            <Cell label="For">
+                                {quotaPrincipal(limit.principalKind, limit.principalId, limit.principalName)}
+                            </Cell>
+                            <Cell label="Used">
+                                {quotaValue(usage.unit, limit.used)} of {quotaValue(usage.unit, limit.limit)}
+                                <UsageBar used={limit.used} limit={limit.limit} />
+                            </Cell>
+                            <Cell label="Remaining">{quotaValue(usage.unit, limit.remaining)}</Cell>
+                        </tr>
+                    )))}
+                </Ledger>
+            )}
+            <p className="mt-2 text-ink-mute">
+                {limited.length === 0 ? "Nothing is limited here." : "Everything else has no limit."}
+            </p>
+        </>
+    );
+}
+
+/** The share of a limit that is taken. It turns amber when little is left. */
+function UsageBar({used, limit}: {readonly used: number; readonly limit: number}): ReactElement {
+    const share: number = limit === 0 ? 1 : Math.min(1, used / limit);
+
+    return (
+        <span aria-hidden="true" className="mt-1 block h-1 w-32 max-w-full rounded-xs bg-rule">
+            <span
+                className={`block h-full rounded-xs ${share >= 0.9 ? "bg-warn" : "bg-ink-mute"}`}
+                style={{width: `${share * 100}%`}}
+            />
+        </span>
     );
 }

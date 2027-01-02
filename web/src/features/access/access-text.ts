@@ -21,13 +21,15 @@ export function summarisePermissions(permissions: readonly Permission[]): string
 }
 
 /** One line that names the grant behind a reason, its origin, and whether it takes effect. */
-export function describeReason(reason: AccessReason): string {
+export function describeReason(reason: AccessReason, placeName?: string): string {
     const role = labelRole(reason.role, reason.roleName);
     const origin = reason.origin === "mapped" ? "from an identity provider's group" : "direct";
 
-    const place = reason.scope === undefined
-        ? "on this instance"
-        : reason.scope.kind === "root" ? "at the workspace root" : `on ${reason.scope.path || reason.scope.name}`;
+    const place = placeName !== undefined
+        ? `on ${placeName}`
+        : reason.scope === undefined
+            ? "on this instance"
+            : reason.scope.kind === "root" ? "at the workspace root" : `on ${reason.scope.path || reason.scope.name}`;
 
     const effect = reason.effect === "waiting"
         ? "waits for approval"

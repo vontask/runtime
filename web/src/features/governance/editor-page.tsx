@@ -84,7 +84,7 @@ function PolicyTrail(): ReactElement {
 }
 
 function RefusalPage({text}: {readonly text: string}): ReactElement {
-    return <Page title="Policy" trail={<PolicyTrail />}><p className="text-ink-soft">{text}</p></Page>;
+    return <Page title="Policy" crumbs={[<PolicyTrail key="policies" />]}><p className="text-ink-soft">{text}</p></Page>;
 }
 
 interface EditorProps {
@@ -197,7 +197,7 @@ function PolicyEditor({kind, policy}: EditorProps): ReactElement {
     return (
         <Page
             title={policy === undefined ? `Add ${label} policy` : `Edit ${label} policy`}
-            trail={<PolicyTrail />}
+            crumbs={[<PolicyTrail key="policies" />]}
             summary={kind === "loop"
                 ? "Decides what happens when files on running instances differ from what was published."
                 : "Says what counts as a credential, where the built-in detection misses one or is wrong."}

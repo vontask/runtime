@@ -12,12 +12,12 @@ import {DataTable} from "@/ui/data-table";
 import {Checkbox, Field, Input} from "@/ui/field";
 import {Item} from "@/ui/menu";
 import {Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {GrantDialog, type GrantSubject} from "./grant-dialog";
-import {GrantList} from "./grant-list";
+import {GrantList, RemoveRoleDialog, RevokeItems} from "./grant-list";
 import {InstanceSection, RequestSection} from "./instance-access";
 import {MappingSection} from "./mapping-section";
 
@@ -31,6 +31,7 @@ export function MemberPanel(): ReactElement {
     const [granting, setGrantSubject] = useState<GrantSubject>();
     const [removing, setRemovedMember] = useState<Member>();
     const [search, setSearchText] = useState("");
+    const [withdrawn, setWithdrawnGrant] = useState<Schema<"Grant">>();
     const failure: Error | null = members.error ?? grants.error;
 
     if (failure !== null) {
@@ -50,13 +51,13 @@ export function MemberPanel(): ReactElement {
     return (
         <>
             <RequestSection />
-            <Section title="People" note="A role applies to one application or group and everything inside it.">
-                <Toolbar
-                    label="Members"
-                    actions={can("access.manage") && (
+            <>
+                <PageActions>
+                    {can("access.manage") && (
                         <Button tone="primary" icon="add" onClick={() => setMemberOpen(true)}>Add member</Button>
                     )}
-                >
+                </PageActions>
+                <Toolbar label="Members">
                     <SearchField
                         label="Find a member"
                         placeholder="Name or email"
@@ -102,6 +103,11 @@ export function MemberPanel(): ReactElement {
                             >
                                 Give access
                             </Item>
+                            <RevokeItems
+                                grants={grants.data.filter(({subject}) => subject.kind === "user"
+                                    && subject.id === member.userId)}
+                                onRevoke={setWithdrawnGrant}
+                            />
                             {can("access.manage") && member.userId !== principal.id && (
                                 <Item danger icon="remove" onSelect={() => setRemovedMember(member)}>
                                     Remove from workspace
@@ -110,6 +116,9 @@ export function MemberPanel(): ReactElement {
                         </>
                     )}
                 />
+                {withdrawn !== undefined && (
+                    <RemoveRoleDialog grant={withdrawn} onClose={() => setWithdrawnGrant(undefined)} />
+                )}
                 {adding && (
                     <MemberDialog
                         onClose={() => setMemberOpen(false)}
@@ -127,7 +136,7 @@ export function MemberPanel(): ReactElement {
                 {removing !== undefined && (
                     <RemovalDialog member={removing} onClose={() => setRemovedMember(undefined)} />
                 )}
-            </Section>
+            </>
             <InstanceSection />
             <MappingSection />
         </>

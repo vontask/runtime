@@ -12,7 +12,7 @@ import {Field, Input} from "@/ui/field";
 import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
 import {checkHost, normaliseHost} from "./registry-host";
@@ -54,11 +54,8 @@ export function RegistryPanel(): ReactElement {
                 </Empty>
             )}
             {registries.length > 0 && (
-                <Section
-                    title="Saved sign-ins"
-                    note="Machines use these to pull images whose names start with the host."
-                    actions={create}
-                >
+                <>
+                    <PageActions>{create}</PageActions>
                     <DataTable
                         label="Image registries"
                         rows={registries}
@@ -109,7 +106,7 @@ export function RegistryPanel(): ReactElement {
                             ),
                         })}
                     />
-                </Section>
+                </>
             )}
             {intent?.kind === "create" && (
                 <CredentialDialog registry={undefined} known={registries.map(({host}) => host)} onClose={close} />

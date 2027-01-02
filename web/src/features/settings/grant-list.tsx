@@ -8,8 +8,8 @@ import {useWorkspace} from "@/app/workspace";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {countNoun} from "@/features/groups/group-text";
 import {describePath} from "@/features/scopes/place-field";
-import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
+import {Item} from "@/ui/menu";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
@@ -19,23 +19,7 @@ import {labelRole, nameRole} from "./roles";
 type Grant = Schema<"Grant">;
 
 export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactElement {
-    const {id, name, findScope, findEnvironment, can} = useWorkspace();
-    const client = useQueryClient();
-    const announce = useToast();
-    const [revoked, setRevokedGrant] = useState<Grant>();
-
-    const removal = useMutation({
-        mutationFn: (grantId: string) => settle(api.DELETE("/workspaces/{workspaceId}/grants/{grantId}", {
-            params: {path: {workspaceId: id, grantId}},
-        })),
-        onSuccess: () => setRevokedGrant(undefined),
-        onError: error => {
-            if (!needsApproval(error)) {
-                announce(error.message, true);
-            }
-        },
-        onSettled: () => client.invalidateQueries({queryKey: [id, "grant"]}),
-    });
+    const {name, findScope, findEnvironment, can} = useWorkspace();
 
     if (grants.length === 0) {
         return <p className="text-warn">No access yet</p>;
@@ -55,7 +39,7 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
                             {grant.warnings?.map(({permission, message}) => (
                                 <p key={permission} className="text-note text-ink-soft">{message}</p>
                             ))}
-                            <div className="flex min-h-7 items-center gap-x-2">
+                            <div className="flex min-h-6 items-center gap-x-2">
                                 <span className="min-w-0 text-ink-soft">
                                     <span className="mr-2 font-medium text-ink">{label}</span>
                                     {node === undefined
@@ -65,16 +49,6 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
                                         && `, ${findEnvironment(environmentId)?.name ?? "one environment"} only`}
                                     {mappingId !== undefined && ", from an identity provider's group"}
                                 </span>
-                                {editable && (
-                                    <Button
-                                        small
-                                        tone="quiet"
-                                        icon="close"
-                                        aria-label={`Remove the ${label} role`}
-                                        disabled={removal.isPending}
-                                        onClick={() => setRevokedGrant(grant)}
-                                    />
-                                )}
                             </div>
                             {node?.scope.kind === "group" && reachesIncluded(node) && (
                                 <EffectLine grant={grant} node={node} editable={editable} />
@@ -83,38 +57,88 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
                     );
                 })}
             </ul>
-            {revoked !== undefined && !needsApproval(removal.error) && (
-                <Dialog
-                    open
-                    title={`Remove ${labelRole(revoked.role, revoked.roleName)} from ${revoked.subject.name}?`}
-                    onClose={() => setRevokedGrant(undefined)}
-                >
-                    <Form
-                        action="Remove access"
-                        tone="danger"
-                        busy={removal.isPending}
-                        error={removal.error}
-                        onSubmit={() => removal.mutate(revoked.id)}
-                        onCancel={() => setRevokedGrant(undefined)}
-                    >
-                        <p>
-                            What this role allowed stops at once. Other roles they hold still apply, and you can give
-                            it again later.
-                        </p>
-                    </Form>
-                </Dialog>
-            )}
-            {needsApproval(removal.error) && removal.variables !== undefined && (
-                <ProposeDialog
-                    subject={{kind: "change", change: {action: "grant.delete", resourceId: removal.variables}}}
-                    refusal={removal.error}
-                    onClose={() => {
-                        removal.reset();
-                        setRevokedGrant(undefined);
-                    }}
-                />
-            )}
         </>
+    );
+}
+
+interface ItemsProps {
+    readonly grants: readonly Grant[];
+    readonly onRevoke: (grant: Grant) => void;
+}
+
+/** One entry of a row's menu for each role that can be taken away there. */
+export function RevokeItems({grants, onRevoke}: ItemsProps): ReactElement {
+    const {name, findScope, can} = useWorkspace();
+
+    return (
+        <>
+            {grants
+                .filter(({mappingId, scopeId, environmentId}) =>
+                    mappingId === undefined && can("access.manage", {scopeId, environmentId}))
+                .map(grant => {
+                    const node = findScope(grant.scopeId);
+
+                    return (
+                        <Item key={grant.id} danger icon="remove" onSelect={() => onRevoke(grant)}>
+                            Remove {labelRole(grant.role, grant.roleName)}
+                            {node !== undefined && ` on ${describePath(node, name).replace(/^All/, "all")}`}
+                        </Item>
+                    );
+                })}
+        </>
+    );
+}
+
+interface RemoveRoleProps {
+    readonly grant: Grant;
+    readonly onClose: () => void;
+}
+
+export function RemoveRoleDialog({grant, onClose}: RemoveRoleProps): ReactElement {
+    const {id} = useWorkspace();
+    const client = useQueryClient();
+    const announce = useToast();
+    const title = `Remove ${labelRole(grant.role, grant.roleName)} from ${grant.subject.name}?`;
+
+    const removal = useMutation({
+        mutationFn: () => settle(api.DELETE("/workspaces/{workspaceId}/grants/{grantId}", {
+            params: {path: {workspaceId: id, grantId: grant.id}},
+        })),
+        onSuccess: onClose,
+        onError: error => {
+            if (!needsApproval(error)) {
+                announce(error.message, true);
+            }
+        },
+        onSettled: () => client.invalidateQueries({queryKey: [id, "grant"]}),
+    });
+
+    if (needsApproval(removal.error)) {
+        return (
+            <ProposeDialog
+                subject={{kind: "change", change: {action: "grant.delete", resourceId: grant.id}}}
+                refusal={removal.error}
+                onClose={onClose}
+            />
+        );
+    }
+
+    return (
+        <Dialog open title={title} onClose={onClose}>
+            <Form
+                action="Remove access"
+                tone="danger"
+                busy={removal.isPending}
+                error={removal.error}
+                onSubmit={() => removal.mutate()}
+                onCancel={onClose}
+            >
+                <p>
+                    What this role allowed stops at once. Other roles they hold still apply, and you can give it again
+                    later.
+                </p>
+            </Form>
+        </Dialog>
     );
 }
 

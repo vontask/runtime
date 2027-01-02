@@ -12,7 +12,7 @@ import {Checkbox, Field, Input} from "@/ui/field";
 import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending, Refusal} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
@@ -65,12 +65,8 @@ export function ImportPanel(): ReactElement {
                 </Empty>
             )}
             {profiles.length > 0 && (
-                <Section
-                    title="Storage Runtime can read"
-                    note={"Anyone who may import in this workspace can read what these profiles reach. Runtime never "
-                        + "writes to this storage."}
-                    actions={create}
-                >
+                <>
+                    <PageActions>{create}</PageActions>
                     <DataTable
                         label="Import profiles"
                         rows={profiles}
@@ -118,7 +114,7 @@ export function ImportPanel(): ReactElement {
                             </>
                         )}
                     />
-                </Section>
+                </>
             )}
             {intent?.kind === "create" && <ProfileDialog profile={undefined} onClose={close} />}
             {intent?.kind === "change" && <ProfileDialog profile={intent.profile} onClose={close} />}

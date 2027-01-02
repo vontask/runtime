@@ -54,6 +54,18 @@ const VIEWS: Readonly<Record<string, PanelView>> = {
     account: AccountPanel,
 };
 
+/** What a page is for, below its title. */
+const SUMMARIES: Readonly<Record<string, string>> = {
+    environments: "Every deployment goes to exactly one environment.",
+    members: "A role applies to one application or group and everything inside it.",
+    policies: "The closest policy of a kind decides, together with every mandatory one above it.",
+    quotas: "Where several quotas apply, the one with the least room left decides.",
+    registries: "Machines use these to pull images whose names start with the host.",
+    imports: "Anyone who may import here can read what these profiles reach. Runtime never writes to this storage.",
+    providers: "For the whole installation. Workspace access is still given in each workspace.",
+    keys: "Master keys encrypt secrets and sign the audit log. Only their IDs are shown.",
+};
+
 export function SettingsPage(): ReactElement {
     const workspace: Workspace = useWorkspace();
     const {section = ""} = useParams({strict: false});
@@ -102,5 +114,5 @@ export function SettingsPage(): ReactElement {
         );
     }
 
-    return <Page title={topic.label}><View /></Page>;
+    return <Page title={topic.label} summary={SUMMARIES[section]}><View /></Page>;
 }

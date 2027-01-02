@@ -1,7 +1,7 @@
 import type {ReactElement} from "react";
 
 import {Button} from "@/ui/button";
-import {Snippet} from "@/ui/copy";
+import {Copy} from "@/ui/copy";
 
 interface CodeProps {
     readonly codes: readonly string[];
@@ -17,7 +17,13 @@ export function CodeList({codes, onDone}: CodeProps): ReactElement {
                     Keep these recovery codes somewhere safe, such as a password manager. Each one signs you in once if
                     you lose your second factor.
                 </p>
-                <Snippet value={codes.join("\n")} label="Copy recovery codes" />
+                <ul
+                    aria-label="Recovery codes"
+                    className="grid grid-cols-2 gap-x-6 gap-y-1.5 border-y border-rule py-3 font-mono text-code"
+                >
+                    {codes.map(code => <li key={code} className="break-all">{code}</li>)}
+                </ul>
+                <div><Copy shown value={codes.join("\n")} label="Copy recovery codes" /></div>
                 <p className="text-ink-soft">They are not shown again.</p>
             </div>
             <footer className="flex justify-end gap-2 border-t border-rule px-5 py-3">

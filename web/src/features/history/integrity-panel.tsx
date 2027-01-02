@@ -13,6 +13,7 @@ import {Choice, Field, Input} from "@/ui/field";
 import {formatExact, Moment} from "@/ui/moment";
 import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
 import {Section} from "@/ui/page";
+import {SettingRow, SettingsSection} from "@/ui/settings-layout";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
@@ -193,7 +194,7 @@ export function RetentionSection({chain, title = "Retention"}: RetentionProps): 
     const editable: boolean = chain === undefined || can("policy.manage");
 
     return (
-        <Section
+        <SettingsSection
             title={title}
             actions={editable && data !== undefined && (
                 <Button onClick={() => setEditorOpen(true)}>Change retention</Button>
@@ -202,25 +203,24 @@ export function RetentionSection({chain, title = "Retention"}: RetentionProps): 
             {error !== null && <Failure error={error} subject="the retention limit" retry={refetch} />}
             {data === undefined && error === null && <Pending rows={1} />}
             {data !== undefined && (
-                <p>
-                    {data.days === undefined
-                        ? "Every record is kept."
-                        : `Records are kept for ${count(data.days, "day")}, and then removed for good.`}
-                    {data.changedAt !== undefined && (
-                        <span className="text-ink-mute"> Changed {formatExact(data.changedAt)}.</span>
+                <SettingRow
+                    label="Records are kept"
+                    note={(
+                        <>
+                            {data.changedAt !== undefined && `Changed ${formatExact(data.changedAt)}. `}
+                            {data.pruned !== undefined && `Records up to ${
+                                data.pruned.sequence.toLocaleString("en-AU")
+                            } have been removed. The rest still verifies from there.`}
+                        </>
                     )}
-                    {data.pruned !== undefined && (
-                        <span className="text-ink-soft">
-                            {" "}Records up to {data.pruned.sequence.toLocaleString("en-AU")} have been removed.
-                            The rest still verifies from there.
-                        </span>
-                    )}
-                </p>
+                >
+                    <span>{data.days === undefined ? "For good" : `For ${count(data.days, "day")}`}</span>
+                </SettingRow>
             )}
             {editing && data !== undefined && (
                 <RetentionDialog chain={chain} days={data.days} onClose={() => setEditorOpen(false)} />
             )}
-        </Section>
+        </SettingsSection>
     );
 }
 

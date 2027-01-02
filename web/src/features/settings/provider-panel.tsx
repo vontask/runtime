@@ -6,13 +6,13 @@ import {api, isCode, settle, unwrap, type Schema} from "@/api/client";
 import {providersQuery, securityQuery} from "@/api/queries";
 import {Renewal} from "@/features/identity/renewal";
 import {Button} from "@/ui/button";
-import {Snippet} from "@/ui/copy";
+import {Snippet, writeClipboard} from "@/ui/copy";
 import {DataTable} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input} from "@/ui/field";
 import {Item} from "@/ui/menu";
 import {Empty, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
@@ -27,6 +27,7 @@ interface Task {
 
 export function ProviderPanel(): ReactElement {
     const providers = useQuery(providersQuery);
+    const announce = useToast();
     const security = useQuery(securityQuery);
     const [editing, setEditedProvider] = useState<Provider | "new">();
     const [pending, setPendingTask] = useState<Task>();
@@ -53,11 +54,8 @@ export function ProviderPanel(): ReactElement {
                 </Empty>
             )}
             {providers.data !== undefined && providers.data.items.length > 0 && (
-                <Section
-                    title="For the whole installation"
-                    note="Workspace access is still given in each workspace."
-                    actions={add}
-                >
+                <>
+                    <PageActions>{add}</PageActions>
                     <DataTable
                         label="Identity providers"
                         rows={providers.data.items}
@@ -94,16 +92,16 @@ export function ProviderPanel(): ReactElement {
                                 label: "New people",
                                 render: ({provision}) => provision ? "Get an account" : "Must link it first",
                             },
-                            {
-                                key: "redirect",
-                                label: "Redirect address",
-                                render: ({name, callbackUrl}) => (
-                                    <Snippet value={callbackUrl} label={`Copy the redirect address for ${name}`} />
-                                ),
-                            },
                         ]}
                         menu={provider => (
                             <>
+                                <Item
+                                    icon="copy"
+                                    onSelect={() => void writeClipboard(provider.callbackUrl)
+                                        .then(() => announce("Redirect address copied"))}
+                                >
+                                    Copy redirect address
+                                </Item>
                                 <Item disabled={stale} onSelect={() => setEditedProvider(provider)}>Edit</Item>
                                 <Item
                                     disabled={stale}
@@ -125,7 +123,7 @@ export function ProviderPanel(): ReactElement {
                             </>
                         )}
                     />
-                </Section>
+                </>
             )}
             {editing !== undefined && (
                 <ProviderDialog

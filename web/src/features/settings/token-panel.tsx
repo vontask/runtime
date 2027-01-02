@@ -12,12 +12,13 @@ import {DataTable} from "@/ui/data-table";
 import {Field, Input, Select, Textarea} from "@/ui/field";
 import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
+import {PageActions} from "@/ui/page";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {useToast} from "@/ui/toast";
 import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {GrantDialog, type GrantSubject} from "./grant-dialog";
-import {GrantList} from "./grant-list";
+import {GrantList, RemoveRoleDialog, RevokeItems} from "./grant-list";
 
 type Token = Schema<"Token">;
 
@@ -37,6 +38,7 @@ export function TokenPanel(): ReactElement {
     const [creating, setCreatorOpen] = useState(false);
     const [granting, setGrantSubject] = useState<GrantSubject>();
     const [revoking, setRevokedToken] = useState<Token>();
+    const [withdrawn, setWithdrawnGrant] = useState<Schema<"Grant">>();
 
     const [search, setSearchText] = useState("");
 
@@ -56,7 +58,8 @@ export function TokenPanel(): ReactElement {
             )}
             {tokens.data !== undefined && tokens.data.length > 0 && (
                 <>
-                    <Toolbar label="API tokens" actions={create}>
+                    <PageActions>{create}</PageActions>
+                    <Toolbar label="API tokens">
                         <SearchField
                             label="Find a token"
                             placeholder="Token or owner"
@@ -128,11 +131,19 @@ export function TokenPanel(): ReactElement {
                                         Give access
                                     </Item>
                                 )}
+                                <RevokeItems
+                                    grants={grants.data?.filter(({subject}) => subject.kind === "token"
+                                        && subject.id === token.id) ?? []}
+                                    onRevoke={setWithdrawnGrant}
+                                />
                                 <Item danger icon="remove" onSelect={() => setRevokedToken(token)}>Revoke</Item>
                             </>
                         )}
                     />
                 </>
+            )}
+            {withdrawn !== undefined && (
+                <RemoveRoleDialog grant={withdrawn} onClose={() => setWithdrawnGrant(undefined)} />
             )}
             {creating && (
                 <CreateDialog

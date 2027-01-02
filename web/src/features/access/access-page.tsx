@@ -35,6 +35,7 @@ export function AccessPage(): ReactElement {
     const manages: boolean = holds("access.manage") || holds("audit.read");
     const [filters, setFilters] = useState<FilterState>(EMPTY_FILTER);
     const [bulkOpen, setBulkOpen] = useState(false);
+    const [search, setSearchText] = useState("");
     const filter = toFilter(filters);
 
     const members = useQuery({...membersQuery(id), enabled: holds("access.manage")});
@@ -102,6 +103,8 @@ export function AccessPage(): ReactElement {
             <AccessFilters
                 value={filters}
                 self={self}
+                search={search}
+                onSearch={setSearchText}
                 onChange={next => setFilters(next)}
                 members={holds("access.manage") ? members.data ?? [] : []}
                 roles={roles.data?.items.filter(item => item.role === "custom") ?? []}
@@ -110,7 +113,7 @@ export function AccessPage(): ReactElement {
                 environments={environments.map(item => ({id: item.id, name: item.name}))}
             />
             {self || manages ? (
-                <section className="mt-6" aria-label="Findings">
+                <section aria-label="Findings">
                     {active.error !== null && (
                         <Failure
                             error={active.error}
@@ -126,7 +129,7 @@ export function AccessPage(): ReactElement {
                                 : "Change or clear the filters to see more."}
                         </Empty>
                     )}
-                    {items.length > 0 && <FindingsTable items={items} />}
+                    {items.length > 0 && <FindingsTable items={items} search={search} />}
                     {active.data !== undefined && active.data.pages.some(page => page.incomplete) && (
                         <p className="mt-3 text-note text-warn">
                             Some access is outside what you may inspect, or includes names you cannot see.
