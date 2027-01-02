@@ -7,7 +7,7 @@ import {api, type Schema, unwrap} from "@/api/client";
 import {panelImportItemsQuery, panelImportQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
-import {Field, Select} from "@/ui/field";
+import {Select} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
@@ -96,7 +96,7 @@ export function PanelImportPage(): ReactElement {
             crumbs={[]}
             summary={(
                 <>
-                    <Status tone={importTone(plan.state)}>{plan.state}</Status>
+                    <Status tone={importTone(plan.state)}><span className="capitalize">{plan.state}</span></Status>
                     {plan.dryRun && (
                         <span className="ml-2 text-ink-mute">Preview only. Nothing was created.</span>
                     )}
@@ -176,38 +176,29 @@ export function PanelImportPage(): ReactElement {
             <Section
                 title="Items"
                 note="Values and credentials are never shown."
-                actions={(
-                    <div className="w-52">
-                        <Field label="Status">
-                            {links => (
-                                <Select
-                                    {...links}
-                                    value={status}
-                                    onChange={event => setStatus(event.target.value as typeof status)}
-                                >
-                                    <option value="all">Every status</option>
-                                    <option value="planned">Planned</option>
-                                    <option value="applied">Applied</option>
-                                    <option value="skipped">Skipped</option>
-                                    <option value="unsupported">Unsupported</option>
-                                    <option value="failed">Failed</option>
-                                </Select>
-                            )}
-                        </Field>
-                    </div>
-                )}
             >
                 {items.error !== null && items.data === undefined && (
                     <Failure error={items.error} subject="the import items" retry={items.refetch} />
                 )}
                 {items.data === undefined && items.error === null && <Pending rows={6} />}
+                <Toolbar label="Items">
+                    {all.length > 5 && <SearchField label="Search items" value={search} onChange={setSearch} />}
+                    <Select
+                        aria-label="Status"
+                        className="max-w-40"
+                        value={status}
+                        onChange={event => setStatus(event.target.value as typeof status)}
+                    >
+                        <option value="all">Every status</option>
+                        <option value="planned">Planned</option>
+                        <option value="applied">Applied</option>
+                        <option value="skipped">Skipped</option>
+                        <option value="unsupported">Unsupported</option>
+                        <option value="failed">Failed</option>
+                    </Select>
+                </Toolbar>
                 {items.data !== undefined && visible.length === 0 && (
                     <p className="py-6 text-ink-soft">No item matches.</p>
-                )}
-                {all.length > 5 && (
-                    <Toolbar label="Items">
-                        <SearchField label="Search items" value={search} onChange={setSearch} />
-                    </Toolbar>
                 )}
                 {visible.length > 0 && (
                     <Ledger
@@ -234,7 +225,7 @@ export function PanelImportPage(): ReactElement {
                                 </Cell>
                                 <Cell label="Action">{item.action}</Cell>
                                 <Cell label="Status">
-                                    <Status tone={itemTone(item.status)}>{item.status}</Status>
+                                    <Status tone={itemTone(item.status)}><span className="capitalize">{item.status}</span></Status>
                                 </Cell>
                                 <Cell label="Becomes">
                                     {item.targetKind === "" ? "—" : item.targetKind}

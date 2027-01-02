@@ -89,3 +89,47 @@ export function findProblem(draft: SettingsDraft): string | undefined {
 export function isActive(run: Run | undefined): boolean {
     return run?.state === "queued" || run?.state === "running";
 }
+
+type Destination = Schema<"RecoveryOverview">["destinations"][number];
+
+const HOUR = 3_600_000;
+
+/** Whether the copy at one destination can be relied on at the given time. */
+export function assessCopy({lastRun, lastSuccessAt}: Destination, overdueHours: number, now: number): Label {
+    if (lastRun !== undefined && isActive(lastRun)) {
+        return STATES[lastRun.state];
+    }
+
+    if (lastRun?.state === "failed") {
+        return {tone: "failed", text: "Last attempt failed"};
+    }
+
+    if (lastSuccessAt === undefined) {
+        return {tone: "warning", text: "No copy yet"};
+    }
+
+    return now - Date.parse(lastSuccessAt) > overdueHours * HOUR
+        ? {tone: "warning", text: "Overdue"}
+        : {tone: "settled", text: "Healthy"};
+}
+
+/** One answer for the whole installation, worst first. */
+export function assessBackups(overview: Schema<"RecoveryOverview">): Label {
+    const {settings: {mode}, destinations, overdue} = overview;
+
+    if (mode === "disabled") {
+        return {tone: "idle", text: "Off"};
+    }
+
+    if (destinations.some(({lastRun}) => lastRun?.state === "failed")) {
+        return {tone: "failed", text: "A destination is failing"};
+    }
+
+    if (overdue) {
+        return {tone: "warning", text: "Overdue"};
+    }
+
+    return destinations.some(({lastSuccessAt}) => lastSuccessAt !== undefined)
+        ? {tone: "settled", text: "Healthy"}
+        : {tone: "warning", text: "No backup yet"};
+}

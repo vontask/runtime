@@ -1,5 +1,5 @@
 import {useMutation, useQuery} from "@tanstack/react-query";
-import {Link, useNavigate, useParams} from "@tanstack/react-router";
+import {useNavigate, useParams} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -227,7 +227,7 @@ function VersionSection({activation, canManage}: VersionSectionProps): ReactElem
 }
 
 function ActivationDetail({activation}: {readonly activation: Schema<"ExtensionActivation">}): ReactElement {
-    const {id, slug, can, findScope} = useWorkspace();
+    const {id, can, findScope} = useWorkspace();
     const refresh = useActivationRefresh(id);
     const announce = useToast();
     const [removing, setRemoving] = useState(false);
@@ -291,11 +291,7 @@ function ActivationDetail({activation}: {readonly activation: Schema<"ExtensionA
     return (
         <Page
             title={manifest.name}
-            crumbs={[
-                <Link key="plugins" to="/$workspace/extensions" params={{workspace: slug}} className="hover:underline">
-                    Plugins
-                </Link>,
-            ]}
+            crumbs={[]}
             summary={(
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <Status tone={tone}>{stateLabel(activation.state)}</Status>
