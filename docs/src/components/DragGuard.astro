@@ -1,0 +1,18 @@
+---
+---
+
+{/* Selected text, images, and navigation are not draggable. Links in the content and form fields keep their behaviour. */}
+<script>
+    const chrome = "header, .sidebar-pane, .right-sidebar-container, .pagination-links, button, summary";
+
+    document.addEventListener("dragstart", (event) => {
+        const target = event.target as Node;
+
+        if (
+            target.nodeType === Node.TEXT_NODE
+            || (target instanceof Element && (target.closest(chrome) || target.matches("img, svg")))
+        ) {
+            event.preventDefault();
+        }
+    });
+</script>

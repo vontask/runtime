@@ -181,7 +181,7 @@ importers:
       '@fontsource-variable/familjen-grotesk':
         specifier: 6.0.2
         version: 6.0.2
-      '@fontsource/commit-mono':
+      '@fontsource/cascadia-mono':
         specifier: 6.0.2
         version: 6.0.2
       '@pagefind/default-ui':
@@ -523,8 +523,8 @@ packages:
   '@fontsource-variable/familjen-grotesk@6.0.2':
     resolution: {integrity: sha512-zdGCF6EFzxudQ8B2WLKxFxEAime88IHdaJTjSKi1oEeHLFqutEDnVpLfDEnvfxgp9YdArVt8jwM51oJBEBbopQ==}
 
-  '@fontsource/commit-mono@6.0.2':
-    resolution: {integrity: sha512-YkGbEbsTkgp0yVVdd/WEZyuRqd1BsGbexcliKmYjM++5wuMxynq32tZPHuKYnMlncPWDMZZgovWFMu+AgVLLFw==}
+  '@fontsource/cascadia-mono@6.0.2':
+    resolution: {integrity: sha512-LQf7TiGso5itqs2q2CoBEPcMQVzmeMFa5v3tVVTqk/ZyPECXWQ7HHCwiTzntiKLaq3nlD5KN58UNNT/koNiRlA==}
 
   '@humanwhocodes/momoa@2.0.4':
     resolution: {integrity: sha512-RE815I4arJFtt+FVeU1Tgp9/Xvecacji8w/V6XtXsWWH/wz/eNkNbhb+ny/+PlVZjV0rxQpRSQKNKE3lcktHEA==}
@@ -2614,7 +2614,7 @@ snapshots:
 
   '@fontsource-variable/familjen-grotesk@6.0.2': {}
 
-  '@fontsource/commit-mono@6.0.2': {}
+  '@fontsource/cascadia-mono@6.0.2': {}
 
   '@humanwhocodes/momoa@2.0.4': {}
 

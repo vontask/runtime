@@ -1,0 +1,60 @@
+---
+import Default from "@astrojs/starlight/components/Sidebar.astro";
+---
+
+<Default><slot /></Default>
+
+{/* Starlight keeps open groups for one browser tab. This keeps the reader's choice between visits as well. */}
+<script is:inline>
+    (() => {
+        const storageKey = "runtime-docs-sidebar";
+        const pane = document.getElementById("starlight__sidebar");
+
+        if (!pane) {
+            return;
+        }
+
+        const groupKey = (group) => {
+            const names = [];
+
+            for (let node = group; node && node !== pane; node = node.parentElement) {
+                if (node.tagName === "DETAILS") {
+                    names.unshift(node.querySelector("summary .group-label")?.textContent.trim() ?? "");
+                }
+            }
+
+            return names.join("/");
+        };
+        const readChoices = () => {
+            try {
+                return JSON.parse(localStorage.getItem(storageKey)) ?? {};
+            } catch {
+                return {};
+            }
+        };
+        const choices = readChoices();
+
+        for (const group of pane.querySelectorAll("details")) {
+            const choice = choices[groupKey(group)];
+
+            if (typeof choice === "boolean" && !group.querySelector('[aria-current="page"]')) {
+                group.open = choice;
+            }
+        }
+
+        pane.addEventListener("click", (event) => {
+            const group = event.target.closest?.("summary")?.parentElement;
+
+            if (!group) {
+                return;
+            }
+
+            try {
+                // The click has not toggled the group yet.
+                localStorage.setItem(storageKey, JSON.stringify({ ...readChoices(), [groupKey(group)]: !group.open }));
+            } catch {
+                // Without storage the choice lasts until the tab closes.
+            }
+        });
+    })();
+</script>

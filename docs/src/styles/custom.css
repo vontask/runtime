@@ -1,12 +1,12 @@
 @import "@fontsource-variable/familjen-grotesk/index.css";
-@import "@fontsource/commit-mono/400.css";
-@import "@fontsource/commit-mono/700.css";
+@import "@fontsource/cascadia-mono/400.css";
+@import "@fontsource/cascadia-mono/600.css";
 @import "./landing.css";
 @import "./diagrams.css";
 
 /*
  * Colours, type, and spacing follow the Vontask website: neutral near-black surfaces, azure as the
- * only accent, Familjen Grotesk for text, and Commit Mono for text a person would type or compare.
+ * only accent, Familjen Grotesk for text, and Cascadia Mono for code, commands, and technical values only.
  */
 :root[data-theme="dark"] {
     --paper: #08090b;
@@ -163,7 +163,7 @@
 
 :root {
     --sl-font: "Familjen Grotesk Variable", "Familjen Fallback", system-ui, sans-serif;
-    --sl-font-mono: "Commit Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sl-font-mono: "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --sl-text-base: 1.0625rem;
     --sl-line-height: 1.7;
     --sl-line-height-headings: 1.2;
@@ -425,16 +425,30 @@ site-search button[data-open-modal]:enabled {
     color: var(--ink);
 }
 
+.sidebar a:hover {
+    background: var(--ground);
+}
+
 .sidebar a[aria-current="page"],
 .sidebar a[aria-current="page"]:hover {
-    background: var(--ground);
+    background: var(--azure-tint);
+    box-shadow: inset 2px 0 0 var(--accent-strong);
     color: var(--ink);
-    font-weight: 550;
+    font-weight: 600;
 }
 
 .sidebar summary {
-    padding: 0.3rem 0.75rem 0.3rem 0;
+    padding: 0.35rem 0.5rem;
     border-radius: 4px;
+}
+
+.sidebar summary:hover {
+    background: var(--ground);
+}
+
+.sidebar details details > summary .large {
+    color: var(--soft);
+    font-weight: 550;
 }
 
 .sidebar .large {
@@ -484,12 +498,9 @@ site-search button[data-open-modal]:enabled {
     align-items: center;
     gap: 0.5rem;
     color: var(--muted);
-    font-family: var(--sl-font-mono);
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.04em;
+    font-size: 0.8125rem;
+    font-weight: 550;
     line-height: 1;
-    text-transform: uppercase;
 }
 
 .page-status::before {
@@ -679,6 +690,16 @@ site-search button[data-open-modal]:enabled {
     background: color-mix(in srgb, var(--ground) 55%, transparent);
 }
 
+.sl-markdown-content tbody tr:hover td {
+    background: var(--azure-tint);
+}
+
+/* Tabs mark the selected one with the full azure. */
+starlight-tabs [role="tab"][aria-selected="true"] {
+    border-color: var(--accent-strong);
+    color: var(--ink);
+}
+
 .sl-markdown-content :not(.sl-heading-wrapper) + .sl-heading-wrapper.level-h2 {
     margin-top: 2.75rem;
 }
@@ -777,9 +798,14 @@ site-search button[data-open-modal]:enabled {
     color: var(--muted);
 }
 
-.right-sidebar a:hover,
+.right-sidebar a:hover {
+    color: var(--ink);
+}
+
 .right-sidebar a[aria-current="true"] {
     color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--accent-strong);
 }
 
 .right-sidebar h2 {
@@ -991,4 +1017,47 @@ site-search mark {
 :root[data-theme] .sl-openapi-example div.expressive-code .frame pre {
     border-color: var(--rule);
     background: var(--code-bg);
+}
+
+/* Scrollbars stay out of the way until they are needed. */
+
+* {
+    scrollbar-color: var(--raised) transparent;
+    scrollbar-width: thin;
+}
+
+*:hover {
+    scrollbar-color: var(--edge) transparent;
+}
+
+/* Only content is selectable. Controls and navigation are not, so a stray drag does not highlight them. */
+
+header.header,
+.sidebar-pane,
+.right-sidebar-container,
+mobile-starlight-toc summary,
+button,
+summary,
+[role="tablist"],
+.pagination-links,
+.page-status,
+.button {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+img,
+svg,
+header.header a,
+.sidebar-pane a,
+.right-sidebar a,
+.pagination-links a {
+    -webkit-user-drag: none;
+}
+
+@media print {
+    .pagination-links,
+    .version-notice {
+        display: none;
+    }
 }

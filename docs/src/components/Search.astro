@@ -104,9 +104,26 @@ if (project.trailingSlash === 'never') dataAttributes['data-strip-trailing-slash
 				window.removeEventListener('click', onClick);
 			});
 
+			// The arrow keys move between the search field and its results.
+			dialog.addEventListener('keydown', (e) => {
+				if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+
+				const stops = [...dialog.querySelectorAll<HTMLElement>('input, .pagefind-ui__result-link')];
+				const index = stops.indexOf(document.activeElement as HTMLElement);
+				const next = stops[index + (e.key === 'ArrowDown' ? 1 : -1)];
+
+				if (index < 0 || !next) return;
+
+				e.preventDefault();
+				next.focus();
+			});
+
 			// Listen for `ctrl + k` and `cmd + k` keyboard shortcuts.
 			window.addEventListener('keydown', (e) => {
-				if ((e.metaKey === true || e.ctrlKey === true) && e.key === 'k') {
+				const typing = (e.target as Element).closest?.('input, textarea, select, [contenteditable]');
+				const slash = e.key === '/' && !typing && !dialog.open;
+
+				if (slash || ((e.metaKey === true || e.ctrlKey === true) && e.key === 'k')) {
 					dialog.open ? closeModal() : openModal();
 					e.preventDefault();
 				}

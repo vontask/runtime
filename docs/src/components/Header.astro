@@ -5,6 +5,7 @@ import Search from "virtual:starlight/components/Search";
 import SiteTitle from "virtual:starlight/components/SiteTitle";
 import ThemeSelect from "virtual:starlight/components/ThemeSelect";
 import BackLink from "./BackLink.astro";
+import DragGuard from "./DragGuard.astro";
 import VersionSwitcher from "./VersionSwitcher.astro";
 
 const shouldRenderSearch =
@@ -20,6 +21,7 @@ const shouldRenderSearch =
         <ThemeSelect />
     </div>
 </div>
+<DragGuard />
 
 <style>
     @layer starlight.core {
