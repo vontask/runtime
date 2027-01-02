@@ -140,7 +140,7 @@ function GettingStarted({agents, revision}: StartProps): ReactElement {
     );
 }
 
-const CONCERN_LINK = "underline decoration-edge underline-offset-3 hover:decoration-ink";
+const CONCERN_LINK = "font-medium decoration-edge underline-offset-3 hover:underline";
 
 /** The title leads to what it is about: a deployment, one instance, or the list of the instances concerned. */
 function ConcernTitle({concern: {title, subject}}: {readonly concern: Concern}): ReactElement {

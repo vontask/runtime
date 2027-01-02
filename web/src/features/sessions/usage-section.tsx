@@ -10,7 +10,7 @@ import type {LimitName} from "@/features/configuration/workload-drafts";
 import {formatLimit} from "@/features/configuration/workload-limits";
 import {formatCores} from "@/features/fleet/capacity-bar";
 import {ResourceChart, type ChartPoint} from "@/features/monitoring/resource-chart";
-import {Choice} from "@/ui/field";
+import {Choice, Select} from "@/ui/field";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
@@ -123,7 +123,17 @@ export function UsageSection({instance, terms: {workload, pending, readable}}: S
         <Section title="Usage">
             <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Choice label="Period" value={hours} options={RANGES} onChange={setPeriodHours} />
-                <Choice label="Summary" value={aggregate} options={AGGREGATES} onChange={setChartAggregate} />
+                <div className="max-sm:hidden">
+                    <Choice label="Summary" value={aggregate} options={AGGREGATES} onChange={setChartAggregate} />
+                </div>
+                <Select
+                    aria-label="Summary"
+                    className="w-32! sm:hidden"
+                    value={aggregate}
+                    onChange={event => setChartAggregate(event.target.value as Schema<"UsageAggregation">)}
+                >
+                    {AGGREGATES.map(({value, label: text}) => <option key={value} value={value}>{text}</option>)}
+                </Select>
                 <span className="text-note text-ink-soft sm:ml-auto"><Status tone={tone}>{label}</Status></span>
             </div>
             {current.measuredAt !== undefined && !current.fresh && (

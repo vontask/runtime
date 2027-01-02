@@ -11,7 +11,7 @@ import {Button} from "@/ui/button";
 import {DataTable, type Column} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
@@ -87,6 +87,16 @@ export function RetainedPage(): ReactElement {
 
     const [chosenMoved, setChosenMoved] = useState<Moved>();
 
+    /** Nothing can be done with data while it is being deleted. */
+    function editable({instanceId, applicationId, environmentId}: Retained): boolean {
+        const operation: Operation | undefined = erasures.get(instanceId);
+        const place = {scopeId: applicationId, environmentId};
+
+        return (operation === undefined || operation.state === "failed")
+            && can("instance.control", place)
+            && can("file.write", place);
+    }
+
     const columns: readonly Column<Retained>[] = [
         {
             key: "instance",
@@ -152,42 +162,18 @@ export function RetainedPage(): ReactElement {
             render: ({removedAt}) => <Moment at={removedAt} />,
         },
         {
-            key: "actions",
-            label: "Actions",
-            render: item => {
-                const {instanceId, instanceName, applicationId, environmentId} = item;
-                const operation: Operation | undefined = erasures.get(instanceId);
-                const place = {scopeId: applicationId, environmentId};
-
-                if ((operation !== undefined && operation.state !== "failed")
-                    || !can("instance.control", place)
-                    || !can("file.write", place)) {
-                    return null;
-                }
-
-                return (
-                    <span className="flex flex-wrap items-center gap-1 sm:flex-nowrap">
-                        {item.volumes.length > 0 && (
-                            <Button
-                                small
-                                aria-label={`Use data of ${instanceName}`}
-                                onClick={() => setTakenItem(item)}
-                            >
-                                Use data
-                            </Button>
-                        )}
-                        <Button
-                            small
-                            tone="quiet"
-                            icon="remove"
-                            aria-label={`Delete the data of ${instanceName}`}
-                            onClick={() => setChosenItem(item)}
-                        >
-                            Delete
-                        </Button>
-                    </span>
-                );
-            },
+            key: "use",
+            label: "Use data",
+            plain: true,
+            render: item => item.volumes.length > 0 && editable(item) && (
+                <Button
+                    small
+                    aria-label={`Use data of ${item.instanceName}`}
+                    onClick={() => setTakenItem(item)}
+                >
+                    Use data
+                </Button>
+            ),
         },
     ];
 
@@ -213,6 +199,9 @@ export function RetainedPage(): ReactElement {
                     describe={({instanceName}) => instanceName}
                     order="-removed"
                     columns={columns}
+                    menu={item => editable(item) && (
+                        <Item danger icon="remove" onSelect={() => setChosenItem(item)}>Delete data</Item>
+                    )}
                 />
             )}
             <MovedDataSection items={moved} names={names} onChoose={setChosenMoved} />
@@ -255,8 +244,47 @@ function describeMoved(item: Moved): string {
     )}`;
 }
 
+function locate({applicationId, environmentId}: Moved): {readonly scopeId: string; readonly environmentId: string} {
+    return {scopeId: applicationId, environmentId};
+}
+
 function MovedDataSection({items, names, onChoose}: MovedSectionProps): ReactElement {
     const {environment, findEnvironment, can} = useWorkspace();
+
+    const columns: readonly Column<Moved>[] = [
+        {
+            key: "instance",
+            label: "Instance",
+            sort: ({instanceName}) => instanceName,
+            render: ({instanceName}) => <span className="font-medium break-all">{instanceName}</span>,
+        },
+        {
+            key: "application",
+            label: "Application",
+            render: ({applicationId, environmentId}) => (
+                <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+            ),
+        },
+        {
+            key: "environment",
+            label: "Environment",
+            sort: ({environmentId}) => findEnvironment(environmentId)?.name,
+            render: ({environmentId}) => findEnvironment(environmentId)?.name ?? "A removed environment",
+        },
+        {
+            key: "machine",
+            label: "Machine",
+            sort: ({agentId}) => names.get(agentId),
+            render: ({agentId}) => names.get(agentId) ?? "Not visible to you",
+        },
+        {key: "size", label: "Size", numeric: true, render: describeMoved},
+        {
+            key: "accepted",
+            label: "Move accepted",
+            sort: ({acceptedAt}) => acceptedAt,
+            render: ({acceptedAt}) => acceptedAt === undefined ? "Not yet" : <Moment at={acceptedAt} />,
+        },
+    ];
 
     if (items === undefined) {
         return <Section title="Data left by moves"><Pending rows={1} /></Section>;
@@ -283,49 +311,17 @@ function MovedDataSection({items, names, onChoose}: MovedSectionProps): ReactEle
             title="Data left by moves"
             note="Files and volumes stay on the former machine until they are deleted here or by the rule below."
         >
-            <Ledger
+            <DataTable
                 label="Data left by moves"
-                columns={["Instance", "Application", "Machine", "Size", "Accepted", ""]}
-            >
-                {items.map(item => {
-                    const {id, instanceName, applicationId, environmentId, agentId} = item;
-                    const place = {scopeId: applicationId, environmentId};
-
-                    return (
-                        <tr key={id}>
-                            <Cell>
-                                <span className="font-medium break-all">{instanceName}</span>
-                            </Cell>
-                            <Cell label="Application">
-                                <ScopeLink scopeId={applicationId} environmentId={environmentId} />
-                                <span className="block text-note text-ink-mute">
-                                    {findEnvironment(environmentId)?.name ?? "A removed environment"}
-                                </span>
-                            </Cell>
-                            <Cell label="Machine">{names.get(agentId) ?? "Not visible to you"}</Cell>
-                            <Cell label="Size">{describeMoved(item)}</Cell>
-                            <Cell label="Accepted">
-                                {item.acceptedAt === undefined ? "Not yet" : <Moment at={item.acceptedAt} />}
-                            </Cell>
-                            <Cell>
-                                {can("instance.control", place) && can("file.write", place) && (
-                                    <span className="flex justify-end">
-                                        <Button
-                                            small
-                                            tone="quiet"
-                                            icon="remove"
-                                            aria-label={`Delete the moved data of ${instanceName}`}
-                                            onClick={() => onChoose(item)}
-                                        >
-                                            Delete
-                                        </Button>
-                                    </span>
-                                )}
-                            </Cell>
-                        </tr>
-                    );
-                })}
-            </Ledger>
+                rows={items}
+                identify={({id}) => id}
+                describe={({instanceName}) => `moved ${instanceName}`}
+                order="instance"
+                columns={columns}
+                menu={item => can("instance.control", locate(item)) && can("file.write", locate(item)) && (
+                    <Item danger icon="remove" onSelect={() => onChoose(item)}>Delete data</Item>
+                )}
+            />
         </Section>
     );
 }

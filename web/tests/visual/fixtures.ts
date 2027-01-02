@@ -231,7 +231,7 @@ export const capacity: Schema<"Capacity"> = {
         reasons: [
             {agentId: uuid("syd-01"), code: "label_mismatch", message: "The label region is syd, not per."},
             {agentId: uuid("syd-02"), code: "label_mismatch", message: "The label region is syd, not per."},
-            {agentId: uuid("per-01"), code: "cordoned", message: "The agent is cordoned."},
+            {agentId: uuid("per-01"), code: "cordoned", message: "The machine takes no new instances."},
         ],
     }],
 };

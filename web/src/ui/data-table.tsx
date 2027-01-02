@@ -18,8 +18,10 @@ export interface Column<Row> {
     readonly sort?: (row: Row) => SortValue;
     /** Aligns numbers at the end, so their digits line up. */
     readonly numeric?: boolean;
+    /** Leaves the label out on phones, for content that explains itself, such as buttons. */
+    readonly plain?: boolean;
     /** Leaves the column out of windows narrower than this. */
-    readonly above?: "md" | "lg" | "xl";
+    readonly above?: "md" | "lg" | "xl" | "2xl";
 }
 
 export interface RowGroup {
@@ -70,7 +72,7 @@ function clusterRows<Row>(rows: readonly Row[], group: (row: Row) => RowGroup): 
     return [...clusters.values()].sort((left, right) => COLLATOR.compare(left.label, right.label));
 }
 
-const ABOVE = {md: "max-md:hidden", lg: "max-lg:hidden", xl: "max-xl:hidden"} as const;
+const ABOVE = {md: "max-md:hidden", lg: "max-lg:hidden", xl: "max-xl:hidden", "2xl": "max-[96rem]:hidden"} as const;
 
 function compareValues(left: SortValue, right: SortValue, sign: number): number {
     if (left === undefined || right === undefined) {
@@ -195,7 +197,7 @@ export function DataTable<Row>(props: TableProps<Row>): ReactElement {
                 {columns.map((column, index) => (
                     <td
                         key={column.key}
-                        data-label={index === 0 ? undefined : column.label}
+                        data-label={index === 0 || column.plain === true ? undefined : column.label}
                         className={classCell(column)}
                     >
                         {index === 0 ? column.render(row) : <div>{column.render(row)}</div>}

@@ -14,7 +14,7 @@ import {Failure, Pending} from "@/ui/notice";
 import {Status} from "@/ui/status";
 import {Tooltip, TooltipProvider} from "@/ui/tooltip";
 
-import {formatCores, formatMemory} from "./capacity-bar";
+import {formatMemory} from "./capacity-bar";
 import {assessInstance, rankTone} from "./condition";
 import {useInstanceActions, useInstanceRights, type InstanceRights, type PowerAction} from "./instance-actions";
 import {BatchBar} from "./instance-batch";
@@ -92,8 +92,8 @@ export function InstanceTable({query, hidden = [], usage, group, extra = [], emp
     const measures: readonly Column<Instance>[] = usage === undefined ? [] : [
         {
             key: "cpu",
-            label: "CPU",
-            render: instance => <Measure usage={usage.get(instance.id)} metric="cpuMillis" format={formatCores} />,
+            label: "CPU (cores)",
+            render: instance => <Measure usage={usage.get(instance.id)} metric="cpuMillis" format={countCores} />,
             sort: instance => readMetric(usage.get(instance.id), "cpuMillis"),
             numeric: true,
             above: "md",
@@ -125,6 +125,7 @@ export function InstanceTable({query, hidden = [], usage, group, extra = [], emp
         {
             key: "open",
             label: "Controls",
+            plain: true,
             render: instance => (
                 <InstanceControls
                     instance={instance}
@@ -140,7 +141,8 @@ export function InstanceTable({query, hidden = [], usage, group, extra = [], emp
             key: "release",
             label: "Revision",
             render: instance => <RunningRevision instance={instance} />,
-            above: "xl",
+            // With the environment beside it, the menu of a row would leave a common window.
+            above: hidden.includes("environment") ? "xl" : "2xl",
         },
     ];
 
@@ -169,6 +171,11 @@ export function InstanceTable({query, hidden = [], usage, group, extra = [], emp
             {dialogs}
         </>
     );
+}
+
+/** The heading of the column names the unit. */
+function countCores(millis: number): string {
+    return (millis / 1000).toFixed(2);
 }
 
 type MetricName = "cpuMillis" | "memoryBytes";
@@ -230,7 +237,7 @@ function Explanation({children}: {readonly children: ReactNode}): ReactElement |
         : (
             <span
                 title={typeof children === "string" ? children : undefined}
-                className="block text-note text-ink-soft sm:max-w-56 sm:truncate"
+                className="block text-note text-ink-soft sm:max-w-44 sm:truncate"
             >
                 {children}
             </span>
@@ -372,7 +379,7 @@ function ApplicationLink({scopeId}: {readonly scopeId: string}): ReactElement {
             params={{workspace: slug, scopeId, view: "state"}}
             search={previous => ({env: previous.env})}
             title={node.scope.path}
-            className="decoration-edge underline-offset-3 hover:underline sm:whitespace-nowrap"
+            className="block decoration-edge underline-offset-3 hover:underline sm:max-w-32 sm:truncate"
         >
             {node.scope.name}
         </Link>

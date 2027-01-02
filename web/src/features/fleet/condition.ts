@@ -53,7 +53,7 @@ function assessProcess({desired, observed, operationId, deviation, unenforced}: 
     }
 
     if (observed.drifted.length > 0) {
-        return {tone: "warning", label: "Files differ"};
+        return {tone: "warning", label: "Files edited on the machine"};
     }
 
     if (unenforced !== undefined && observed.state !== "stopped") {

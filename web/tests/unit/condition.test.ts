@@ -37,7 +37,7 @@ describe("assessInstance", () => {
         [instance({observed: {ready: false}, operationId: "o"}), "moving", "Waiting for readiness"],
         [instance({observed: {releaseId: "old"}}), "warning", "On another release"],
         [instance({observed: {releaseId: "old"}, operationId: "o"}), "moving", "Changing release"],
-        [instance({observed: {drifted: ["a.yaml"]}}), "warning", "Files differ"],
+        [instance({observed: {drifted: ["a.yaml"]}}), "warning", "Files edited on the machine"],
         [instance({observed: {state: "stopped"}}), "warning", "Stopped, should be running"],
         [instance({desired: {running: false}, observed: {state: "stopped"}}), "idle", "Stopped"],
         [instance({desired: {running: false}}), "warning", "Running, should be stopped"],
@@ -102,7 +102,7 @@ describe("collectConcerns", () => {
 
         expect(concerns.map(({title}) => title)).toEqual([
             "2 instances: Failed",
-            "n-1: Files differ",
+            "n-1: Files edited on the machine",
         ]);
     });
 

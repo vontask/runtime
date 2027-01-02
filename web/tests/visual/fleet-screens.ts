@@ -8,7 +8,20 @@ const base = "/tidewater";
 
 /** A workspace with about sixty instances, which is what the lists are designed for. */
 export const FLEET_SCREENS: readonly Screen[] = [
-    {name: "fleet-instances", path: `${base}/instances`, overrides: FLEET},
+    {
+        name: "fleet-instances",
+        path: `${base}/instances`,
+        overrides: FLEET,
+        // The menu is the last column, so its place shows whether the table fits the window.
+        act: (page: Page): Promise<void> =>
+            expect(page.getByRole("button", {name: "Actions for arena-events-1"})).toBeInViewport({ratio: 1}),
+    },
+    {
+        name: "fleet-failed",
+        path: `${base}/instances/${uuid("fleet/instance/arena-production-2")}`,
+        overrides: FLEET,
+        act: (page: Page): Promise<void> => expect(page.getByRole("alert")).toContainText("Exited with status 137"),
+    },
     {
         name: "fleet-attention",
         path: `${base}/instances?state=attention`,

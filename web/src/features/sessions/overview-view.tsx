@@ -1,8 +1,10 @@
+import {useInfiniteQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 
 import type {Schema} from "@/api/client";
+import {deploymentsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {describeCrash} from "@/features/configuration/workload-crash";
 import {HoldList} from "@/features/fleet/holds";
@@ -13,6 +15,7 @@ import {Copy} from "@/ui/copy";
 import {Callout} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {Pair} from "@/ui/pair";
+import {Status} from "@/ui/status";
 
 import {CrashList} from "./crash-list";
 import {HookList} from "./hook-list";
@@ -31,6 +34,7 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
     return (
         <>
             <div className="mb-5 grid gap-2 empty:hidden">
+                <FailureNotice instance={instance} terms={terms} />
                 <Deviations instance={instance} />
                 <MigrationNotice instance={instance} />
             </div>
@@ -73,6 +77,63 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
         </>
     );
 }
+
+interface NoticeProps {
+    readonly instance: Instance;
+    readonly terms: SessionTerms;
+}
+
+/** Why the instance does not run, and where to look next. */
+function FailureNotice({instance, terms}: NoticeProps): ReactElement | null {
+    const {id, slug, holds} = useWorkspace();
+    const {applicationId, environmentId, observed: {state, message = ""}} = instance;
+    const broken: boolean = state === "failed" || state === "damaged";
+
+    const deployments = useInfiniteQuery({
+        ...deploymentsQuery(id, {applicationId, environmentId}),
+        enabled: broken && holds("operation.read"),
+    });
+
+    const [latest] = deployments.data?.pages[0]?.items ?? [];
+
+    if (!broken) {
+        return null;
+    }
+
+    return (
+        <div role="alert" className="rounded-sm bg-fail-wash px-3 py-2.5">
+            <p className="text-fail">
+                <Status tone="failed">{state === "failed" ? "The application failed" : "The files are damaged"}</Status>
+            </p>
+            <p className="mt-1 max-w-3xl break-words">{message === "" ? "The machine gave no reason." : message}</p>
+            <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                {terms.readable && (
+                    <Link
+                        to="/$workspace/instances/$instanceId/$view"
+                        params={{workspace: slug, instanceId: instance.id, view: "console"}}
+                        search={previous => ({env: previous.env})}
+                        className={NOTICE_LINK}
+                    >
+                        Open the console
+                    </Link>
+                )}
+                {latest !== undefined && (
+                    <Link
+                        to="/$workspace/deployments/$deploymentId"
+                        params={{workspace: slug, deploymentId: latest.id}}
+                        search={previous => ({env: previous.env})}
+                        className={NOTICE_LINK}
+                    >
+                        Show the last deployment
+                    </Link>
+                )}
+            </p>
+        </div>
+    );
+}
+
+const NOTICE_LINK = "inline-flex min-h-6 items-center font-medium underline decoration-edge underline-offset-3 "
+    + "hover:decoration-ink";
 
 /** The policy as part of a sentence. */
 function describePolicy(policy: Schema<"CrashPolicy"> | undefined): string {
@@ -199,7 +260,7 @@ function Deviations({instance: {deviation, unenforced}}: {readonly instance: Ins
         <>
             {deviation !== undefined && (
                 <Callout tone="warning">
-                    The agent finished{" "}
+                    The machine finished{" "}
                     <Link
                         to="/$workspace/operations/$operationId"
                         params={{workspace: slug, operationId: deviation.operationId}}

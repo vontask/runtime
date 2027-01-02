@@ -11,7 +11,7 @@ import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
 import {DataTable, type Column} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
-import {Select} from "@/ui/field";
+import {Choice, Select} from "@/ui/field";
 import {Cell, Ledger, More} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
@@ -48,10 +48,32 @@ function CountLine({counts}: Pick<Operation, "counts">): ReactElement {
     );
 }
 
+type Filter = "all" | "open" | "failed";
+
+const FILTERS: readonly {readonly value: Filter; readonly label: string}[] = [
+    {value: "all", label: "All"},
+    {value: "open", label: "Unfinished"},
+    {value: "failed", label: "With failures"},
+];
+
+function matchFilter({state, counts}: Operation, filter: Filter): boolean {
+    switch (filter) {
+        case "all":
+            return true;
+        case "open":
+            return state === "running" || state === "paused";
+        case "failed":
+            return counts.failed + counts.refused > 0;
+    }
+}
+
 export function BulksPage(): ReactElement {
     const {id, slug} = useWorkspace();
     const operations = useInfiniteQuery(bulkOperationsQuery(id));
     const items: readonly Operation[] = operations.data?.pages.flatMap(page => page.items) ?? [];
+
+    const [filter, setFilter] = useState<Filter>("all");
+    const shown: readonly Operation[] = items.filter(operation => matchFilter(operation, filter));
 
     const columns: readonly Column<Operation>[] = [
         {
@@ -102,9 +124,20 @@ export function BulksPage(): ReactElement {
                 </Empty>
             )}
             {items.length > 0 && (
+                <Toolbar label="Filters">
+                    <Choice label="Show" value={filter} options={FILTERS} onChange={setFilter} />
+                </Toolbar>
+            )}
+            {items.length > 0 && shown.length === 0 && (
+                <Empty
+                    title="No bulk action matches"
+                    action={<Button onClick={() => setFilter("all")}>Clear filters</Button>}
+                />
+            )}
+            {shown.length > 0 && (
                 <DataTable
                     label="Bulk actions"
-                    rows={items}
+                    rows={shown}
                     identify={({id: bulkId}) => bulkId}
                     describe={nameOperation}
                     order="-started"
