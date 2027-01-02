@@ -149,8 +149,9 @@ export function Tick({label, checked, partial = false, disabled = false, onChang
                 onChange={({nativeEvent, target}) => {
                     onChange(target.checked, nativeEvent instanceof MouseEvent && nativeEvent.shiftKey);
                 }}
-                className="peer size-4 appearance-none rounded-xs bg-field inset-ring inset-ring-edge before:absolute before:inset-0 checked:bg-action checked:inset-ring-action indeterminate:bg-action indeterminate:inset-ring-action"
+                className="peer absolute inset-0 size-6 appearance-none rounded-xs"
             />
+            <span className="pointer-events-none size-4 rounded-xs bg-field inset-ring inset-ring-edge peer-checked:bg-action peer-checked:inset-ring-action peer-indeterminate:bg-action peer-indeterminate:inset-ring-action" />
             <Icon
                 name={partial ? "dash" : "check"}
                 size={12}
