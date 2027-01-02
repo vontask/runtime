@@ -206,7 +206,7 @@ func (handler *Handler) RevokeEnrolment(
 		}
 
 		if used {
-			return fault.Conflict("enrolment_used", "An agent has already used this token. Revoke the agent instead.")
+			return fault.Conflict("enrolment_used", "A machine has already used this token. Revoke the machine instead.")
 		}
 
 		if revoked {

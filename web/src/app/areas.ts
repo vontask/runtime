@@ -1,75 +1,155 @@
 import type {Permission} from "@/api/access";
 import type {IconName} from "@/ui/icon";
 
-interface Area {
+import type {Workspace} from "./workspace";
+
+export interface Section {
     readonly to:
         | "/$workspace"
+        | "/$workspace/instances"
+        | "/$workspace/monitoring"
+        | "/$workspace/bulk-operations"
+        | "/$workspace/retained-data"
+        | "/$workspace/applications"
+        | "/$workspace/templates"
+        | "/$workspace/secrets"
+        | "/$workspace/assets"
         | "/$workspace/changes"
         | "/$workspace/loop"
         | "/$workspace/deployments"
         | "/$workspace/workflows"
-        | "/$workspace/instances"
-        | "/$workspace/monitoring"
         | "/$workspace/agents"
-        | "/$workspace/secrets"
-        | "/$workspace/templates"
-        | "/$workspace/panels"
         | "/$workspace/datastores"
-        | "/$workspace/assets"
         | "/$workspace/backups"
         | "/$workspace/transfers"
         | "/$workspace/activity"
-        | "/$workspace/extensions"
-        | "/$workspace/access"
         | "/$workspace/settings";
-    readonly icon: IconName;
     readonly label: string;
-    /** The area is hidden from someone who holds this permission nowhere. */
+    /** First path segments of its pages. The section is current on all of them. */
+    readonly pages: readonly string[];
+    /** The section is hidden from someone who holds this permission nowhere. */
     readonly needs?: Permission;
-    /** The area is shown to someone who holds any one of these permissions somewhere. */
-    readonly needsAny?: readonly Permission[];
-    /** First path segments of pages that belong to the area but have an address of their own. */
-    readonly pages?: readonly string[];
 }
 
-/** Data stays on a machine after its instance is gone, so it is listed beside the instances. */
-const INSTANCE_PAGES: readonly string[] = ["retained-data", "bulk-operations"];
+export interface Area {
+    readonly label: string;
+    readonly icon: IconName;
+    readonly sections: readonly Section[];
+}
 
-const CHANGE_PAGES: readonly string[] = ["drafts", "proposals", "revisions"];
-
+/** The navigation of a workspace, as `+docs/interface-design.md` describes it. An area opens on its first section. */
 export const AREAS: readonly Area[] = [
-    {to: "/$workspace", icon: "overview", label: "Overview"},
-    {to: "/$workspace/changes", icon: "draft", label: "Changes", needs: "config.read", pages: CHANGE_PAGES},
-    {to: "/$workspace/loop", icon: "loop", label: "Loop", needs: "config.read"},
-    {to: "/$workspace/deployments", icon: "deployment", label: "Deployments", needs: "operation.read"},
     {
-        to: "/$workspace/workflows",
-        icon: "workflow",
-        label: "Workflows",
-        needs: "schedule.manage",
-        pages: ["workflow-runs"],
+        label: "Overview",
+        icon: "overview",
+        sections: [{to: "/$workspace", label: "Overview", pages: [""]}],
     },
-    {to: "/$workspace/instances", icon: "instance", label: "Instances", needs: "instance.read", pages: INSTANCE_PAGES},
-    {to: "/$workspace/monitoring", icon: "capacity", label: "Monitoring", needs: "instance.read"},
-    {to: "/$workspace/agents", icon: "agent", label: "Agents", needs: "agent.read"},
-    {to: "/$workspace/secrets", icon: "secret", label: "Secrets", needs: "secret.read"},
-    {to: "/$workspace/templates", icon: "template", label: "Templates", needs: "config.read"},
     {
-        to: "/$workspace/panels",
-        icon: "download",
-        label: "Panel imports",
-        needsAny: ["config.read", "workspace.manage"],
-        pages: ["panels"],
+        label: "Instances",
+        icon: "instance",
+        sections: [
+            {to: "/$workspace/instances", label: "All instances", pages: ["instances"], needs: "instance.read"},
+            {to: "/$workspace/monitoring", label: "Monitoring", pages: ["monitoring"], needs: "instance.read"},
+            {
+                to: "/$workspace/bulk-operations",
+                label: "Bulk actions",
+                pages: ["bulk-operations"],
+                needs: "instance.read",
+            },
+            {to: "/$workspace/retained-data", label: "Retained data", pages: ["retained-data"], needs: "instance.read"},
+        ],
     },
-    {to: "/$workspace/datastores", icon: "database", label: "Datastores", needs: "datastore.use"},
-    {to: "/$workspace/assets", icon: "asset", label: "Assets", needs: "config.read"},
-    {to: "/$workspace/backups", icon: "archive", label: "Backups", needs: "backup.read"},
-    {to: "/$workspace/transfers", icon: "transfer", label: "Transfers"},
-    {to: "/$workspace/activity", icon: "activity", label: "Activity", needs: "audit.read"},
-    {to: "/$workspace/extensions", icon: "template", label: "Plugins", needs: "config.read", pages: ["extensions"]},
-    {to: "/$workspace/access", icon: "member", label: "Access", needsAny: ["access.manage", "audit.read"]},
     {
-        to: "/$workspace/settings", icon: "settings", label: "Settings",
-        pages: ["policies", "mirror-recoveries", "updates"],
+        label: "Applications",
+        icon: "application",
+        sections: [
+            {to: "/$workspace/applications", label: "All applications", pages: ["applications", "scopes"]},
+            {to: "/$workspace/templates", label: "Templates", pages: ["templates"], needs: "config.read"},
+            {to: "/$workspace/secrets", label: "Secrets", pages: ["secrets"], needs: "secret.read"},
+            {to: "/$workspace/assets", label: "Assets", pages: ["assets"], needs: "config.read"},
+        ],
+    },
+    {
+        label: "Changes",
+        icon: "draft",
+        sections: [
+            {
+                to: "/$workspace/changes",
+                label: "Drafts and history",
+                pages: ["changes", "drafts", "proposals", "revisions"],
+                needs: "config.read",
+            },
+            {to: "/$workspace/loop", label: "Live changes", pages: ["loop"], needs: "config.read"},
+        ],
+    },
+    {
+        label: "Deployments",
+        icon: "deployment",
+        sections: [
+            {
+                to: "/$workspace/deployments",
+                label: "All deployments",
+                pages: ["deployments", "operations", "releases"],
+                needs: "operation.read",
+            },
+            {
+                to: "/$workspace/workflows",
+                label: "Workflows",
+                pages: ["workflows", "workflow-runs"],
+                needs: "schedule.manage",
+            },
+        ],
+    },
+    {
+        label: "Infrastructure",
+        icon: "agent",
+        sections: [
+            {to: "/$workspace/agents", label: "Machines", pages: ["agents"], needs: "agent.read"},
+            {to: "/$workspace/datastores", label: "Databases", pages: ["datastores"], needs: "datastore.use"},
+            {to: "/$workspace/backups", label: "Backups", pages: ["backups"], needs: "backup.read"},
+            {to: "/$workspace/transfers", label: "Transfers", pages: ["transfers"]},
+        ],
+    },
+    {
+        label: "Activity",
+        icon: "activity",
+        sections: [{to: "/$workspace/activity", label: "Activity", pages: ["activity"], needs: "audit.read"}],
+    },
+    {
+        label: "Settings",
+        icon: "settings",
+        sections: [{
+            to: "/$workspace/settings",
+            label: "Settings",
+            pages: ["settings", "access", "panels", "extensions", "policies", "mirror-recoveries", "updates"],
+        }],
     },
 ];
+
+/** The areas and sections that somebody can use. An area without any is left out. */
+export function listAreas({holds}: Pick<Workspace, "holds">): readonly Area[] {
+    return AREAS
+        .map(area => ({
+            ...area,
+            sections: area.sections.filter(({needs}) => needs === undefined || holds(needs)),
+        }))
+        .filter(({sections}) => sections.length > 0);
+}
+
+export interface Place {
+    readonly area: Area;
+    readonly section: Section;
+}
+
+/** Where a page belongs, from the first segment of its address after the workspace. */
+export function findPlace(segment: string): Place | undefined {
+    for (const area of AREAS) {
+        const section: Section | undefined = area.sections.find(({pages}) => pages.includes(segment));
+
+        if (section !== undefined) {
+            return {area, section};
+        }
+    }
+
+    return undefined;
+}

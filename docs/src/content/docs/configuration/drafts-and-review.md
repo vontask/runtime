@@ -25,7 +25,7 @@ runtime draft set variable "Move the queue" shop queue.host --value queue.exampl
 ```
 
 The other kinds are `patch`, `asset`, `exclusion`, and `workload`. `runtime draft delete` records the removal of a
-published entry, and `runtime draft remove` takes a change out of the draft again. In the dashboard, **Add to draft**
+published entry, and `runtime draft remove` takes a change out of the draft again. In the dashboard, **Save to draft**
 collects your edits, and the bar at the bottom leads to the review.
 
 ## Reviewing the effect

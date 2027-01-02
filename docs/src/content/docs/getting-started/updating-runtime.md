@@ -3,7 +3,7 @@ title: Update Runtime
 description: How Runtime updates its server and agents, what is verified first, and how to recover when an update fails.
 status: experimental
 sidebar:
-    order: 6
+    order: 5
 ---
 
 Runtime updates its own server, which includes the dashboard, and its agents. Applications keep running throughout,

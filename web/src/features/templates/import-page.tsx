@@ -16,9 +16,10 @@ import {Page, Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
 import {DefinitionView} from "./definition-view";
-import {DefinitionRefusal, TemplateTrail} from "./edit-page";
+import {DefinitionRefusal} from "./edit-page";
 import {FindingList} from "./finding-list";
 import {ScopeField, useInitial} from "./scope-field";
+import {useCrumbs} from "./template-crumbs";
 
 type Template = Schema<"Template">;
 type Conversion = Schema<"TemplateConversion">;
@@ -67,6 +68,8 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
     const navigate = useNavigate();
     const announce = useToast();
     const gate = useCredentialGate();
+
+    const crumbs: readonly ReactElement[] = useCrumbs(template);
 
     const inspection = useMutation({
         mutationFn: async (request: Schema<"TemplateImport">): Promise<Reading> => ({
@@ -131,13 +134,13 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
 
     return (
         <Page
-            title={template === undefined ? "Import an Egg" : `Import an Egg into ${template.name}`}
-            trail={<TemplateTrail template={template} />}
+            title={template === undefined ? "Import an Egg" : "Import a version"}
+            crumbs={crumbs}
             summary={"Runtime converts exported Eggs from Pterodactyl and Pelican. You see what became of every part "
                 + "before anything is saved, and nothing in the Egg runs while it is read."}
         >
             <form
-                className="grid max-w-4xl gap-5"
+                className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-5 xl:grid-cols-[minmax(0,1fr)_24rem]"
                 onSubmit={event => {
                     event.preventDefault();
 
@@ -152,7 +155,7 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
                 }}
             >
                 <EggField content={content} excess={excess} onChange={setEggText} />
-                <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                <div className="grid content-start gap-5">
                     {template === undefined && <ScopeField value={scopeId} onChange={setScopeId} />}
                     <Field
                         label="Port of the application"
@@ -169,52 +172,54 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
                             />
                         )}
                     </Field>
+                    <Field
+                        label="Description (optional)"
+                        hint={template === undefined
+                            ? "Defaults to the Egg's description."
+                            : "Leave blank to keep this template's description."}
+                    >
+                        {links => (
+                            <Textarea
+                                {...links}
+                                rows={3}
+                                maxLength={2000}
+                                value={description}
+                                onChange={event => setDescription(event.target.value)}
+                            />
+                        )}
+                    </Field>
+                    <Field label="Version note (optional)" hint="What changed in this imported version.">
+                        {links => (
+                            <Input
+                                {...links}
+                                maxLength={500}
+                                value={note}
+                                onChange={event => setNote(event.target.value)}
+                            />
+                        )}
+                    </Field>
                 </div>
-                <Field
-                    label="Description (optional)"
-                    hint={template === undefined
-                        ? "Defaults to the Egg's description."
-                        : "Leave blank to keep this template's description."}
-                >
-                    {links => (
-                        <Textarea
-                            {...links}
-                            rows={3}
-                            maxLength={2000}
-                            value={description}
-                            onChange={event => setDescription(event.target.value)}
-                        />
-                    )}
-                </Field>
-                <Field label="Version note (optional)" hint="What changed in this imported version.">
-                    {links => (
-                        <Input
-                            {...links}
-                            maxLength={500}
-                            value={note}
-                            onChange={event => setNote(event.target.value)}
-                        />
-                    )}
-                </Field>
-                <DefinitionRefusal error={inspection.error} />
-                <div className="flex flex-wrap gap-2">
-                    <Button
-                        type="submit"
-                        tone="primary"
-                        autoFocus={returned}
-                        busy={inspection.isPending}
-                        disabled={content.trim() === "" || excess || outside || scopeId === ""}
-                    >
-                        Read the Egg
-                    </Button>
-                    <Link
-                        to="/$workspace/templates"
-                        params={{workspace: slug}}
-                        search={previous => ({env: previous.env})}
-                        className={buttonClass("quiet")}
-                    >
-                        Cancel
-                    </Link>
+                <div className="grid gap-3 xl:col-span-2">
+                    <DefinitionRefusal error={inspection.error} />
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="submit"
+                            tone="primary"
+                            autoFocus={returned}
+                            busy={inspection.isPending}
+                            disabled={content.trim() === "" || excess || outside || scopeId === ""}
+                        >
+                            Read the Egg
+                        </Button>
+                        <Link
+                            to="/$workspace/templates"
+                            params={{workspace: slug}}
+                            search={previous => ({env: previous.env})}
+                            className={buttonClass("quiet")}
+                        >
+                            Cancel
+                        </Link>
+                    </div>
                 </div>
             </form>
         </Page>
@@ -311,6 +316,7 @@ function Review(props: ReviewProps): ReactElement {
     const {description, origin, definition, report, credentials} = conversion;
     const count: number = credentials?.warnings.length ?? 0;
     const heading = useRef<HTMLHeadingElement>(null);
+    const crumbs: readonly ReactElement[] = useCrumbs(template);
     const install: unknown = definition.workload?.["install"];
     const script: unknown = isFields(install) ? install["script"] : undefined;
 
@@ -320,7 +326,7 @@ function Review(props: ReviewProps): ReactElement {
     return (
         <Page
             title={`Review ${conversion.name}`}
-            trail={<TemplateTrail template={template} />}
+            crumbs={crumbs}
             summary="Nothing has been saved yet. Read what Runtime made of the Egg, and then save it as a template."
         >
             <section className="max-w-5xl">

@@ -157,7 +157,7 @@ func choose(found *estate, wish choices, selection generated.UpdateSelection) (*
 	}
 
 	if selection == generated.UpdateSelectAgents && version != found.current {
-		return nil, fault.Invalid("Agents are updated only to the version of the running control plane.")
+		return nil, fault.Invalid("Agents are updated only to the version of the running Runtime server.")
 	}
 
 	release := found.find(version)
@@ -200,7 +200,7 @@ func (handler *Handler) weigh(
 
 	if kind := found.updater.Kind; kind != nil && !available(release.manifest, *kind) {
 		block(&generated.UpdateNotice{
-			Code: "artifact_missing", Message: "The release has nothing for the system of the control plane.",
+			Code: "artifact_missing", Message: "The release has nothing for the system of the Runtime server.",
 		})
 	}
 
@@ -236,7 +236,7 @@ func (handler *Handler) weigh(
 	if !copyable {
 		block(&generated.UpdateNotice{
 			Code: "snapshot_unavailable",
-			Message: "The role of the control plane needs CREATEDB and ownership of its database to copy it. Grant " +
+			Message: "The role of the Runtime server needs CREATEDB and ownership of its database to copy it. Grant " +
 				"them, or take a backup yourself and choose an external one.",
 		})
 	}

@@ -27,7 +27,7 @@ value and return to the previous release.
 
 ## 1. Create a group and an application
 
-Applications live in [groups](/docs/runtime/concepts/groups), which hold what several of them share. A single
+Applications belong to [groups](/docs/runtime/concepts/groups), which hold what several of them share. A single
 application could also live directly in the workspace, but moving it later changes what it inherits, so a group is a good
 start.
 
@@ -94,8 +94,8 @@ The page itself is a file with a placeholder, which Runtime replaces with the va
 <Tabs syncKey="interface">
 <TabItem label="Dashboard">
 
-1. Open the application's **Configuration**. Choose **Add**, then **How it runs**. Select **JSON**, enter the workload
-   below, and choose **Add to draft**.
+1. Open the application's **Configuration**. Choose **Add**, then **Container and resources**. Select **JSON**,
+   enter the workload below, and choose **Save to draft**.
 2. Choose **Add**, then **File**, and enter the path `index.html`. Paste the page, select **Fill in variables**, and add
    it to the draft.
 3. Choose **Add**, then **Variable**, and enter the name `greeting`. Give it the value `Hello from Tidewater`, and add it
@@ -190,7 +190,7 @@ A **target** sets how many instances an application has in one environment, and 
 <TabItem label="Dashboard">
 
 Open the application, choose the environment **production** at the top, and choose **Set up production**. Keep one
-instance and the provider `docker`, and choose **Set up**.
+instance, leave **Runs with** set to `docker`, and choose **Set up**.
 
 </TabItem>
 <TabItem label="Command line">

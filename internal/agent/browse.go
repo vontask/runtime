@@ -637,7 +637,7 @@ func (agent *Agent) compare(item *instance) {
 	}
 
 	if err != nil {
-		agent.logger.Error("Checking for drift failed.", "instance", item.id, "error", err)
+		agent.logger.Error("Checking for differences from the configuration failed.", "instance", item.id, "error", err)
 
 		return
 	}

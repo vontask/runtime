@@ -39,21 +39,21 @@ type bulkInput struct {
 	BatchSize    *int     `json:"batchSize,omitempty" jsonschema:"instances per batch for action start"`
 	Parallel     *int     `json:"parallel,omitempty" jsonschema:"instances worked at once for action start"`
 	FailureLimit *int     `json:"failureLimit,omitempty" jsonschema:"failed instances before pausing for action start"`
-	RequireAll   *bool    `json:"requireAll,omitempty" jsonschema:"refuse the whole start when any target is refused"`
+	RequireAll   *bool    `json:"requireAll,omitempty" jsonschema:"refuse the whole start when any instance is refused"`
 }
 
 func (link *bridge) bulk() {
 	register(link, "preview_bulk",
-		"Resolve the instances a bulk operation would act on and get the digest needed to start it. Results show "+
-			"each instance and any refused targets. With operation hold or release, each listed instance also says "+
+		"Resolve the instances a bulk action would act on and get the digest needed to start it. Results show "+
+			"each instance and any refused instances. With operation hold or release, each listed instance also says "+
 			"whether it would be skipped.",
 		reads, choices[bulkPreviewInput](map[string][]string{
 			"operation": {"start", "stop", "restart", "hold", "release", "run-hooks"},
 		}), bounded(link, link.previewBulk))
 
 	register(link, "manage_bulk",
-		"Start, pause, resume, cancel, or retry a bulk operation. The server authorizes each instance and records "+
-			"a result for every target. The operation hold stops instances and keeps them stopped until they are "+
+		"Start, pause, resume, cancel, or retry a bulk action. The server authorizes each instance and records "+
+			"a result for every instance. The operation hold stops instances and keeps them stopped until they are "+
 			"released, and release lifts only holds on the instances themselves, without starting them. Show the "+
 			"person the preview before you start one.",
 		replaces, choices[bulkInput](map[string][]string{
@@ -258,7 +258,7 @@ func (link *bridge) bulkAction(ctx context.Context, input bulkInput) (report, er
 		}
 
 		if input.Operation == "" || input.Digest == "" {
-			return result, invalid("Starting a bulk operation needs operation and the digest from preview_bulk.")
+			return result, invalid("Starting a bulk action needs operation and the digest from preview_bulk.")
 		}
 
 		body := client.BulkOperationCreate{
@@ -283,7 +283,7 @@ func (link *bridge) bulkAction(ctx context.Context, input bulkInput) (report, er
 		return result, err
 	}
 
-	id, err := identifier("bulk operation", input.Bulk)
+	id, err := identifier("bulk action", input.Bulk)
 
 	if err != nil {
 		return result, err

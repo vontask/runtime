@@ -96,7 +96,7 @@ func (cli *console) pluginList() *cobra.Command {
 			}, nil
 		})
 
-	command.Flags().StringVar(&scope, "scope", "", "only activations that apply at this scope and everything beneath it")
+	command.Flags().StringVar(&scope, "scope", "", "only activations that apply at this application, group, or workspace and everything beneath it")
 	command.Flags().StringVar(&instance, "instance", "", "only activations that apply at this instance")
 
 	return command
@@ -165,7 +165,7 @@ func (cli *console) pluginActivate() *cobra.Command {
 		})
 
 	command.Flags().StringVar(&version, "version", "", "installed version to activate; default the highest compatible one")
-	command.Flags().StringVar(&scope, "scope", "", "scope where the plugin applies; default the workspace root")
+	command.Flags().StringVar(&scope, "scope", "", "application, group, or workspace where the plugin applies; defaults to the whole workspace")
 
 	return command
 }
@@ -602,7 +602,7 @@ func (cli *console) pluginRemove() *cobra.Command {
 		},
 	}
 
-	command.Flags().BoolVar(&deleteStorage, "delete-storage", false, "also delete plugin storage at the activation scope")
+	command.Flags().BoolVar(&deleteStorage, "delete-storage", false, "also delete plugin storage where it is activated")
 	command.Flags().Int64Var(&revision, "revision", -1, "the activation revision read earlier (default the current one)")
 
 	return command

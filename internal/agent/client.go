@@ -46,7 +46,7 @@ type Failure struct {
 }
 
 func (failure *Failure) Error() string {
-	return fmt.Sprintf("control plane returned %d %s: %s", failure.Status, failure.Code, failure.Message)
+	return fmt.Sprintf("Runtime server returned %d %s: %s", failure.Status, failure.Code, failure.Message)
 }
 
 // Client makes the agent's outbound requests.
@@ -67,7 +67,7 @@ func NewClient(address, credential string, transport http.RoundTripper) (*Client
 	parsed, err := url.Parse(address)
 
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") {
-		return nil, fmt.Errorf("invalid control plane address %q", address)
+		return nil, fmt.Errorf("invalid Runtime server address %q", address)
 	}
 
 	// A redirect could send the credential or a report somewhere the operator did not configure.
@@ -92,7 +92,7 @@ func (client *Client) Enrol(ctx context.Context, enrolment protocol.Enrolment) (
 	}
 
 	if identity.AgentID == "" {
-		return protocol.Identity{}, errors.New("the control plane returned an incomplete identity")
+		return protocol.Identity{}, errors.New("the Runtime server returned an incomplete identity")
 	}
 
 	return identity, nil

@@ -181,7 +181,7 @@ func (cli *console) decideCredentials() *cobra.Command {
 	flags.StringVar(&reason, "reason", "", "why, for the audit log")
 	flags.StringVar(&name, "name", "", "name of the secret to adopt, or of the variable to map")
 	flags.StringVar(&secret, "secret", "", "secret name or ID to map, which replaces the live value with the next deployment")
-	flags.StringVar(&scope, "scope", "", "application, or a scope above it, for a new secret or an exception")
+	flags.StringVar(&scope, "scope", "", "application, or a group or workspace above it, for a new secret or an exception")
 	flags.StringVar(&env, "env", "", "only this environment of --scope")
 	flags.StringVar(&confirmation, "confirmation", "", "confirmation from the listing, for a secret that is used elsewhere")
 

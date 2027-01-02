@@ -31,7 +31,10 @@ export function ReleaseDialog({targets, onDone, onClose}: DialogProps): ReactEle
     const [extent, setReleaseExtent] = useState<"once" | "accepted">("once");
     const client = useQueryClient();
     const announce = useToast();
-    const title: string = targets.length === 1 ? "End this suspension?" : `End ${targets.length} suspensions?`;
+
+    const title: string = targets.length === 1
+        ? "Resume live changes?"
+        : `Resume live changes for ${targets.length} applications?`;
 
     const mutation = useMutation({
         mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/loop/releases", {
@@ -46,7 +49,7 @@ export function ReleaseDialog({targets, onDone, onClose}: DialogProps): ReactEle
             const ended: number = items.filter(item => item.accepted).length;
 
             if (ended > 0) {
-                announce(ended === 1 ? "Suspension ended" : `${ended} suspensions ended`);
+                announce(ended === 1 ? "Live changes resumed" : `Live changes resumed for ${ended} applications`);
             }
 
             // Refusals stay on screen until they have been read.
@@ -62,7 +65,7 @@ export function ReleaseDialog({targets, onDone, onClose}: DialogProps): ReactEle
 
     if (refused.length > 0) {
         return (
-            <Dialog open title={`${countNoun(refused.length, "suspension")} could not be ended`} onClose={onClose}>
+            <Dialog open title={`${countNoun(refused.length, "application")} could not be resumed`} onClose={onClose}>
                 <Form
                     action="Done"
                     busy={false}
@@ -88,7 +91,7 @@ export function ReleaseDialog({targets, onDone, onClose}: DialogProps): ReactEle
     return (
         <Dialog open title={title} onClose={onClose}>
             <Form
-                action="End suspension"
+                action="Resume"
                 busy={mutation.isPending}
                 blocked={reason.trim() === ""}
                 error={mutation.error}
@@ -96,8 +99,8 @@ export function ReleaseDialog({targets, onDone, onClose}: DialogProps): ReactEle
                 onCancel={onClose}
             >
                 <p>
-                    Loop stopped by itself, because so many files disappeared that the loss may be an accident. Until
-                    the suspension ends, nothing of the application is published and no file is restored.
+                    Runtime paused live changes, because so many files disappeared that the loss may be an accident.
+                    Until they resume, no edit of the application is published and no file is restored.
                 </p>
                 <ul className="border-t border-rule">
                     {targets.map(target => (
@@ -117,13 +120,13 @@ export function ReleaseDialog({targets, onDone, onClose}: DialogProps): ReactEle
                     />
                     <p className="text-note text-ink-mute">
                         {extent === "once"
-                            ? "Loop continues and remembers the loss. It stops again if more files disappear."
-                            : "The present files become the healthy state that later losses are measured against."}
+                            ? "Runtime remembers the loss and pauses again if more files disappear."
+                            : "The files that are there now count as complete. Later losses are measured against them."}
                     </p>
                 </div>
                 <Callout>
-                    Afterwards the policy applies again. Where it restores files, agents write the missing ones back.
-                    Where it publishes changes, a missing file leads to a proposal at most.
+                    Afterwards the policy applies again. Where it undoes edits, the missing files are written back.
+                    Where it publishes edits, a missing file leads to a change request at most.
                 </Callout>
                 <Field label="Reason" hint="Appears in the activity log.">
                     {links => (
@@ -167,10 +170,10 @@ function SuspensionItem({target}: {readonly target: LoopTarget}): ReactElement |
             <span className="font-medium"><TargetName target={target} /></span>
             <span className="block text-ink-soft">
                 {code === "loss"
-                    ? `${missing} of ${countNoun(managed, "managed file")} went missing on one instance. `
-                    : "The live directory of an instance lost the mark that Runtime left in it, as if it had been "
-                        + "replaced. "}
-                Suspended <Moment at={since} />.
+                    ? `${missing} of ${countNoun(managed, "configured file")} went missing on one instance. `
+                    : "The folder with the server files of an instance lost the mark that Runtime left in it, as if it "
+                        + "had been replaced. "}
+                Paused <Moment at={since} />.
             </span>
             <span className="flex flex-wrap gap-x-4">
                 <Link
@@ -186,7 +189,7 @@ function SuspensionItem({target}: {readonly target: LoopTarget}): ReactElement |
                     search={previous => ({env: previous.env, scope: applicationId, state: "all"})}
                     className="underline decoration-edge underline-offset-3"
                 >
-                    See its changes
+                    See its live changes
                 </Link>
             </span>
         </li>

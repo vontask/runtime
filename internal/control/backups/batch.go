@@ -133,11 +133,11 @@ func (handler *Handler) createBatch(ctx context.Context, workspace uuid.UUID, in
 	}
 
 	if len(refs) == 0 {
-		return nil, fault.Invalid("The batch has no target instances.").Detailed(map[string]any{"field": "instanceIds"})
+		return nil, fault.Invalid("The batch has no instances.").Detailed(map[string]any{"field": "instanceIds"})
 	}
 
 	if len(refs) > 5000 {
-		return nil, fault.Invalid("A batch may target at most 5000 instances.").Detailed(map[string]any{"field": "instanceIds"})
+		return nil, fault.Invalid("A batch may contain at most 5000 instances.").Detailed(map[string]any{"field": "instanceIds"})
 	}
 
 	var backup *backupRow
@@ -711,7 +711,7 @@ func linkItem(
 	}
 
 	if tag.RowsAffected() == 0 {
-		return fault.Conflict("batch_item_started", "Another server already started this target.")
+		return fault.Conflict("batch_item_started", "Another server already started this instance.")
 	}
 
 	return nil

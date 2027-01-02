@@ -1,14 +1,13 @@
 import {expect} from "@playwright/test";
 
-import {capture, test} from "./session";
+import {capture, chooseEnvironment, openScope, test} from "./session";
 
 test("defers change hooks in a deployment, runs them, and shows what became of each", async ({ada}) => {
     const dialog = ada.getByRole("dialog");
-    const pending = ada.locator("section").filter({has: ada.getByRole("heading", {name: "Pending hooks"})});
+    const pending = ada.locator("section").filter({has: ada.getByRole("heading", {name: "Waiting hooks"})});
 
-    await ada.goto("/tidewater");
-    await ada.getByRole("link", {name: "web", exact: true}).first().click();
-    await ada.getByRole("navigation", {name: "Environment"}).getByRole("link", {name: "Harbour trial"}).click();
+    await openScope(ada, "web");
+    await chooseEnvironment(ada, "Harbour trial");
     await ada.getByRole("button", {name: "Deploy to Harbour trial"}).click();
     await dialog.getByLabel("Apply while the application runs").check();
     await dialog.getByLabel("Change hooks").selectOption("deferred");

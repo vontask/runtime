@@ -36,7 +36,7 @@ export function EventLog({filter, label}: LogProps): ReactElement {
                             <tr key={event.id}>
                                 <Cell><Status tone={tone}>{title}</Status></Cell>
                                 <Cell label="Why"><span className="block max-w-xl text-ink-soft">{detail}</span></Cell>
-                                <Cell label="Who">{event.actor.name}</Cell>
+                                <Cell label="Who">{event.actor.kind === "system" ? "Runtime" : event.actor.name}</Cell>
                                 <Cell label="When"><Moment at={event.at} /></Cell>
                             </tr>
                         );

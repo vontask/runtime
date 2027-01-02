@@ -10,12 +10,13 @@ import {Renewal} from "@/features/identity/renewal";
 import {Button} from "@/ui/button";
 import {Copy} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
-import {Field, Select} from "@/ui/field";
+import {Select} from "@/ui/field";
 import {Cell, Ledger, More} from "@/ui/ledger";
-import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
+import {Callout, CodeNote, Failure, Pending, Refusal} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Status, type StatusTone} from "@/ui/status";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {recoveryActions, recoveryTone} from "./mirror-state";
 
@@ -95,19 +96,10 @@ export function RecoveryPage(): ReactElement {
     return (
         <Page
             title={recovery.dryRun ? "Recovery plan" : "Recovery"}
-            trail={(
-                <Link
-                    to="/$workspace/settings/$section"
-                    params={{workspace: slug, section: "mirror"}}
-                    search={previous => ({env: previous.env})}
-                    className="hover:text-ink hover:underline"
-                >
-                    Git mirror
-                </Link>
-            )}
+            crumbs={[]}
             summary={(
                 <>
-                    <span className="mr-2"><Status tone={recoveryTone(recovery.state)}>{recovery.state}</Status></span>
+                    <span className="mr-2"><Status tone={recoveryTone(recovery.state)}><span className="capitalize">{recovery.state}</span></Status></span>
                     {recovery.dryRun && "Nothing has been created in this workspace."}
                 </>
             )}
@@ -169,8 +161,8 @@ export function RecoveryPage(): ReactElement {
             {recovery.code !== undefined && (
                 <div className="mt-4 max-w-3xl">
                     <Callout tone="warning">
-                        <span className="font-mono text-code">{recovery.code}</span>
-                        {recovery.message !== undefined && <>: {recovery.message}</>}
+                        {recovery.message ?? "The recovery could not continue."}
+                        <CodeNote code={recovery.code} />
                     </Callout>
                 </div>
             )}
@@ -217,8 +209,8 @@ export function RecoveryPage(): ReactElement {
                         onCancel={() => setSkipping(false)}
                     >
                         <p>
-                            Every entry that needs a missing secret or asset is left out of the draft. The draft may not
-                            be valid until somebody completes it.
+                            Every entry that needs a missing secret or asset is excluded from the draft. The draft may
+                            not be valid until somebody completes it.
                         </p>
                     </Form>
                 </Dialog>
@@ -231,37 +223,43 @@ function ItemList({recoveryId, waiting}: {readonly recoveryId: string; readonly 
     const {id} = useWorkspace();
     const [filter, setFilter] = useState<Filter>(waiting ? "missing" : "all");
     const query = useInfiniteQuery(mirrorItemsQuery(id, recoveryId, filter === "all" ? undefined : filter));
-    const items: readonly Item[] | undefined = query.data?.pages.flatMap(page => page.items);
+    const [search, setSearch] = useState("");
+    const loaded: readonly Item[] | undefined = query.data?.pages.flatMap(page => page.items);
+    const term: string = search.trim().toLowerCase();
+
+    const items: readonly Item[] | undefined = loaded?.filter(item => [
+        item.name, item.kind, item.scopePath, item.environment, item.message, item.digest,
+    ].join(" ").toLowerCase().includes(term));
 
     return (
-        <Section
-            title="Items"
-            actions={(
-                <div className="w-48">
-                    <Field label="Status">
-                        {links => (
-                            <Select
-                                {...links}
-                                value={filter}
-                                onChange={event => setFilter(event.target.value as Filter)}
-                            >
-                                <option value="all">Every status</option>
-                                <option value="planned">Planned</option>
-                                <option value="missing">Missing</option>
-                                <option value="applied">Applied</option>
-                                <option value="skipped">Skipped</option>
-                                <option value="failed">Failed</option>
-                            </Select>
-                        )}
-                    </Field>
-                </div>
-            )}
-        >
+        <Section title="Items">
+            <Toolbar label="Filter the recovery items">
+                <SearchField label="Search items" value={search} onChange={setSearch} />
+                <Select
+                    aria-label="Status"
+                    className="max-w-40"
+                    value={filter}
+                    onChange={event => setFilter(event.target.value as Filter)}
+                >
+                    <option value="all">Every status</option>
+                    <option value="planned">Planned</option>
+                    <option value="missing">Missing</option>
+                    <option value="applied">Applied</option>
+                    <option value="skipped">Skipped</option>
+                    <option value="failed">Failed</option>
+                </Select>
+                {query.hasNextPage && loaded !== undefined && (
+                    <span className="text-note text-ink-mute">Searches the {loaded.length} loaded items.</span>
+                )}
+            </Toolbar>
             {query.error !== null && items === undefined && (
                 <Failure error={query.error} subject="the recovery items" retry={query.refetch} />
             )}
             {items === undefined && query.error === null && <Pending rows={6} />}
-            {items?.length === 0 && <p className="py-6 text-ink-soft">No item has this status.</p>}
+            {loaded?.length === 0 && <p className="py-6 text-ink-soft">No item has this status.</p>}
+            {loaded !== undefined && loaded.length > 0 && items?.length === 0 && (
+                <p className="py-6 text-ink-soft">No item matches.</p>
+            )}
             {items !== undefined && items.length > 0 && (
                 <>
                     <Ledger label="Recovery items" columns={["Name", "Kind", "Scope", "Status", "Details"]}>
@@ -278,7 +276,7 @@ function ItemList({recoveryId, waiting}: {readonly recoveryId: string; readonly 
                                     )}
                                 </Cell>
                                 <Cell label="Status">
-                                    <Status tone={TONES[item.status]}>{item.status}</Status>
+                                    <Status tone={TONES[item.status]}><span className="capitalize">{item.status}</span></Status>
                                     <span className="block text-note text-ink-mute">{item.action}</span>
                                 </Cell>
                                 <Cell label="Details">
@@ -298,9 +296,9 @@ function ItemList({recoveryId, waiting}: {readonly recoveryId: string; readonly 
                             </tr>
                         ))}
                     </Ledger>
-                    <More query={query} label="Load more" />
                 </>
             )}
+            <More query={query} label="Load more" />
         </Section>
     );
 }

@@ -72,5 +72,7 @@ it("says how a record differs from an ordinary success", () => {
     expect(describeOutcome(record)).toBeUndefined();
 
     expect(describeOutcome({...record, outcome: "denied", code: "forbidden", occurrences: 3}))
-        .toBe("Refused (forbidden), 3 times");
+        .toBe("Refused: missing permission, 3 times");
+
+    expect(describeOutcome({...record, outcome: "failed", code: "hook_timed_out"})).toBe("Failed: hook timed out");
 });

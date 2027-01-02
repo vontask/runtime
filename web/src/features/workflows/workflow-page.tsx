@@ -13,15 +13,30 @@ import {
 } from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
-import {Dialog, Form} from "@/ui/dialog";
-import {Checkbox, Field, Input, Select} from "@/ui/field";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Dialog} from "@/ui/dialog";
 import {Cell, Ledger, More} from "@/ui/ledger";
+import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment, formatExact} from "@/ui/moment";
-import {Callout, Failure, Pending} from "@/ui/notice";
+import {Callout, CodeNote, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
-import {Status, type StatusTone} from "@/ui/status";
+import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
+
+import {CancelDialog, DeleteDialog, ScheduleRemoval, StartDialog} from "./confirm-dialogs";
+import {ScheduleDialog} from "./schedule-dialog";
+import {WorkflowDialog} from "./workflow-dialog";
+import {
+    describeCron,
+    describeStep,
+    formatSeconds,
+    RESULT_STATES,
+    RUN_STATES,
+    STEP_KINDS,
+    TRIGGERS,
+} from "./workflow-text";
 
 type Workflow = Schema<"Workflow">;
 type WorkflowRun = Schema<"WorkflowRun">;
@@ -30,751 +45,616 @@ type WorkflowStep = Schema<"WorkflowStep">;
 
 const LIVE: ReadonlySet<Schema<"WorkflowRunState">> = new Set(["queued", "running"]);
 
-export function describeStep(step: WorkflowStep): string {
-    switch (step.kind) {
-        case "power":
-            return `Power ${step.action ?? "action"}`;
-        case "command":
-            return `Command ${step.command ?? ""}`;
-        case "backup":
-            return step.label === undefined || step.label === "" ? "Backup" : `Backup ${step.label}`;
-        case "deploy":
-            return `Deploy release ${step.releaseId ?? ""}`;
-        case "wait":
-            return `Wait ${step.seconds ?? 0} s`;
-    }
-}
+const LINK = "font-medium decoration-edge underline-offset-3 hover:underline";
 
-export function runTone(state: Schema<"WorkflowRunState">): StatusTone {
-    switch (state) {
-        case "succeeded":
-            return "settled";
-        case "running":
-            return "moving";
-        case "queued":
-            return "waiting";
-        case "failed":
-            return "failed";
-        case "cancelled":
-            return "idle";
-        case "skipped":
-            return "unknown";
-    }
-}
-
-export function resultTone(state: Schema<"WorkflowResultState">): StatusTone {
-    switch (state) {
-        case "succeeded":
-            return "settled";
-        case "running":
-            return "moving";
-        case "pending":
-            return "waiting";
-        case "failed":
-        case "refused":
-            return "failed";
-        default:
-            return "idle";
-    }
-}
-
-export function stepTone(state: Schema<"WorkflowStepState">): StatusTone {
-    switch (state) {
-        case "succeeded":
-            return "settled";
-        case "running":
-            return "moving";
-        case "pending":
-            return "waiting";
-        case "failed":
-            return "failed";
-        default:
-            return "idle";
-    }
-}
-
-export function WorkflowPage(): ReactElement {
+/** Starts a further run for the instances that failed, and opens it. */
+function useRetry() {
     const {id, slug} = useWorkspace();
-    const {workflowId = ""} = useParams({strict: false});
-    const workflow = useQuery(workflowQuery(id, workflowId));
-    const schedules = useQuery(workflowSchedulesQuery(id, workflowId));
-    const runs = useInfiniteQuery({...workflowRunsQuery(id, {workflowId}), refetchInterval: 4000});
-    const [creating, setCreateOpen] = useState(false);
-    const [previewId, setPreviewId] = useState<string | undefined>(undefined);
-    const [busy, setBusy] = useState<string | undefined>(undefined);
     const client = useQueryClient();
-    const announce = useToast();
     const navigate = useNavigate();
+    const announce = useToast();
 
-    const start = useMutation({
-        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/workflows/{workflowId}/runs", {
-            params: {path: {workspaceId: id, workflowId}},
+    return useMutation({
+        mutationFn: (runId: string) => unwrap(api.POST("/workspaces/{workspaceId}/workflow-runs/{runId}/retry", {
+            params: {path: {workspaceId: id, runId}},
             body: {},
         })),
-        onSuccess: run => {
-            announce("Workflow run queued.");
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
-            void navigate({to: "/$workspace/workflow-runs/$runId", params: {workspace: slug, runId: run.id}});
-        },
-        onError: error => announce(error instanceof Error ? error.message : "The run could not start.", true),
-    });
+        onSuccess: async run => {
+            await navigate({
+                to: "/$workspace/workflow-runs/$runId",
+                params: {workspace: slug, runId: run.id},
+                search: previous => ({env: previous.env}),
+            });
 
-    const cancel = useMutation({
-        mutationFn: (runId: string) => unwrap(api.POST(
-            "/workspaces/{workspaceId}/workflow-runs/{runId}/cancel",
-            {params: {path: {workspaceId: id, runId}}},
-        )),
-        onMutate: runId => setBusy(runId),
-        onSettled: () => setBusy(undefined),
-        onSuccess: () => {
-            announce("Cancellation recorded.");
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
-        },
-        onError: error => announce(error instanceof Error ? error.message : "The run could not be cancelled.", true),
-    });
+            announce("Started again for the instances that failed");
 
-    const retry = useMutation({
-        mutationFn: (runId: string) => unwrap(api.POST(
-            "/workspaces/{workspaceId}/workflow-runs/{runId}/retry",
-            {params: {path: {workspaceId: id, runId}}, body: {}},
-        )),
-        onSuccess: run => {
-            announce("Retry queued.");
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
-            void navigate({to: "/$workspace/workflow-runs/$runId", params: {workspace: slug, runId: run.id}});
+            await client.invalidateQueries({queryKey: [id, "workflow"]});
         },
-        onError: error => announce(error instanceof Error ? error.message : "The retry could not start.", true),
+        onError: error => announce(error.message, true),
     });
+}
 
-    const removeSchedule = useMutation({
-        mutationFn: (scheduleId: string) => unwrap(api.DELETE(
-            "/workspaces/{workspaceId}/workflow-schedules/{scheduleId}",
-            {params: {path: {workspaceId: id, scheduleId}}},
-        )),
-        onSuccess: () => {
-            announce("Schedule deleted.");
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
-        },
-        onError: error => announce(error instanceof Error ? error.message : "The schedule could not be deleted.", true),
-    });
+function describeLimits({timeoutSeconds = 300, retries = 0}: WorkflowStep): string {
+    const attempts: string = retries === 0 ? "" : `, then ${countNoun(retries, "further attempt")}`;
 
-    if (workflow.error !== null) {
+    return `Up to ${formatSeconds(timeoutSeconds)} for each instance${attempts}`;
+}
+
+function describeBatches({batchSize, failureLimit}: Pick<Workflow, "batchSize" | "failureLimit">): string {
+    const limit: string = failureLimit === 0
+        ? "Failures do not stop the run."
+        : `The run stops once ${countNoun(failureLimit, "instance")} ${failureLimit === 1 ? "has" : "have"} failed.`;
+
+    return `Each step works on up to ${countNoun(batchSize, "instance")} at the same time. ${limit}`;
+}
+
+type Question = "start" | "edit" | "delete";
+
+export function WorkflowPage(): ReactElement {
+    const {id, can} = useWorkspace();
+    const {workflowId = ""} = useParams({strict: false});
+    const {data: workflow, error, refetch} = useQuery(workflowQuery(id, workflowId));
+    const [question, setQuestion] = useState<Question>();
+
+    if (error !== null) {
         return (
-            <div className="px-4 pt-4 sm:px-8">
-                <Failure error={workflow.error} subject="this workflow" retry={workflow.refetch} />
-            </div>
+            <div className="px-4 pt-4 sm:px-6"><Failure error={error} subject="this workflow" retry={refetch} /></div>
         );
     }
 
-    if (workflow.data === undefined) {
-        return <div className="px-4 pt-7 sm:px-8"><Pending /></div>;
+    if (workflow === undefined) {
+        return <div className="px-4 pt-4 sm:px-6"><Pending /></div>;
     }
 
-    const current: Workflow = workflow.data;
-    const runItems: readonly WorkflowRun[] | undefined = runs.data?.pages.flatMap(page => page.items);
-    const scheduleItems: readonly WorkflowSchedule[] = schedules.data?.items ?? [];
+    const {name, description = "", enabled, scopeId, author} = workflow;
+    const permitted: boolean = can("schedule.manage", {scopeId});
+    const close = (): void => setQuestion(undefined);
 
     return (
         <Page
-            title={current.name}
-            trail={<>Workflow in <ScopeLink scopeId={current.scopeId} /></>}
+            title={name}
+            crumbs={[]}
             summary={(
                 <>
-                    {current.description !== undefined && current.description !== "" && `${current.description} `}
-                    Created by {current.author.name}. Targets resolve when a run starts; each step is authorised for
-                    every instance as the author when it runs.
+                    {description !== "" && <span className="block text-ink">{description}</span>}
+                    Managed in <ScopeLink scopeId={scopeId} />. Last changed <Moment at={workflow.updatedAt} /> by{" "}
+                    {author.name}.
                 </>
             )}
-            actions={(
+            actions={permitted && (
                 <>
-                    <Button
-                        tone="primary"
-                        icon="start"
-                        busy={start.isPending}
-                        disabled={!current.enabled}
-                        onClick={() => start.mutate()}
-                    >
+                    <Menu trigger={<Button icon="more" aria-label="Workflow actions" />}>
+                        <Item icon="draft" onSelect={() => setQuestion("edit")}>Edit</Item>
+                        <Divider />
+                        <Item icon="remove" danger onSelect={() => setQuestion("delete")}>Delete</Item>
+                    </Menu>
+                    <Button tone="primary" icon="start" disabled={!enabled} onClick={() => setQuestion("start")}>
                         Run now
                     </Button>
                 </>
             )}
         >
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-rule py-3">
-                <Status tone={current.enabled ? "settled" : "idle"}>
-                    {current.enabled ? "Enabled" : "Paused"}
-                </Status>
-                <span className="text-ink-soft">Batch size {current.batchSize}</span>
-                <span className="text-ink-soft">
-                    Failure limit {current.failureLimit === 0 ? "none" : current.failureLimit}
-                </span>
-                <span className="text-ink-soft">Updated <Moment at={current.updatedAt} /></span>
+            {!enabled && (
+                <div className="mb-4">
+                    <Callout>
+                        This workflow is paused. Nobody can run it, and its schedules start nothing until someone edits
+                        it and enables it again.
+                    </Callout>
+                </div>
+            )}
+            <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+                <StepList workflow={workflow} />
+                <TargetList workflow={workflow} />
             </div>
-
-            <div className="mt-6 grid gap-8 lg:grid-cols-2">
-                <Section title="Steps">
-                    <ol className="border-t border-edge">
-                        {current.steps.map((step, index) => (
-                            <li
-                                key={index}
-                                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-rule py-2.5"
-                            >
-                                <span className="font-mono text-note text-ink-mute">{index + 1}</span>
-                                <span className="font-medium">{describeStep(step)}</span>
-                                <span className="text-note text-ink-mute">
-                                    timeout {step.timeoutSeconds ?? 300} s
-                                    {step.retries === 1 && ", 1 retry"}
-                                    {step.retries !== undefined && step.retries > 1 && `, ${step.retries} retries`}
-                                </span>
-                            </li>
-                        ))}
-                    </ol>
-                </Section>
-                <Section title="Targets">
-                    <ul className="border-t border-edge">
-                        {current.targets.map(target => (
-                            <li
-                                key={`${target.kind}:${target.id}`}
-                                className="flex flex-wrap items-baseline gap-x-2 border-b border-rule py-2.5"
-                            >
-                                <span className="text-ink-mute">{target.kind === "scope" ? "Scope" : "Instance"}</span>
-                                {target.kind === "scope"
-                                    ? <ScopeLink scopeId={target.id} />
-                                    : (
-                                        <Link
-                                            to="/$workspace/instances/$instanceId"
-                                            params={{workspace: slug, instanceId: target.id}}
-                                            className="font-medium decoration-edge underline-offset-3 hover:underline"
-                                        >
-                                            {target.name ?? target.id}
-                                        </Link>
-                                    )}
-                                {target.kind === "scope" && target.name !== undefined && target.name !== "" && (
-                                    <span className="text-note text-ink-mute">{target.name}</span>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                    <p className="mt-2 text-note text-ink-mute">
-                        An instance matched by several targets appears once in each run. New members of a group are
-                        included from the next run.
-                    </p>
-                </Section>
-            </div>
-
-            <Section
-                title="Schedules"
-                note="Times use the schedule's own time zone. Overlapping and missed runs follow the rules shown."
-                actions={<Button icon="add" onClick={() => setCreateOpen(true)}>New schedule</Button>}
-            >
-                {schedules.error !== null && (
-                    <Failure error={schedules.error} subject="schedules" retry={schedules.refetch} />
-                )}
-                {schedules.data === undefined && schedules.error === null && <Pending rows={2} />}
-                {schedules.data !== undefined && scheduleItems.length === 0 && (
-                    <p className="py-2 text-ink-mute">No schedule runs this workflow automatically.</p>
-                )}
-                {scheduleItems.length > 0 && (
-                    <Ledger
-                        label="Schedules"
-                        columns={["Cron", "Time zone", "State", "Overlap", "Missed", "Next run", ""]}
-                    >
-                        {scheduleItems.map(schedule => (
-                            <tr key={schedule.id}>
-                                <Cell><span className="font-mono text-code">{schedule.cron}</span></Cell>
-                                <Cell label="Time zone">{schedule.timeZone}</Cell>
-                                <Cell label="State">
-                                    <Status tone={schedule.enabled ? "settled" : "idle"}>
-                                        {schedule.enabled ? "Enabled" : "Disabled"}
-                                    </Status>
-                                </Cell>
-                                <Cell label="Overlap">{schedule.overlap === "cancel" ? "Cancel earlier" : "Skip"}</Cell>
-                                <Cell label="Missed">
-                                    {schedule.missedRun === "run_once" ? "Catch up once" : "Skip"}
-                                </Cell>
-                                <Cell label="Next run">
-                                    {schedule.nextRunAt === undefined
-                                        ? <span className="text-ink-mute">None</span>
-                                        : <Moment at={schedule.nextRunAt} />}
-                                </Cell>
-                                <Cell>
-                                    <span className="flex gap-1">
-                                        <Button
-                                            small
-                                            onClick={() => setPreviewId(
-                                                previewId === schedule.id ? undefined : schedule.id,
-                                            )}
-                                        >
-                                            Next runs
-                                        </Button>
-                                        <Button
-                                            small
-                                            tone="quiet"
-                                            icon="remove"
-                                            aria-label="Delete schedule"
-                                            onClick={() => removeSchedule.mutate(schedule.id)}
-                                        />
-                                    </span>
-                                    {previewId === schedule.id && (
-                                        <NextRuns workspaceId={id} scheduleId={schedule.id} />
-                                    )}
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
-                )}
-            </Section>
-
-            <Section
-                title="Runs"
-                note="Every run keeps the targets it resolved when it started and a result for each step and instance."
-            >
-                {runs.error !== null && <Failure error={runs.error} subject="runs" retry={runs.refetch} />}
-                {runs.data === undefined && runs.error === null && <Pending rows={3} />}
-                {runItems !== undefined && runItems.length === 0 && (
-                    <p className="py-2 text-ink-mute">This workflow has not run yet.</p>
-                )}
-                {runItems !== undefined && runItems.length > 0 && (
-                    <Ledger label="Runs" columns={["Run", "Trigger", "State", "Instances", "Started", "Code", ""]}>
-                        {runItems.map(run => (
-                            <tr key={run.id}>
-                                <Cell>
-                                    <Link
-                                        to="/$workspace/workflow-runs/$runId"
-                                        params={{workspace: slug, runId: run.id}}
-                                        className="font-mono text-code decoration-edge underline-offset-3
-                                            hover:underline"
-                                    >
-                                        {run.id.slice(0, 8)}
-                                    </Link>
-                                </Cell>
-                                <Cell label="Trigger">{run.trigger}</Cell>
-                                <Cell label="State"><Status tone={runTone(run.state)}>{run.state}</Status></Cell>
-                                <Cell label="Instances">{run.total}</Cell>
-                                <Cell label="Started"><Moment at={run.startedAt ?? run.createdAt} /></Cell>
-                                <Cell label="Code">{run.code ?? ""}</Cell>
-                                <Cell>
-                                    <span className="flex gap-1">
-                                        {LIVE.has(run.state) && !run.cancelling && (
-                                            <Button
-                                                small
-                                                busy={busy === run.id}
-                                                onClick={() => cancel.mutate(run.id)}
-                                            >
-                                                Cancel
-                                            </Button>
-                                        )}
-                                        {run.state === "failed" && (
-                                            <Button small onClick={() => retry.mutate(run.id)}>Retry failed</Button>
-                                        )}
-                                    </span>
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
-                )}
-                {runs.data !== undefined && <More query={runs} />}
-            </Section>
-
-            {creating && <ScheduleCreateDialog workflowId={workflowId} onClose={() => setCreateOpen(false)} />}
+            <ScheduleSection workflowId={workflowId} permitted={permitted} />
+            <RunSection workflowId={workflowId} permitted={permitted} />
+            {question === "start" && <StartDialog workflow={workflow} onClose={close} />}
+            {question === "edit" && <WorkflowDialog workflow={workflow} onClose={close} />}
+            {question === "delete" && <DeleteDialog workflow={workflow} onClose={close} />}
         </Page>
     );
 }
 
-interface NextRunsProps {
-    readonly workspaceId: string;
-    readonly scheduleId: string;
-}
-
-function NextRuns({workspaceId, scheduleId}: NextRunsProps): ReactElement {
-    const query = useQuery(workflowNextRunsQuery(workspaceId, scheduleId, 5));
-
-    if (query.error !== null) {
-        return <span className="mt-1 block text-note text-fail">Could not preview the next runs.</span>;
-    }
-
-    if (query.data === undefined) {
-        return <span className="mt-1 block text-note text-ink-mute">Loading next runs…</span>;
-    }
-
+function StepList({workflow}: {readonly workflow: Workflow}): ReactElement {
     return (
-        <ol className="mt-2 block space-y-0.5 text-note text-ink-soft">
-            {query.data.items.map(item => (
-                <li key={item} className="whitespace-nowrap">{formatExact(item)}</li>
-            ))}
-        </ol>
+        <section>
+            <h2 className="mb-1.5 text-lead font-semibold">Steps</h2>
+            <ol className="border-t border-edge">
+                {workflow.steps.map((step, index) => (
+                    <li key={index} className="flex gap-3 border-b border-rule py-2">
+                        <span className="w-5 shrink-0 text-right text-ink-mute">{index + 1}</span>
+                        <div className="min-w-0">
+                            <p className="font-medium break-words">{describeStep(step)}</p>
+                            {step.kind !== "wait" && (
+                                <p className="text-note text-ink-mute">{describeLimits(step)}</p>
+                            )}
+                        </div>
+                    </li>
+                ))}
+            </ol>
+            <p className="mt-2 text-note text-ink-mute">{describeBatches(workflow)}</p>
+        </section>
     );
 }
 
-interface ScheduleDialogProps {
+function TargetList({workflow}: {readonly workflow: Workflow}): ReactElement {
+    const {slug} = useWorkspace();
+
+    return (
+        <section>
+            <h2 className="mb-1.5 text-lead font-semibold">Runs on</h2>
+            <ul className="border-t border-edge">
+                {workflow.targets.map(({kind, id, name}) => (
+                    <li key={`${kind}:${id}`} className="flex flex-wrap gap-x-2 border-b border-rule py-2">
+                        {kind === "scope"
+                            ? <>All instances of <ScopeLink scopeId={id} /></>
+                            : (
+                                <Link
+                                    to="/$workspace/instances/$instanceId"
+                                    params={{workspace: slug, instanceId: id}}
+                                    search={previous => ({env: previous.env})}
+                                    className={LINK}
+                                >
+                                    {name ?? "Removed or not visible"}
+                                </Link>
+                            )}
+                    </li>
+                ))}
+            </ul>
+            <p className="mt-2 text-note text-ink-mute">
+                Each run uses the instances that exist when it starts, and acts on each of them once.
+            </p>
+        </section>
+    );
+}
+
+interface PartProps {
     readonly workflowId: string;
+    readonly permitted: boolean;
+}
+
+interface ScheduleQuestion {
+    readonly kind: "edit" | "delete" | "preview";
+    readonly schedule: WorkflowSchedule;
+}
+
+function ScheduleSection({workflowId, permitted}: PartProps): ReactElement {
+    const {id} = useWorkspace();
+    const {data, error, refetch} = useQuery(workflowSchedulesQuery(id, workflowId));
+    const [creating, setCreateOpen] = useState(false);
+    const [question, setQuestion] = useState<ScheduleQuestion>();
+    const close = (): void => setQuestion(undefined);
+
+    const columns: readonly Column<WorkflowSchedule>[] = [
+        {
+            key: "time",
+            label: "When",
+            render: ({cron, timeZone}) => (
+                <>
+                    <span className="block font-medium">{describeCron(cron) ?? "Custom times"}</span>
+                    <span className="text-note text-ink-mute">
+                        <code className="font-mono">{cron}</code>, {timeZone}
+                    </span>
+                </>
+            ),
+        },
+        {
+            key: "state",
+            label: "State",
+            render: ({enabled}) => (
+                <Status tone={enabled ? "settled" : "idle"}>{enabled ? "Enabled" : "Paused"}</Status>
+            ),
+        },
+        {
+            key: "next",
+            label: "Next run",
+            render: ({nextRunAt, enabled}) => nextRunAt === undefined || !enabled
+                ? <span className="text-ink-mute">None</span>
+                : <Moment at={nextRunAt} />,
+        },
+        {
+            key: "overlap",
+            label: "If still running",
+            above: "md",
+            render: ({overlap}) => overlap === "cancel" ? "Cancel the previous run" : "Skip the new run",
+        },
+        {
+            key: "missed",
+            label: "If missed",
+            above: "lg",
+            render: ({missedRun}) => missedRun === "run_once" ? "Run once afterwards" : "Wait for the next time",
+        },
+    ];
+
+    return (
+        <Section
+            title="Schedules"
+            note="Times when this workflow runs by itself."
+            actions={permitted && <Button icon="add" onClick={() => setCreateOpen(true)}>New schedule</Button>}
+        >
+            {error !== null && <Failure error={error} subject="schedules" retry={refetch} />}
+            {data === undefined && error === null && <Pending rows={2} />}
+            {data?.items.length === 0 && (
+                <p className="py-2 text-ink-mute">None yet, so this workflow only runs when someone starts it.</p>
+            )}
+            {data !== undefined && data.items.length > 0 && (
+                <DataTable
+                    label="Schedules"
+                    rows={data.items}
+                    columns={columns}
+                    identify={schedule => schedule.id}
+                    describe={({cron}) => `the schedule ${describeCron(cron) ?? cron}`}
+                    menu={schedule => (
+                        <>
+                            <Item onSelect={() => setQuestion({kind: "preview", schedule})}>Show the next runs</Item>
+                            {permitted && (
+                                <>
+                                    <Item icon="draft" onSelect={() => setQuestion({kind: "edit", schedule})}>
+                                        Edit
+                                    </Item>
+                                    <Divider />
+                                    <Item icon="remove" danger onSelect={() => setQuestion({kind: "delete", schedule})}>
+                                        Delete
+                                    </Item>
+                                </>
+                            )}
+                        </>
+                    )}
+                />
+            )}
+            {creating && <ScheduleDialog workflowId={workflowId} onClose={() => setCreateOpen(false)} />}
+            {question?.kind === "edit" && (
+                <ScheduleDialog workflowId={workflowId} schedule={question.schedule} onClose={close} />
+            )}
+            {question?.kind === "delete" && <ScheduleRemoval schedule={question.schedule} onClose={close} />}
+            {question?.kind === "preview" && <PreviewDialog schedule={question.schedule} onClose={close} />}
+        </Section>
+    );
+}
+
+interface PreviewProps {
+    readonly schedule: WorkflowSchedule;
     readonly onClose: () => void;
 }
 
-function ScheduleCreateDialog({workflowId, onClose}: ScheduleDialogProps): ReactElement {
+function PreviewDialog({schedule, onClose}: PreviewProps): ReactElement {
     const {id} = useWorkspace();
-    const client = useQueryClient();
-    const announce = useToast();
-    const [cron, setCron] = useState("0 3 * * *");
-    const [timeZone, setTimeZone] = useState("UTC");
-    const [missedRun, setMissedRun] = useState<Schema<"WorkflowMissedRun">>("skip");
-    const [overlap, setOverlap] = useState<Schema<"WorkflowOverlap">>("skip");
-    const [enabled, setEnabled] = useState(true);
-
-    const create = useMutation({
-        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/workflows/{workflowId}/schedules", {
-            params: {path: {workspaceId: id, workflowId}},
-            body: {cron, timeZone, missedRun, overlap, enabled},
-        })),
-        onSuccess: () => {
-            announce("Schedule created.");
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
-            onClose();
-        },
-        onError: error => announce(error instanceof Error ? error.message : "The schedule could not be created.", true),
-    });
+    const {data, error, refetch} = useQuery(workflowNextRunsQuery(id, schedule.id, 5));
 
     return (
         <Dialog
             open
-            title="New schedule"
-            summary="Five cron fields: minute, hour, day of month, month, day of week."
+            title="Next runs"
+            summary={`${describeCron(schedule.cron) ?? schedule.cron}, ${schedule.timeZone}. Shown in your time zone.`}
             onClose={onClose}
         >
-            <Form
-                action="Create"
-                busy={create.isPending}
-                error={create.error}
-                onSubmit={() => create.mutate()}
-                onCancel={onClose}
-            >
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Cron">
-                        {links => (
-                            <Input
-                                {...links}
-                                code
-                                value={cron}
-                                onChange={event => setCron(event.target.value)}
-                            />
-                        )}
-                    </Field>
-                    <Field label="Time zone" hint="An IANA name, such as Europe/Berlin.">
-                        {links => (
-                            <Input
-                                {...links}
-                                code
-                                value={timeZone}
-                                onChange={event => setTimeZone(event.target.value)}
-                            />
-                        )}
-                    </Field>
-                </div>
-                <Field label="Overlapping run" hint="What happens when a run is still active at the next time.">
-                    {links => (
-                        <Select
-                            {...links}
-                            value={overlap}
-                            onChange={event => setOverlap(event.target.value as Schema<"WorkflowOverlap">)}
-                        >
-                            <option value="skip">Skip the new occurrence</option>
-                            <option value="cancel">Cancel the active run and start</option>
-                        </Select>
-                    )}
-                </Field>
-                <Field label="Missed run" hint="What happens when the server was unavailable at the scheduled time.">
-                    {links => (
-                        <Select
-                            {...links}
-                            value={missedRun}
-                            onChange={event => setMissedRun(event.target.value as Schema<"WorkflowMissedRun">)}
-                        >
-                            <option value="skip">Skip it and wait for the next time</option>
-                            <option value="run_once">Run once when the server returns</option>
-                        </Select>
-                    )}
-                </Field>
-                <Checkbox label="Enabled" checked={enabled} onChange={setEnabled} />
-            </Form>
+            <div className="overflow-y-auto px-5 pt-1 pb-5">
+                {error !== null && <Failure error={error} subject="the next runs" retry={refetch} />}
+                {data === undefined && error === null && <Pending rows={3} />}
+                {data?.items.length === 0 && <p className="text-ink-mute">No run is coming up.</p>}
+                {data !== undefined && (
+                    <ol className="grid gap-1">
+                        {data.items.map(item => <li key={item}>{formatExact(item)}</li>)}
+                    </ol>
+                )}
+            </div>
         </Dialog>
     );
 }
 
-export function WorkflowRunPage(): ReactElement {
+function RunSection({workflowId, permitted}: PartProps): ReactElement {
     const {id, slug} = useWorkspace();
-    const {runId = ""} = useParams({strict: false});
-
-    const run = useQuery({
-        ...workflowRunQuery(id, runId),
-        refetchInterval: query => {
-            const state = query.state.data?.state;
-
-            return state === "queued" || state === "running" ? 2000 : false;
-        },
-    });
-
-    const client = useQueryClient();
-    const announce = useToast();
+    const query = useInfiniteQuery({...workflowRunsQuery(id, {workflowId}), refetchInterval: 4000});
+    const [cancelled, setCancelledId] = useState<string>();
+    const retry = useRetry();
     const navigate = useNavigate();
+    const runs: readonly WorkflowRun[] = query.data?.pages.flatMap(page => page.items) ?? [];
 
-    const workflow = useQuery({
-        ...workflowQuery(id, run.data?.workflowId ?? ""),
-        enabled: run.data !== undefined,
-    });
-
-    const [busy, setBusy] = useState(false);
-
-    const cancel = useMutation({
-        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/workflow-runs/{runId}/cancel", {
-            params: {path: {workspaceId: id, runId}},
-        })),
-        onMutate: () => setBusy(true),
-        onSettled: () => setBusy(false),
-        onSuccess: () => {
-            announce("Cancellation recorded.");
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
+    const columns: readonly Column<WorkflowRun>[] = [
+        {
+            key: "started",
+            label: "Started",
+            render: run => (
+                <Link
+                    data-resource
+                    to="/$workspace/workflow-runs/$runId"
+                    params={{workspace: slug, runId: run.id}}
+                    search={previous => ({env: previous.env})}
+                    className={LINK}
+                >
+                    <Moment at={run.startedAt ?? run.createdAt} />
+                </Link>
+            ),
         },
-        onError: error => announce(error instanceof Error ? error.message : "The run could not be cancelled.", true),
-    });
-
-    const retry = useMutation({
-        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/workflow-runs/{runId}/retry", {
-            params: {path: {workspaceId: id, runId}},
-            body: {},
-        })),
-        onSuccess: created => {
-            announce("Retry queued.");
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
-            void navigate({to: "/$workspace/workflow-runs/$runId", params: {workspace: slug, runId: created.id}});
+        {
+            key: "state",
+            label: "Outcome",
+            render: run => (
+                <>
+                    <Status tone={RUN_STATES[run.state].tone}>
+                        {run.cancelling && LIVE.has(run.state) ? "Cancelling" : RUN_STATES[run.state].label}
+                    </Status>
+                    {run.message !== undefined && run.message !== "" && (
+                        <span className="block max-w-md text-note text-ink-soft">{run.message}</span>
+                    )}
+                </>
+            ),
         },
-        onError: error => announce(error instanceof Error ? error.message : "The retry could not start.", true),
+        {key: "total", label: "Instances", numeric: true, render: ({total}) => total},
+        {
+            key: "trigger",
+            label: "Started by",
+            render: ({trigger, author}) => (
+                <>{author.name} <span className="text-ink-mute">({TRIGGERS[trigger].toLowerCase()})</span></>
+            ),
+        },
+    ];
+
+    return (
+        <Section title="Runs">
+            {query.error !== null && <Failure error={query.error} subject="runs" retry={query.refetch} />}
+            {query.isPending && <Pending rows={3} />}
+            {query.isSuccess && runs.length === 0 && (
+                <p className="py-2 text-ink-mute">This workflow has not run yet.</p>
+            )}
+            {runs.length > 0 && (
+                <DataTable
+                    label="Runs"
+                    rows={runs}
+                    columns={columns}
+                    identify={run => run.id}
+                    describe={run => `the run of ${formatExact(run.startedAt ?? run.createdAt)}`}
+                    menu={run => (
+                        <>
+                            <Item
+                                onSelect={() => void navigate({
+                                    to: "/$workspace/workflow-runs/$runId",
+                                    params: {workspace: slug, runId: run.id},
+                                    search: previous => ({env: previous.env}),
+                                })}
+                            >
+                                Open
+                            </Item>
+                            {permitted && run.state === "failed" && (
+                                <Item icon="restart" onSelect={() => retry.mutate(run.id)}>Retry failed instances</Item>
+                            )}
+                            {permitted && LIVE.has(run.state) && !run.cancelling && (
+                                <Item icon="stop" danger onSelect={() => setCancelledId(run.id)}>Cancel run</Item>
+                            )}
+                        </>
+                    )}
+                />
+            )}
+            <More query={query} />
+            {cancelled !== undefined && <CancelDialog runId={cancelled} onClose={() => setCancelledId(undefined)} />}
+        </Section>
+    );
+}
+
+export function WorkflowRunPage(): ReactElement {
+    const {id, slug, can} = useWorkspace();
+    const {runId = ""} = useParams({strict: false});
+    const [cancelling, setCancelOpen] = useState(false);
+    const retry = useRetry();
+
+    const {data: run, error, refetch} = useQuery({
+        ...workflowRunQuery(id, runId),
+        refetchInterval: query => LIVE.has(query.state.data?.state ?? "succeeded") ? 2000 : false,
     });
 
-    if (run.error !== null) {
+    const {data: workflow} = useQuery({...workflowQuery(id, run?.workflowId ?? ""), enabled: run !== undefined});
+
+    if (error !== null) {
         return (
-            <div className="px-4 pt-4 sm:px-8">
-                <Failure error={run.error} subject="this workflow run" retry={run.refetch} />
-            </div>
+            <div className="px-4 pt-4 sm:px-6"><Failure error={error} subject="this run" retry={refetch} /></div>
         );
     }
 
-    if (run.data === undefined) {
-        return <div className="px-4 pt-7 sm:px-8"><Pending /></div>;
+    if (run === undefined) {
+        return <div className="px-4 pt-4 sm:px-6"><Pending /></div>;
     }
 
-    const value: WorkflowRun = run.data;
-    const targets = value.targets ?? [];
-    const results = value.results ?? [];
-    const steps = value.steps ?? [];
-    const names: ReadonlyMap<string, string> = new Map(targets.map(target => [target.instanceId, target.name]));
-    const live: boolean = LIVE.has(value.state);
-    const canRetry: boolean = results.some(result => result.state === "failed" || result.state === "refused");
+    const {targets = [], results = [], steps = [], retryOf, state, trigger, author, message = "", total} = run;
+    const live: boolean = LIVE.has(state);
+    const permitted: boolean = workflow !== undefined && can("schedule.manage", {scopeId: workflow.scopeId});
+    const unsuccessful: boolean = results.some(result => result.state === "failed" || result.state === "refused");
+    const name: string = workflow?.name ?? "Workflow";
 
     return (
         <Page
-            title={`Run ${value.id.slice(0, 8)}`}
-            trail={(
-                <>
-                    {workflow.data === undefined
-                        ? "Workflow run"
-                        : (
-                            <Link
-                                to="/$workspace/workflows/$workflowId"
-                                params={{workspace: slug, workflowId: value.workflowId}}
-                                className="decoration-edge underline-offset-3 hover:underline"
-                            >
-                                {workflow.data.name}
-                            </Link>
-                        )}
-                    {" "}run
-                </>
-            )}
+            title={`Run of ${formatExact(run.startedAt ?? run.createdAt)}`}
+            crumbs={[
+                <Link
+                    key="workflow"
+                    to="/$workspace/workflows/$workflowId"
+                    params={{workspace: slug, workflowId: run.workflowId}}
+                    search={previous => ({env: previous.env})}
+                    className="hover:text-ink hover:underline"
+                >
+                    {name}
+                </Link>,
+            ]}
             summary={(
                 <>
-                    {value.trigger} run started by {value.author.name}. Targets were fixed when the run started.
+                    {name}, started by {author.name}
+                    {trigger === "schedule" && " on a schedule"}
+                    {retryOf !== undefined && (
+                        <>
+                            {" "}for the instances that failed in{" "}
+                            <Link
+                                to="/$workspace/workflow-runs/$runId"
+                                params={{workspace: slug, runId: retryOf}}
+                                search={previous => ({env: previous.env})}
+                                className="underline decoration-edge underline-offset-3"
+                            >
+                                an earlier run
+                            </Link>
+                        </>
+                    )}
                 </>
             )}
-            actions={(
+            actions={permitted && (
                 <>
-                    {live && !value.cancelling && (
-                        <Button busy={busy} onClick={() => cancel.mutate()}>Cancel</Button>
+                    {live && !run.cancelling && <Button onClick={() => setCancelOpen(true)}>Cancel run</Button>}
+                    {!live && unsuccessful && (
+                        <Button icon="restart" busy={retry.isPending} onClick={() => retry.mutate(runId)}>
+                            Retry failed instances
+                        </Button>
                     )}
-                    {canRetry && <Button onClick={() => retry.mutate()}>Retry failed</Button>}
                 </>
             )}
         >
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-rule py-3">
-                <span className="text-lead font-semibold">
-                    <Status tone={runTone(value.state)}>{value.state}</Status>
+            <div role="status" className="flex flex-wrap items-center gap-x-5 gap-y-1 border-y border-rule py-2">
+                <span className="font-semibold">
+                    <Status tone={RUN_STATES[state].tone}>
+                        {run.cancelling && live ? "Cancelling" : RUN_STATES[state].label}
+                    </Status>
                 </span>
-                <span className="text-ink-soft">{value.total} instances</span>
-                <span className="text-ink-soft">Batch size {value.batchSize}</span>
-                <span className="text-ink-soft">
-                    Failure limit {value.failureLimit === 0 ? "none" : value.failureLimit}
-                </span>
-                <span className="text-ink-soft">Created <Moment at={value.createdAt} /></span>
-                {value.finishedAt !== undefined && (
-                    <span className="text-ink-soft">Finished <Moment at={value.finishedAt} /></span>
+                <span className="text-ink-soft">{countNoun(total, "instance")}</span>
+                {run.finishedAt !== undefined && (
+                    <span className="text-ink-soft">Finished <Moment at={run.finishedAt} /></span>
                 )}
             </div>
-            {value.message !== undefined && value.message !== "" && (
-                <div className="mt-3">
-                    <Callout tone={value.state === "failed" ? "warning" : "neutral"}>{value.message}</Callout>
-                </div>
+            {message !== "" && (
+                <div className="mt-3"><Callout tone={state === "failed" ? "warning" : "neutral"}>{message}</Callout></div>
             )}
-            {value.cancelling && live && (
+            {run.cancelling && live && (
                 <p className="mt-3 text-ink-soft">
-                    Cancellation requested. Work already handed to an agent may still finish as an ordinary operation.
+                    No further work starts. Anything a machine has already begun still finishes.
                 </p>
             )}
-
-            <Section title="Steps">
-                {steps.length === 0 && (
-                    <p className="py-2 text-ink-mute">No step was started; the run ended before its steps.</p>
-                )}
-                {steps.length > 0 && (
-                    <Ledger label="Steps" columns={["#", "Kind", "State", "Attempt", "Code", "Message", "Started"]}>
-                        {steps.map(step => (
-                            <tr key={step.position}>
-                                <Cell>{step.position + 1}</Cell>
-                                <Cell label="Kind">{step.kind}</Cell>
-                                <Cell label="State"><Status tone={stepTone(step.state)}>{step.state}</Status></Cell>
-                                <Cell label="Attempt">{step.attempt}</Cell>
-                                <Cell label="Code">{step.code ?? ""}</Cell>
-                                <Cell label="Message">{step.message ?? ""}</Cell>
-                                <Cell label="Started">
-                                    {step.startedAt === undefined ? "" : <Moment at={step.startedAt} />}
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
-                )}
-            </Section>
-
-            <Section title="Targets">
-                {targets.length === 0 && (
-                    <p className="py-2 text-ink-mute">No instance matched the targets when this run started.</p>
-                )}
-                {targets.length > 0 && (
-                    <Ledger label="Run targets" columns={["Instance", "Application", "Matched by"]}>
-                        {targets.map(target => (
-                            <tr key={target.instanceId}>
-                                <Cell>
-                                    <Link
-                                        to="/$workspace/instances/$instanceId"
-                                        params={{workspace: slug, instanceId: target.instanceId}}
-                                        className="font-medium decoration-edge underline-offset-3 hover:underline"
-                                    >
-                                        {target.name}
-                                    </Link>
-                                </Cell>
-                                <Cell label="Application">
-                                    <ScopeLink scopeId={target.applicationId} environmentId={target.environmentId} />
-                                </Cell>
-                                <Cell label="Matched by">
-                                    {target.origins.map(origin => (
-                                        <span
-                                            key={`${origin.kind}:${origin.id}`}
-                                            className="mr-2 inline-block text-note text-ink-soft"
-                                        >
-                                            {origin.kind === "scope" ? "Scope " : "Instance "}
-                                            {origin.name ?? origin.id}
-                                        </span>
-                                    ))}
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
-                )}
-            </Section>
-
-            <Section
-                title="Results"
-                note="Every step records a result for each instance: succeeded, failed, refused, skipped, or cancelled."
-            >
-                {results.length === 0 && <p className="py-2 text-ink-mute">No result rows exist for this run.</p>}
-                {steps.map(step => {
-                    const rows = results.filter(result => result.position === step.position);
-
-                    if (rows.length === 0) {
-                        return null;
-                    }
-
-                    return (
-                        <div key={step.position} className="mt-6 first:mt-0">
-                            <h3 className="mb-1.5 font-semibold">
-                                Step {step.position + 1} · {step.kind}
-                            </h3>
-                            <Ledger
-                                label={`Results for step ${step.position + 1}`}
-                                columns={["Instance", "State", "Attempt", "Code", "Message", "Reference"]}
-                            >
-                                {rows.map(result => (
-                                    <tr key={result.instanceId}>
-                                        <Cell>
-                                            <Link
-                                                to="/$workspace/instances/$instanceId"
-                                                params={{workspace: slug, instanceId: result.instanceId}}
-                                                className="decoration-edge underline-offset-3 hover:underline"
-                                            >
-                                                {names.get(result.instanceId) ?? result.instanceId}
-                                            </Link>
-                                        </Cell>
-                                        <Cell label="State">
-                                            <Status tone={resultTone(result.state)}>{result.state}</Status>
-                                        </Cell>
-                                        <Cell label="Attempt">{result.attempt}</Cell>
-                                        <Cell label="Code">{result.code ?? ""}</Cell>
-                                        <Cell label="Message">{result.message ?? ""}</Cell>
-                                        <Cell label="Reference">
-                                            {result.operationId !== undefined && (
-                                                <Link
-                                                    to="/$workspace/operations/$operationId"
-                                                    params={{workspace: slug, operationId: result.operationId}}
-                                                    className="font-mono text-note underline decoration-edge
-                                                        underline-offset-3"
-                                                >
-                                                    operation
-                                                </Link>
-                                            )}
-                                            {result.deploymentId !== undefined && (
-                                                <Link
-                                                    to="/$workspace/deployments/$deploymentId"
-                                                    params={{workspace: slug, deploymentId: result.deploymentId}}
-                                                    className="ml-2 font-mono text-note underline decoration-edge
-                                                        underline-offset-3"
-                                                >
-                                                    deployment
-                                                </Link>
-                                            )}
-                                            {result.backupId !== undefined && (
-                                                <span className="ml-2 font-mono text-note text-ink-soft">
-                                                    backup {result.backupId.slice(0, 8)}
-                                                </span>
-                                            )}
-                                        </Cell>
-                                    </tr>
-                                ))}
-                            </Ledger>
-                        </div>
-                    );
-                })}
-            </Section>
-            {value.scheduleId !== undefined && (
-                <p className="mt-6 text-note text-ink-mute">Triggered by schedule {value.scheduleId}.</p>
-            )}
-            {value.retryOf !== undefined && (
-                <p className="mt-6 text-note text-ink-mute">
-                    Retry of run{" "}
-                    <Link
-                        to="/$workspace/workflow-runs/$runId"
-                        params={{workspace: slug, runId: value.retryOf}}
-                        className="font-mono underline decoration-edge underline-offset-3"
-                    >
-                        {value.retryOf.slice(0, 8)}
-                    </Link>
-                    .
+            {steps.length === 0 && (
+                <p className="mt-4 text-ink-mute">
+                    {live ? "No step has started yet." : "The run ended before its first step."}
                 </p>
             )}
+            {steps.map(step => (
+                <StepResults
+                    key={step.position}
+                    step={step}
+                    results={results.filter(result => result.position === step.position)}
+                    targets={targets}
+                />
+            ))}
+            {targets.length > 0 && <TargetSection targets={targets} />}
+            {cancelling && <CancelDialog runId={runId} onClose={() => setCancelOpen(false)} />}
         </Page>
+    );
+}
+
+interface ResultsProps {
+    readonly step: Schema<"WorkflowStepResult">;
+    readonly results: readonly Schema<"WorkflowInstanceResult">[];
+    readonly targets: readonly Schema<"WorkflowRunTarget">[];
+}
+
+function StepResults({step, results, targets}: ResultsProps): ReactElement {
+    const {slug} = useWorkspace();
+    const {position, kind, state, message = ""} = step;
+    const names = new Map(targets.map(target => [target.instanceId, target.name]));
+
+    return (
+        <Section
+            title={`Step ${position + 1}: ${STEP_KINDS[kind].toLowerCase()}`}
+            actions={<Status tone={RESULT_STATES[state].tone}>{RESULT_STATES[state].label}</Status>}
+        >
+            {message !== "" && <p className="mb-2 text-ink-soft">{message}</p>}
+            {results.length > 0 && (
+                <Ledger
+                    label={`Results of step ${position + 1}`}
+                    columns={["Instance", "Outcome", "Attempts", "Details"]}
+                >
+                    {results.map(result => (
+                        <tr key={result.instanceId}>
+                            <Cell>
+                                <Link
+                                    to="/$workspace/instances/$instanceId"
+                                    params={{workspace: slug, instanceId: result.instanceId}}
+                                    search={previous => ({env: previous.env})}
+                                    className={LINK}
+                                >
+                                    {names.get(result.instanceId) ?? "Removed or not visible"}
+                                </Link>
+                            </Cell>
+                            <Cell label="Outcome">
+                                <Status tone={RESULT_STATES[result.state].tone}>
+                                    {RESULT_STATES[result.state].label}
+                                </Status>
+                            </Cell>
+                            <Cell label="Attempts">{result.attempt}</Cell>
+                            <Cell label="Details"><ResultDetail result={result} /></Cell>
+                        </tr>
+                    ))}
+                </Ledger>
+            )}
+        </Section>
+    );
+}
+
+function ResultDetail({result}: {readonly result: Schema<"WorkflowInstanceResult">}): ReactElement {
+    const {slug} = useWorkspace();
+    const {message, code, operationId, deploymentId, backupId} = result;
+    const quiet = "underline decoration-edge underline-offset-3 hover:decoration-ink";
+
+    return (
+        <span className="flex max-w-xl flex-wrap gap-x-3">
+            {message !== undefined && message !== ""
+                ? <span className="break-words">{message}</span>
+                : code !== undefined && code !== "" && (
+                    <span>No explanation was recorded.<CodeNote code={code} /></span>
+                )}
+            {operationId !== undefined && (
+                <Link
+                    to="/$workspace/operations/$operationId"
+                    params={{workspace: slug, operationId}}
+                    search={previous => ({env: previous.env})}
+                    className={quiet}
+                >
+                    What the machine did
+                </Link>
+            )}
+            {deploymentId !== undefined && (
+                <Link
+                    to="/$workspace/deployments/$deploymentId"
+                    params={{workspace: slug, deploymentId}}
+                    search={previous => ({env: previous.env})}
+                    className={quiet}
+                >
+                    Open the deployment
+                </Link>
+            )}
+            {backupId !== undefined && (
+                <Link
+                    to="/$workspace/backups"
+                    params={{workspace: slug}}
+                    search={previous => ({env: previous.env})}
+                    className={quiet}
+                >
+                    See backups
+                </Link>
+            )}
+        </span>
+    );
+}
+
+function TargetSection({targets}: {readonly targets: readonly Schema<"WorkflowRunTarget">[]}): ReactElement {
+    return (
+        <Section title="Why these instances" note="The list was fixed when the run started.">
+            <Ledger label="Instances of this run" columns={["Instance", "Application", "Chosen through"]}>
+                {targets.map(target => (
+                    <tr key={target.instanceId}>
+                        <Cell><span className="font-medium">{target.name}</span></Cell>
+                        <Cell label="Application">
+                            <ScopeLink scopeId={target.applicationId} environmentId={target.environmentId} />
+                        </Cell>
+                        <Cell label="Chosen through">
+                            {target.origins.map(({kind, name}) => kind === "instance"
+                                ? "The instance itself"
+                                : name ?? "A place you cannot see").join(", ")}
+                        </Cell>
+                    </tr>
+                ))}
+            </Ledger>
+        </Section>
     );
 }

@@ -65,7 +65,7 @@ func connect(name, directory, probe string, networks []netip.Prefix, lookup func
 			provider, err = agent.NewPterodactyl(settings)
 		}
 	default:
-		return nil, nil, fmt.Errorf("unknown provider %q", name)
+		return nil, nil, fmt.Errorf("unknown option %q for what instances run with", name)
 	}
 
 	if err != nil {
@@ -224,7 +224,7 @@ func adopt(arguments []string, take bool) (failure error) {
 	probe = os.Getenv("RUNTIME_PROBE_ADDRESS")
 
 	flags.StringVar(&directory, "data", directory, "The agent's data directory ($RUNTIME_DATA_DIRECTORY)")
-	flags.StringVar(&name, "provider", "docker", "Provider to look at: docker, pterodactyl, or pelican")
+	flags.StringVar(&name, "provider", "docker", "What instances run with: docker, pterodactyl, or pelican")
 
 	if take {
 		flags.StringVar(&instance, "instance", "", "ID of the instance in Runtime")

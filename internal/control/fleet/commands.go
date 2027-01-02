@@ -293,11 +293,11 @@ func checkCommand(found subject) error {
 	case found.removed:
 		return fault.Conflict("instance_removing", "The instance is being removed.")
 	case found.agent == nil:
-		return fault.Conflict("instance_pending", "The instance has no agent yet.")
+		return fault.Conflict("instance_pending", "The instance has not been placed on a machine yet.")
 	case found.severed:
-		return fault.Conflict("agent_revoked", "The instance's agent was revoked, so nothing can reach the instance.")
+		return fault.Conflict("agent_revoked", "The machine's agent was revoked, so nothing can reach the instance.")
 	case !offered.offers(protocol.CapabilityLifecycle):
-		return fault.Unprocessable("provider_unsupported", "The instance's provider cannot start or stop applications.")
+		return fault.Unprocessable("provider_unsupported", "What the instance runs with cannot start or stop applications.")
 	case found.release == nil:
 		return fault.Conflict("not_deployed", "Deploy a release to the instance first.")
 	default:
@@ -318,7 +318,7 @@ func (handler *Handler) checkInstallation(ctx context.Context, tx pgx.Tx, worksp
 	}
 
 	if !(provider{Capabilities: found.capabilities}).offers(protocol.CapabilityProcedures) {
-		return fault.Unprocessable("provider_unsupported", "The instance's provider cannot run procedures.")
+		return fault.Unprocessable("provider_unsupported", "What the instance runs with cannot run procedures.")
 	}
 
 	return nil

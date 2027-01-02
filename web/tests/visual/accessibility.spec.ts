@@ -113,14 +113,14 @@ test("returns focus to the button that opened a dialog, and keeps it inside unti
 test("chooses instances from the keyboard, announces how many, and returns focus", async ({page}) => {
     await visit(page, `${base}/instances?env=production`);
 
-    const [first, second] = [page.getByRole("checkbox").nth(0), page.getByRole("checkbox").nth(1)];
+    const [first, second] = [1, 2].map(index => page.getByRole("checkbox").nth(index)) as [Locator, Locator];
 
     await tabTo(page, first);
     await page.keyboard.press("Space");
     await tabTo(page, second);
     await page.keyboard.press("Space");
 
-    await expect(page.getByRole("status").filter({hasText: "2 instances chosen"})).toBeVisible();
+    await expect(page.getByRole("status").filter({hasText: "2 instances selected"})).toBeVisible();
 
     const trigger = page.getByRole("button", {name: "Restart", exact: true});
 
@@ -134,10 +134,14 @@ test("chooses instances from the keyboard, announces how many, and returns focus
 test("returns focus to the menu button after a dialog opened from its menu", async ({page}) => {
     await visit(page, `${base}/agents/${uuid("syd-02")}`);
 
-    const trigger = page.getByRole("button", {name: "Agent actions"});
+    const trigger = page.getByRole("button", {name: "Machine actions"});
 
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
+
+    await expect(page.getByRole("menuitem").first()).toBeFocused();
+
+    await page.keyboard.press("ArrowDown");
 
     await expect(page.getByRole("menuitem", {name: "Rename"})).toBeFocused();
 
@@ -172,7 +176,8 @@ test("opens search from the keyboard and returns focus afterwards", async ({page
 });
 
 test("moves through the application tree with arrow keys", async ({page}) => {
-    await visit(page, base);
+    await visit(page, `${base}/applications`);
+    await page.waitForURL("**/scopes/**");
 
     const tree = page.getByRole("tree", {name: "Applications"});
 
@@ -204,12 +209,20 @@ test("publishes a draft from the keyboard", async ({page}) => {
     await expectOutline(page);
 });
 
+/** Lists one folder at a time instead of the tree, so that links lead through the files. */
+async function explore(page: Page): Promise<void> {
+    await page.addInitScript(() => localStorage.setItem("runtime.files.mode", "explorer"));
+}
+
 test("keeps focus in the configuration editor and brings it back", async ({page}) => {
+    await explore(page);
     await visit(page, configuration);
 
-    const row = page.getByRole("button", {name: /DATABASE_PASSWORD/});
+    const row = page.getByRole("link", {name: "DATABASE_PASSWORD"});
     const heading = page.getByRole("heading", {level: 2, name: "DATABASE_PASSWORD"});
 
+    await tabTo(page, page.getByRole("link", {name: "Variables"}));
+    await page.keyboard.press("Enter");
     await tabTo(page, row);
     await page.keyboard.press("Enter");
     await tabTo(page, page.getByRole("button", {name: /^(Edit|Set here)$/}).first());
@@ -226,17 +239,19 @@ test("keeps focus in the configuration editor and brings it back", async ({page}
 test.describe("on a narrow screen", () => {
     test.use({viewport: {width: 390, height: 844}});
 
-    test("moves focus with the pane that replaces the list", async ({page}) => {
+    test("moves focus with the entry that replaces the list", async ({page}) => {
         await visit(page, configuration);
 
-        const row = page.getByRole("button", {name: /DATABASE_PASSWORD/});
+        const row = page.getByRole("link", {name: "DATABASE_PASSWORD"});
 
+        await tabTo(page, page.getByRole("link", {name: "Variables"}));
+        await page.keyboard.press("Enter");
         await tabTo(page, row);
         await page.keyboard.press("Enter");
 
         await expect(page.getByRole("heading", {level: 2, name: "DATABASE_PASSWORD"})).toBeFocused();
 
-        await page.getByRole("button", {name: "All items"}).press("Enter");
+        await page.getByRole("navigation", {name: "Folder"}).getByRole("link", {name: "Variables"}).press("Enter");
 
         await expect(row).toBeFocused();
     });
@@ -276,16 +291,19 @@ test.describe("with forced colours", () => {
         await expect(tab).toHaveCSS("outline-style", "solid");
         await expect(page.getByRole("navigation", {name: "Environment"}).locator("[aria-current]")).toHaveCount(1);
 
-        await page.getByRole("button", {name: /DATABASE_PASSWORD/}).click();
+        const secret = page.getByRole("treeitem", {name: /DATABASE_PASSWORD/});
 
-        await expect(page.getByRole("button", {name: /DATABASE_PASSWORD/})).toHaveCSS("outline-style", "solid");
+        await page.getByRole("treeitem", {name: "Variables"}).click();
+        await secret.click();
+
+        await expect(secret).toHaveCSS("outline-style", "solid");
 
         await page.screenshot({animations: "disabled", path: "../.data/screenshots/forced-colours.png"});
     });
 
     test("keeps borders around fields and dialogs", async ({page}) => {
         await visit(page, `${base}/agents/${uuid("syd-02")}`);
-        await page.getByRole("button", {name: "Agent actions"}).click();
+        await page.getByRole("button", {name: "Machine actions"}).click();
         await page.getByRole("menuitem", {name: "Rename"}).click();
 
         const dialog = page.getByRole("dialog");
@@ -375,7 +393,7 @@ test("recalls earlier commands, announces what follows one, and stores none", as
     await serve(page, {[`POST instances/${uuid("instance/north/production/1")}/console/commands`]: {}});
     await page.goto(`${peer}/console`);
 
-    const command = page.getByLabel("Command");
+    const command = page.getByLabel("Command", {exact: true});
 
     await command.fill("say secret-greeting");
     await page.keyboard.press("Enter");
@@ -397,6 +415,7 @@ test("recalls earlier commands, announces what follows one, and stores none", as
 });
 
 test("warns before unsaved text is lost, and moves focus with the folder", async ({page}) => {
+    await explore(page);
     await visit(page, `${peer}/files`);
 
     const link = page.getByRole("link", {name: "notes.txt"});
@@ -408,13 +427,22 @@ test("warns before unsaved text is lost, and moves focus with the folder", async
     await page.locator(".cm-content").click();
     await page.keyboard.type("Mine. ");
     await page.getByRole("navigation", {name: "Folder"}).getByRole("link", {name: "All files"}).click();
-    await expect(page.getByRole("dialog", {name: "Leave without saving?"})).toBeVisible();
+    await expect(link).toBeFocused();
+
+    // The text waits for its file, and only leaving all of the files gives it up.
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".cm-content")).toContainText("Mine. ");
+
+    const overview = page.getByRole("navigation", {name: "Instance"}).getByRole("link", {name: "Overview"});
+
+    await overview.click();
+    await expect(page.getByRole("dialog", {name: "Leave without saving?"})).toContainText("notes.txt");
     await page.getByRole("button", {name: "Keep editing"}).click();
     await expect(page.locator(".cm-content")).toContainText("Mine. ");
 
-    await page.getByRole("navigation", {name: "Folder"}).getByRole("link", {name: "All files"}).click();
+    await overview.click();
     await page.getByRole("button", {name: "Leave", exact: true}).click();
-    await expect(link).toBeFocused();
+    await expect(page).toHaveURL(/\/overview/);
 });
 
 test("keeps focus in the volumes when one is added and removed again", async ({page}) => {
@@ -452,7 +480,7 @@ test("reads and opens included entries from the keyboard, one level at a time", 
     await page.goto(`${base}/scopes/${winter.id}/state`);
 
     const tree = page.getByRole("tree", {name: "Applications"});
-    const included = tree.getByRole("treeitem", {name: "Survival. Lives in Game servers"});
+    const included = tree.getByRole("treeitem", {name: "Survival. Belongs to Game servers"});
 
     await expect(included).toHaveAttribute("aria-expanded", "false");
     await tabTo(page, tree.getByRole("treeitem", {name: "Winter event"}));
@@ -479,9 +507,9 @@ test("offers from the menu of an entry what dragging does, and returns focus", a
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menuitem", {name: "Add to group"})).toBeVisible();
-    await page.getByRole("menuitem", {name: "Change home"}).press("Enter");
+    await page.getByRole("menuitem", {name: "Move"}).press("Enter");
 
-    await expect(page.getByRole("dialog", {name: "Change the home of Winter event"})).toBeVisible();
+    await expect(page.getByRole("dialog", {name: "Move Winter event"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
 });
@@ -489,7 +517,7 @@ test("offers from the menu of an entry what dragging does, and returns focus", a
 test("decides about a live change from the keyboard, and returns focus when that is called off", async ({page}) => {
     await visit(page, `${base}/loop/changes/${overtaken.id}`, LOOPED);
 
-    const trigger = page.getByRole("button", {name: "Publish", exact: true});
+    const trigger = page.getByRole("button", {name: "Publish to configuration"}).first();
 
     await tabTo(page, trigger);
     await expectOutline(page);
@@ -507,14 +535,15 @@ test("decides about a live change from the keyboard, and returns focus when that
 test("announces how many live changes are chosen", async ({page}) => {
     await visit(page, `${base}/loop`, LOOPED);
 
+    // The first box selects every row.
     const boxes = page.getByRole("main").getByRole("checkbox");
 
-    await tabTo(page, boxes.nth(0));
-    await page.keyboard.press("Space");
     await tabTo(page, boxes.nth(1));
     await page.keyboard.press("Space");
+    await tabTo(page, boxes.nth(2));
+    await page.keyboard.press("Space");
 
-    await expect(page.getByRole("status").filter({hasText: "2 changes chosen"})).toBeVisible();
+    await expect(page.getByRole("status").filter({hasText: "2 edits selected"})).toBeVisible();
 });
 
 test("keeps focus in the discovery rules while they are moved and removed", async ({page}) => {

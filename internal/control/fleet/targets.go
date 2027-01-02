@@ -236,15 +236,15 @@ func (handler *Handler) storeTarget(
 	}
 
 	if !deployable {
-		return uuid.Nil, fault.Unprocessable("not_application", "Only an application can have a target.")
+		return uuid.Nil, fault.Unprocessable("not_application", "Only an application can have a deployment target.")
 	}
 
 	if frozen {
-		return uuid.Nil, access.RefuseScope("Restore the application before changing its targets.")
+		return uuid.Nil, access.RefuseScope("Restore the application before changing its deployment targets.")
 	}
 
 	if archived {
-		return uuid.Nil, fault.Conflict("environment_archived", "Restore the environment before changing its targets.")
+		return uuid.Nil, fault.Conflict("environment_archived", "Restore the environment before changing its deployment targets.")
 	}
 
 	id, err := uuid.NewV7()
@@ -291,7 +291,7 @@ func (handler *Handler) storeTarget(
 		if used {
 			return uuid.Nil, fault.Conflict(
 				"provider_in_use",
-				"Scale to zero and wait for every instance to be removed before changing the provider.",
+				"Scale to zero and wait for every instance to be removed before changing what instances run with.",
 			)
 		}
 	}

@@ -387,7 +387,7 @@ func findWidened(
 	for _, item := range demands {
 		if warrants.Check(item.place, access.Expand(item.authority)) != nil {
 			return nil, fault.New(
-				403, "access_widened", "This would give people access that you may not grant. Ask somebody who manages "+
+				403, "access_widened", "This would give people access that you may not give. Ask somebody who manages "+
 					"access to what you add, or to the whole workspace for a rule.",
 			)
 		}

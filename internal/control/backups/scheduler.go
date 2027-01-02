@@ -278,7 +278,7 @@ func (handler *Handler) planOccurrence(
 	if held {
 		if err := handler.recordPlannedOccurrence(
 			ctx, tx, item, target, scheduledFor, author, "skipped", "instance_held",
-			"The instance is on administrative hold.",
+			"The instance is on hold.",
 		); err != nil {
 			return err
 		}

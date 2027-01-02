@@ -6,10 +6,10 @@ import type {ReactElement} from "react";
 import {api, settle, type Schema} from "@/api/client";
 import {policyHistoryQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import {Button} from "@/ui/button";
+import {DataTable} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Cell, Ledger, More} from "@/ui/ledger";
-import {Item, Menu} from "@/ui/menu";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
 import {useToast} from "@/ui/toast";
@@ -73,51 +73,57 @@ export function PolicyTable({policies}: {readonly policies: readonly Policy[]}):
 
     return (
         <>
-            <Ledger label="Policies" columns={["For", "Covers", "Asks for", "Last changed", ""]}>
-                {sorted.map(policy => {
-                    const {id, kind, scopeId, environmentId, settings, version, author, updatedAt} = policy;
-                    const manageable: boolean = can("policy.manage", {scopeId, environmentId});
-                    const label: string = POLICY_KINDS[kind].label;
-
-                    return (
-                        <tr key={id}>
-                            <Cell><span className="font-semibold">{label}</span></Cell>
-                            <Cell label="Covers"><PolicyPlace policy={policy} /></Cell>
-                            <Cell label="Asks for"><PolicyDemand settings={settings} kind={kind} names={names} /></Cell>
-                            <Cell label="Last changed">
+            <DataTable
+                label="Policies"
+                rows={sorted}
+                identify={policy => policy.id}
+                describe={policy => `the ${POLICY_KINDS[policy.kind].label.toLowerCase()} policy`}
+                columns={[
+                    {
+                        key: "for",
+                        label: "For",
+                        sort: policy => POLICY_KINDS[policy.kind].label,
+                        render: policy => <span className="font-medium">{POLICY_KINDS[policy.kind].label}</span>,
+                    },
+                    {key: "covers", label: "Covers", render: policy => <PolicyPlace policy={policy} />},
+                    {
+                        key: "asks",
+                        label: "Asks for",
+                        render: ({settings, kind}) => <PolicyDemand settings={settings} kind={kind} names={names} />,
+                    },
+                    {
+                        key: "changed",
+                        label: "Last changed",
+                        sort: policy => policy.updatedAt,
+                        render: ({updatedAt, author, version}) => (
+                            <>
                                 <Moment at={updatedAt} />{" "}
                                 <span className="text-ink-mute">by {author.name}, v{version}</span>
-                            </Cell>
-                            <Cell>
-                                <Menu
-                                    trigger={(
-                                        <Button
-                                            small
-                                            tone="quiet"
-                                            icon="more"
-                                            aria-label={`Actions for the ${label.toLowerCase()} policy`}
-                                        />
-                                    )}
+                            </>
+                        ),
+                    },
+                ]}
+                menu={policy => {
+                    const {scopeId, environmentId} = policy;
+                    const manageable: boolean = can("policy.manage", {scopeId, environmentId});
+
+                    return (
+                        <>
+                            {manageable && <Item onSelect={() => edit(policy)}>Edit</Item>}
+                            <Item onSelect={() => setDialogIntent({kind: "history", policy})}>Version history</Item>
+                            {manageable && (
+                                <Item
+                                    icon="remove"
+                                    danger
+                                    onSelect={() => setDialogIntent({kind: "delete", policy})}
                                 >
-                                    {manageable && <Item onSelect={() => edit(policy)}>Edit</Item>}
-                                    <Item onSelect={() => setDialogIntent({kind: "history", policy})}>
-                                        Version history
-                                    </Item>
-                                    {manageable && (
-                                        <Item
-                                            icon="remove"
-                                            danger
-                                            onSelect={() => setDialogIntent({kind: "delete", policy})}
-                                        >
-                                            Delete
-                                        </Item>
-                                    )}
-                                </Menu>
-                            </Cell>
-                        </tr>
+                                    Delete
+                                </Item>
+                            )}
+                        </>
                     );
-                })}
-            </Ledger>
+                }}
+            />
             {intent?.kind === "edit" && <PolicyDialog policy={intent.policy} onClose={close} />}
             {intent?.kind === "history" && <HistoryDialog policy={intent.policy} names={names} onClose={close} />}
             {intent?.kind === "delete" && <RemovalDialog policy={intent.policy} onClose={close} />}
@@ -155,7 +161,7 @@ function HistoryDialog({policy, names, onClose}: HistoryProps): ReactElement {
                         {versions.map(({version, settings, deleted, author, createdAt}) => (
                             <tr key={version}>
                                 <Cell>
-                                    <span className="font-mono text-code">v{version}</span>
+                                    <span>v{version}</span>
                                     {version === policy.version && (
                                         <span className="ml-2 text-note text-ink-mute">In use</span>
                                     )}
@@ -222,7 +228,7 @@ function RemovalDialog({policy, onClose}: DialogProps): ReactElement {
             >
                 <p>
                     {policy.kind === "loop"
-                        && "The next policy above takes over here. Without one, Loop does not watch these files."}
+                        && "The next policy above takes over here. Without one, these files are not watched."}
                     {policy.kind === "detection"
                         && "Its rules stop counting here. Built-in detection and other policies still apply."}
                     {policy.kind === "protected"

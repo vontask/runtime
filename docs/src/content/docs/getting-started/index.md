@@ -40,7 +40,7 @@ Every page states whether what it describes is available, experimental, or only 
    takes a few minutes and makes the rest easier to follow.
 2. [Install the server](/docs/runtime/getting-started/installation) builds the images and starts the server with
    PostgreSQL, behind a proxy with TLS.
-3. [Add a machine](/docs/runtime/getting-started/add-a-machine) enrols an agent, on the same machine or on another.
+3. [Add a machine](/docs/runtime/getting-started/add-a-machine) installs an agent on the same machine or on another.
 4. [Deploy a web service](/docs/runtime/getting-started/first-deployment) leads from an empty workspace to a page that
    you can open, and then changes it and goes back.
 

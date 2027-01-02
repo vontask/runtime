@@ -255,7 +255,7 @@ func (handler *Handler) ActivateExtensionTheme(
 		if current.Revision != body.Revision {
 			return fault.Conflict(
 				"extension_state_changed",
-				"The extension settings changed since you read them. Read them again.",
+				"The plugin and theme settings changed since you read them. Read them again.",
 			)
 		}
 
@@ -332,7 +332,7 @@ func (handler *Handler) DeactivateExtensionTheme(
 		if current.Revision != params.Revision {
 			return fault.Conflict(
 				"extension_state_changed",
-				"The extension settings changed since you read them. Read them again.",
+				"The plugin and theme settings changed since you read them. Read them again.",
 			)
 		}
 

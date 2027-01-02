@@ -291,7 +291,7 @@ func (service *Service) deliverEvents(ctx context.Context) error {
 
 		if err := service.deliverEvent(ctx, *row); err != nil {
 			service.logger.WarnContext(
-				ctx, "Extension event delivery failed.", "activation", row.activation, "delivery", row.id, "error", err,
+				ctx, "Plugin event delivery failed.", "activation", row.activation, "delivery", row.id, "error", err,
 			)
 		}
 	}

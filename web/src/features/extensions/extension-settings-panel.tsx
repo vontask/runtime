@@ -5,46 +5,12 @@ import type {ReactElement} from "react";
 import {api, unwrap, type Schema} from "@/api/client";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
+import {Switch} from "@/ui/field";
 import {Callout, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {SettingRow, SettingsSection} from "@/ui/settings-layout";
 import {useToast} from "@/ui/toast";
 
 import {extensionStateQuery, useExtensionRefresh} from "./extension-queries";
-
-interface SwitchRowProps {
-    readonly title: string;
-    readonly description: string;
-    readonly checked: boolean;
-    readonly busy: boolean;
-    readonly onChange: (next: boolean) => void;
-}
-
-function SwitchRow({title, description, checked, busy, onChange}: SwitchRowProps): ReactElement {
-    return (
-        <div className="flex items-start justify-between gap-6 border-b border-rule py-4 last:border-b-0">
-            <div className="min-w-0">
-                <p className="font-medium text-ink">{title}</p>
-                <p className="mt-0.5 max-w-2xl text-note text-ink-soft">{description}</p>
-            </div>
-            <button
-                type="button"
-                role="switch"
-                aria-checked={checked}
-                aria-label={title}
-                disabled={busy}
-                onClick={() => onChange(!checked)}
-                className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
-                    checked ? "bg-action" : "bg-rule"
-                }`}
-            >
-                <span
-                    aria-hidden="true"
-                    className={`block size-5 rounded-full bg-raised shadow-float transition-transform ${checked ? "translate-x-5" : "translate-x-0"}`}
-                />
-            </button>
-        </div>
-    );
-}
 
 interface PendingChange {
     readonly enabled?: boolean;
@@ -117,11 +83,11 @@ export function ExtensionSettingsPanel(): ReactElement {
 
     return (
         <div>
-            <Section
+            <SettingsSection
                 title="Availability and trust"
-                note="These switches apply to the whole installation and are recorded in the audit log."
+                note="Applies to the whole installation and is recorded in the audit log."
             >
-                <div className="max-w-3xl">
+                <div>
                     {current.environmentDisabled && (
                         <div className="mb-5">
                             <Callout tone="warning">
@@ -145,24 +111,28 @@ export function ExtensionSettingsPanel(): ReactElement {
                             </Callout>
                         </div>
                     )}
-                    <SwitchRow
-                        title="Extensions are enabled"
-                        description={"When off, Runtime behaves as it does without extensions: no theme is applied, no "
-                            + "plugin frame is placed, and package files are not served. Installation administration "
-                            + "stays available."}
-                        checked={current.enabled}
-                        busy={busy}
-                        onChange={next => ask({enabled: next})}
-                    />
-                    <SwitchRow
-                        title="Require signed packages"
-                        description={"When on, only packages signed by a trusted publisher key can be installed. "
-                            + "Unsigned packages and packages signed by an untrusted key are refused. Packages "
-                            + "already installed remain."}
-                        checked={current.signaturesRequired}
-                        busy={busy}
-                        onChange={next => ask({signaturesRequired: next})}
-                    />
+                    <SettingRow
+                        label="Extensions are enabled"
+                        note="Off stops every theme and plugin. Packages, settings, and stored data are kept."
+                    >
+                        <Switch
+                            label="Extensions are enabled"
+                            checked={current.enabled}
+                            disabled={busy}
+                            onChange={next => ask({enabled: next})}
+                        />
+                    </SettingRow>
+                    <SettingRow
+                        label="Require signed packages"
+                        note="Only packages signed with a trusted publisher key can be installed."
+                    >
+                        <Switch
+                            label="Require signed packages"
+                            checked={current.signaturesRequired}
+                            disabled={busy}
+                            onChange={next => ask({signaturesRequired: next})}
+                        />
+                    </SettingRow>
                     <p className="mt-4 text-note text-ink-mute">
                         {current.effectiveEnabled
                             ? "Extensions are effective on this server."
@@ -173,7 +143,7 @@ export function ExtensionSettingsPanel(): ReactElement {
                             : ""}
                     </p>
                 </div>
-            </Section>
+            </SettingsSection>
 
             <Dialog
                 open={pending !== undefined}

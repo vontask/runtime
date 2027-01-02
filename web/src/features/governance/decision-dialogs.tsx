@@ -69,7 +69,7 @@ export function ApproveDialog({matter, digests, onClose}: ApproveProps): ReactEl
 }
 
 const REJECTIONS: Readonly<Record<Matter["kind"], string>> = {
-    proposal: "This closes the proposal. A rejected draft opens for editing again, and has to be submitted and "
+    proposal: "This closes the change request. A rejected draft opens for editing again, and has to be submitted and "
         + "approved again.",
     deployment: "This cancels the deployment. Deploying the release again needs a new deployment.",
 };

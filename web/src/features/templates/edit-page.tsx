@@ -17,6 +17,7 @@ import {useToast} from "@/ui/toast";
 
 import {DefinitionView} from "./definition-view";
 import {ScopeField, useInitial} from "./scope-field";
+import {useCrumbs} from "./template-crumbs";
 import {parseDefinition, readViolations, STARTER, type Definition, type Violation} from "./template-definition";
 
 type Template = Schema<"Template">;
@@ -72,6 +73,7 @@ function DefinitionForm({template, initial}: FormProps): ReactElement {
     const navigate = useNavigate();
     const announce = useToast();
     const gate = useCredentialGate();
+    const crumbs: readonly ReactElement[] = useCrumbs(template);
     const parsed: Definition | string = parseDefinition(text);
     const mistake: string | undefined = typeof parsed === "string" ? parsed : undefined;
     const unchanged: boolean = template !== undefined && text === JSON.stringify(initial, null, 2);
@@ -129,15 +131,15 @@ function DefinitionForm({template, initial}: FormProps): ReactElement {
 
     return (
         <Page
-            title={template === undefined ? "New template" : `New version of ${template.name}`}
-            trail={<TemplateTrail template={template} />}
+            title={template === undefined ? "New template" : "New version"}
+            crumbs={crumbs}
             summary={template === undefined
                 ? "Describe an application once, and create as many from it as you need."
                 : "Versions never change. Applications keep the version they use until somebody upgrades them."}
         >
-            <div className="grid max-w-4xl gap-5">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
                 {template === undefined && (
-                    <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                    <div className="grid max-w-2xl gap-x-8 gap-y-5 sm:grid-cols-2">
                         <Field label="Name">
                             {links => (
                                 <Input
@@ -214,16 +216,18 @@ function DefinitionForm({template, initial}: FormProps): ReactElement {
                     )}
                     <p role="status" className="text-note text-fail empty:hidden">{mistake}</p>
                 </section>
-                <Field label="What changed (optional)" hint="Shown in the list of versions.">
-                    {links => (
-                        <Input
-                            {...links}
-                            maxLength={500}
-                            value={note}
-                            onChange={event => setVersionNote(event.target.value)}
-                        />
-                    )}
-                </Field>
+                <div className="max-w-2xl">
+                    <Field label="What changed (optional)" hint="Shown in the list of versions.">
+                        {links => (
+                            <Input
+                                {...links}
+                                maxLength={500}
+                                value={note}
+                                onChange={event => setVersionNote(event.target.value)}
+                            />
+                        )}
+                    </Field>
+                </div>
                 <DefinitionRefusal error={mutation.error} />
             </div>
             <div className="sticky bottom-0 z-10 -mx-1 mt-4 flex flex-wrap items-center gap-2 bg-sheet px-1 py-3">
@@ -247,36 +251,6 @@ function DefinitionForm({template, initial}: FormProps): ReactElement {
                 {unchanged && <p className="text-ink-mute">Nothing differs from version {template?.latestVersion} yet.</p>}
             </div>
         </Page>
-    );
-}
-
-export function TemplateTrail({template}: {readonly template: Template | undefined}): ReactElement {
-    const {slug} = useWorkspace();
-
-    return (
-        <nav aria-label="Path">
-            <Link
-                to="/$workspace/templates"
-                params={{workspace: slug}}
-                search={previous => ({env: previous.env})}
-                className="hover:text-ink hover:underline"
-            >
-                Templates
-            </Link>
-            {template !== undefined && (
-                <>
-                    <span aria-hidden="true" className="mx-1.5">/</span>
-                    <Link
-                        to="/$workspace/templates/$templateId"
-                        params={{workspace: slug, templateId: template.id}}
-                        search={previous => ({env: previous.env})}
-                        className="hover:text-ink hover:underline"
-                    >
-                        {template.name}
-                    </Link>
-                </>
-            )}
-        </nav>
     );
 }
 

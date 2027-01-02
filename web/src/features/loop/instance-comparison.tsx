@@ -72,7 +72,7 @@ export function InstanceComparison({change}: {readonly change: LiveChange}): Rea
                                     to="/$workspace/instances/$instanceId"
                                     params={{workspace: slug, instanceId: otherId}}
                                     search={previous => ({env: previous.env})}
-                                    className="font-mono text-code font-semibold decoration-edge underline-offset-3 hover:underline"
+                                    className="font-medium decoration-edge underline-offset-3 hover:underline"
                                 >
                                     {name}
                                 </Link>

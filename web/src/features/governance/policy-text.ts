@@ -23,11 +23,11 @@ export const POLICY_KINDS: Readonly<Record<Schema<"PolicyKind">, KindText>> = {
     },
     administration: {
         label: "Administration",
-        detail: "a policy, a grant, a membership, a scope's position, or a retention limit changes",
+        detail: "a policy, someone's access, a membership, the place of an application, or a retention limit changes",
         carrier: "apply it",
     },
     loop: {
-        label: "Loop",
+        label: "Live changes",
         detail: "a file changes on a running instance",
         carrier: "publish it",
     },
@@ -98,7 +98,7 @@ export function listConditions(
 
 const LOOP_MODES: Readonly<Record<Schema<"LoopMode">, string>> = {
     direct: "Publishes live changes.",
-    proposal: "Opens a proposal for live changes.",
+    proposal: "Opens a change request for live changes.",
     observe: "Records live changes.",
     authoritative: "Records live changes and restores the published content.",
     disabled: "Ignores live changes.",
@@ -144,11 +144,11 @@ export function describeLoop(settings: Schema<"LoopSettings">): string {
         credentials === "adopt" && "Turns credentials into secrets.",
         assets === true && "Includes changed binaries.",
         freshnessHours !== undefined
-            && `Agents may use it for ${countNoun(freshnessHours, "hour")} without confirmation.`,
+            && `Machines may use it for ${countNoun(freshnessHours, "hour")} without confirmation.`,
         noncompliance !== undefined && noncompliance.action !== "continue"
             && `${NONCOMPLIANCE[noncompliance.action]} after ${countNoun(noncompliance.afterMinutes ?? 0, "minute")} `
                 + "of noncompliance.",
-        rules.some(({exclude}) => exclude !== true) && "Lists unmanaged files.",
+        rules.some(({exclude}) => exclude !== true) && "Lists files outside the configuration.",
         rules.some(({adopt}) => adopt === true) && "Imports new files without a person.",
     ].filter(Boolean).join(" ");
 }

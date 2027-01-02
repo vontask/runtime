@@ -136,13 +136,13 @@ describe("administrative changes", () => {
 
     it("stay readable when what they name is hidden or gone", () => {
         expect(describeChange({action: "grant.create", grant}, hidden))
-            .toBe("Give a person the viewer role on a scope you cannot see");
+            .toBe("Give a person the viewer role on a place you cannot see");
 
-        expect(describeChange({action: "grant.delete", resourceId: "g1"}, hidden)).toBe("Remove a grant");
+        expect(describeChange({action: "grant.delete", resourceId: "g1"}, hidden)).toBe("Remove someone's access");
         expect(describeChange({action: "role.update", resourceId: "r1"}, hidden)).toBe("Change a custom role");
 
         expect(describeChange({action: "grant.create", grant: {...grant, role: "custom", roleId: "r1"}}, hidden))
-            .toBe("Give a person the custom role on a scope you cannot see");
+            .toBe("Give a person the custom role on a place you cannot see");
 
         expect(describeChange({action: "retention.update", retention: {}}, hidden)).toBe("Keep audit records for good");
 
@@ -165,7 +165,7 @@ describe("administrative changes", () => {
         const known: Directory = {...hidden, nameScope: () => "games/arena", findUsed: () => "games"};
 
         expect(describeChange({action: "scope.archive", resourceId: "arena"}, hidden))
-            .toBe("Archive a scope you cannot see");
+            .toBe("Archive a place you cannot see");
 
         expect(describeChange({action: "scope.restore", resourceId: "arena"}, known)).toBe("Restore games/arena");
 
@@ -189,10 +189,10 @@ describe("administrative changes", () => {
             .toBe("Change the backup storage quota on games");
 
         expect(describeChange({action: "quota.create", quota: {scopeId: "s1", resource: "groups", limit: 4}}, hidden))
-            .toBe("Add the groups quota on a scope you cannot see");
+            .toBe("Add the groups quota on a place you cannot see");
 
         expect(describeChange({action: "quota.delete", resourceId: "q1"}, hidden))
-            .toBe("Delete a quota on a scope you cannot see");
+            .toBe("Delete a quota on a place you cannot see");
 
         expect(readDemand({action: "quota.delete", resourceId: "q1", quotaSubject}, hidden))
             .toEqual({permission: "policy.manage", place: {scopeId: "games"}});

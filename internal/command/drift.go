@@ -90,7 +90,7 @@ var occurrences = view[client.LoopEvent]{
 }
 
 func (cli *console) loops() *cobra.Command {
-	show := shown(cli, "show <change-id>", "Show a live change. Use -o json for its content and patch.", 1, drifts,
+	show := shown(cli, "show <change-id>", "Show a live change. Use -o json for its content and override.", 1, drifts,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := cli.located(ctx, arguments[0])
 
@@ -285,7 +285,7 @@ func (cli *console) loopTargets() *cobra.Command {
 	var suspended bool
 	var cmd *cobra.Command
 
-	cmd = listed(cli, "targets", "Summarise Loop for each application and environment.", 0, loops,
+	cmd = listed(cli, "targets", "Summarise live changes for each application and environment.", 0, loops,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -380,7 +380,7 @@ func (cli *console) releaseTargets() *cobra.Command {
 func (cli *console) loopEvents() *cobra.Command {
 	var change, app, env string
 
-	cmd := listed(cli, "events", "List what Loop and people decided, latest first.", 0, occurrences,
+	cmd := listed(cli, "events", "List what Runtime and people decided about live changes, latest first.", 0, occurrences,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 

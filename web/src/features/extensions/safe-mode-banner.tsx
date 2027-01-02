@@ -66,14 +66,15 @@ export function SafeModeBanner(): ReactElement | null {
         <aside
             aria-label="Safe mode"
             data-safe-mode="true"
-            className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule bg-sunk px-4 py-2.5 text-note text-ink-soft sm:px-6"
+            className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule bg-sunk px-4 py-1.5 text-note text-ink-soft sm:px-6 sm:py-2.5"
         >
             <span className="flex min-w-0 flex-1 items-center gap-2.5">
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-here" />
                 <span className="min-w-0">
                     <strong className="font-semibold text-ink">Safe mode is on.</strong>
-                    {" "}
-                    Themes and plugins are not loaded in this tab, so the dashboard uses its own styles.
+                    <span className="max-sm:hidden">
+                        {" Themes and plugins are not loaded in this tab."}
+                    </span>
                 </span>
             </span>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">

@@ -27,7 +27,14 @@ const network = vi.hoisted(() => {
 });
 
 vi.mock("@/app/workspace", () => ({
-    useWorkspace: () => ({id: "w", slug: "tidewater", holds: () => true, can: () => true, environment: undefined}),
+    useWorkspace: () => ({
+        id: "w",
+        slug: "tidewater",
+        principal: {kind: "user", id: "a", name: "Wren"},
+        holds: () => true,
+        can: () => true,
+        environment: undefined,
+    }),
 }));
 
 vi.mock("@tanstack/react-router", async original => ({
@@ -148,12 +155,12 @@ describe("the transfers page", () => {
 
         expect(await screen.findByText("Nothing is being transferred")).toBeVisible();
 
-        await user.click(screen.getByRole("radio", {name: "Failed"}));
+        await user.selectOptions(screen.getByRole("combobox", {name: "State"}), "Failed");
 
         expect(await screen.findByText(/The file changed while it was read/)).toBeVisible();
         expect(screen.queryByRole("button", {name: /^Cancel/})).toBeNull();
 
-        await user.click(screen.getByRole("radio", {name: "Completed"}));
+        await user.selectOptions(screen.getByRole("combobox", {name: "State"}), "Completed");
 
         expect(await screen.findByText("abababababab")).toBeVisible();
     });

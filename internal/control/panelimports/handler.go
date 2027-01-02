@@ -830,7 +830,7 @@ func (handler *Handler) CreatePanelImport(
 	}
 
 	if provider != "docker" && provider != "pterodactyl" && provider != "pelican" {
-		httpapi.Fail(w, r, fault.Invalid("The provider must be docker, pterodactyl, or pelican."))
+		httpapi.Fail(w, r, fault.Invalid("Instances must run with docker, pterodactyl, or pelican."))
 
 		return
 	}
@@ -980,7 +980,7 @@ func checkDestination(
 		workspaceID, scope, environment).Scan(&kind, &archived)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fault.Missing("scope or environment")
+		return fault.Missing("application, group, or workspace, or environment")
 	}
 
 	if err != nil {

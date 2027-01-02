@@ -23,12 +23,26 @@ The listing shows which is which, and whether a managed file now differs from it
 runtime file list web-production-0 --app storefront/web --env production --path conf
 ```
 
-In the dashboard, open the instance and choose its files. A [volume](/docs/runtime/applications/volumes) is a place of
-its own. Choose it in the dashboard, or name it with `--volume`:
+In the dashboard, open the instance and choose **Files**. **Tree** shows the files beside the one that you have open, and
+**Explorer** shows one folder at a time. A [volume](/docs/runtime/applications/volumes) is a place of its own. Choose it
+in the dashboard, or name it with `--volume`:
 
 ```cli
 runtime file list store-production-0 --app storefront/store --env production --volume data
 ```
+
+### Switching to the configuration
+
+At the top of the dashboard's file page, **Live files** and **Configuration** show the two sides of the same path. Live
+files are what this instance has now, and a change to them affects only this instance. The configuration is what every
+instance receives at its next deployment, and a change to it goes to your draft first. The open file, your place in it,
+and text that you have not saved remain when you switch.
+
+Names in grey belong to files that are not part of the configuration. **Edited** marks a file that was changed on the
+machine, and every folder that contains one.
+
+If the open file exists on only one side, the other one says so. A file that only the instance has can be added to the
+configuration with its present content, unless Runtime has inserted variables into it.
 
 ## Reading and downloading
 
@@ -144,8 +158,8 @@ runtime file write web-production-0 conf/site.conf -f site.conf --managed --app 
 ```
 
 This also needs `config.write`, and is refused if a policy requires [approval](/docs/runtime/security/approvals) for
-such changes. The file then counts as drifted. The next deployment makes a copy of it on the machine and restores the
-version from the release, unless [Loop](/docs/runtime/loop) is set up to take the change over into the configuration.
+such changes. The file then counts as different from the configuration. The next deployment makes a copy of it on the machine and restores the
+version from the release, unless [Live changes](/docs/runtime/loop) is set up to take the change over into the configuration.
 
 ## If a change is refused as busy
 

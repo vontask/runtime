@@ -1,6 +1,6 @@
 ---
 title: Add a machine
-description: Enrol an agent on the server's own machine or on another one, and remove it again.
+description: Add the server's own machine or another one by installing an agent on it, and remove it again.
 status: experimental
 sidebar:
     order: 3
@@ -20,11 +20,11 @@ server or on another. The second case differs only in how the agent is started.
 An agent controls Docker, which gives it the same power as root on that machine. Do not share a machine between an agent
 and people or software that you would not trust with each other.
 
-## 1. Create an enrolment token
+## 1. Create a setup token
 
 A token lets one agent join one workspace. It works once and expires after an hour unless you choose another time.
 
-In the dashboard, open **Agents**, choose **Enrol an agent**, and give the machine a name. The dashboard then shows a
+In the dashboard, open **Infrastructure**, then **Machines**, choose **Add a machine**, and give the machine a name. The dashboard then shows a
 complete command for another machine. With the client:
 
 ```cli
@@ -92,7 +92,7 @@ If the server's certificate comes from a private authority, mount that certifica
 runtime agent list
 ```
 
-The agent appears within a few seconds with the state `online`. In the dashboard it is listed under **Agents**, with the
+The agent appears within a few seconds with the state `online`. In the dashboard it is listed under **Infrastructure**, then **Machines**, with the
 memory and CPU it offers. If it does not appear, look at its log with `docker compose logs agent` or, on another machine,
 `docker logs vontask-agent`.
 

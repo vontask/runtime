@@ -5,7 +5,7 @@ import {buildTree} from "@/api/access";
 import type {Schema} from "@/api/client";
 import type {Environment} from "@/app/workspace";
 import {buildItems} from "@/features/configuration/items";
-import {drawStrata, listLayers, mergeHeld, nameLayer, type Provenance} from "@/features/configuration/layers";
+import {listLayers, mergeHeld, nameLayer} from "@/features/configuration/layers";
 
 import {scopes} from "./build";
 
@@ -33,16 +33,6 @@ describe("layers", () => {
             "Games", "Games in Production",
             "Survival", "Survival in Production",
             "North", "North in Production",
-        ]);
-    });
-
-    it("marks the deciding layer apart from those it overrides", () => {
-        const provenance = [{scopeId: "root"}, {scopeId: "north", environmentId: "production"}] as Provenance[];
-        const strata = drawStrata(layers, provenance, "Tidewater");
-
-        expect(strata.filter(item => item.state !== "absent")).toMatchObject([
-            {label: "Tidewater", state: "adds", here: false},
-            {label: "North in Production", state: "wins", here: true},
         ]);
     });
 });

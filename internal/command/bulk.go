@@ -78,7 +78,7 @@ func bindAim(cmd *cobra.Command, input *aim) {
 	flags.BoolVar(&input.everything, "all", false, "every instance of the workspace")
 	flags.StringSliceVar(&input.apps, "app", nil, "keep only instances of this application, repeatable")
 	flags.StringSliceVar(&input.envs, "env", nil, "keep only instances in this environment, repeatable")
-	flags.StringSliceVar(&input.providers, "provider", nil, "keep only instances of this provider, repeatable")
+	flags.StringSliceVar(&input.providers, "provider", nil, "keep only instances that run with this, repeatable")
 	flags.StringToStringVar(&input.labels, "label", nil, "keep only instances with all of these labels")
 	flags.StringVar(&input.search, "search", "", "keep only instances whose name has this")
 }
@@ -138,7 +138,7 @@ func (cli *console) bulks() *cobra.Command {
 	var failed bool
 	var key string
 
-	list := listed(cli, "list", "List bulk operations, newest first.", 0, bulks,
+	list := listed(cli, "list", "List bulk actions, newest first.", 0, bulks,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -186,7 +186,7 @@ func (cli *console) bulks() *cobra.Command {
 			return api.PauseBulkOperation(ctx, space, found)
 		})
 
-	resume := cli.steered("resume <bulk-id>", "Continue a paused bulk operation.",
+	resume := cli.steered("resume <bulk-id>", "Continue a paused bulk action.",
 		func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 			return api.ResumeBulkOperation(ctx, space, found)
 		})
@@ -196,7 +196,7 @@ func (cli *console) bulks() *cobra.Command {
 			return api.CancelBulkOperation(ctx, space, found)
 		})
 
-	retry := cli.steered("retry <bulk-id>", "Repeat an ended bulk operation for the failed instances only.",
+	retry := cli.steered("retry <bulk-id>", "Repeat an ended bulk action for the failed instances only.",
 		func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 			token := keyed(key)
 
@@ -226,7 +226,7 @@ func (cli *console) steered(use, short string, send dispatch) *cobra.Command {
 func (cli *console) rehearsal() *cobra.Command {
 	var input aim
 
-	cmd := listed(cli, "preview", "List the instances that a bulk operation would act on, and their digest.", 0, aims,
+	cmd := listed(cli, "preview", "List the instances that a bulk action would act on, and their digest.", 0, aims,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -268,7 +268,7 @@ func (cli *console) weigh(item client.BulkPreview) {
 		item.Total, len(item.Applications), item.Refused)
 
 	if item.Incomplete {
-		cli.note("The selection has other instances that you cannot see. They are not targets.")
+		cli.note("The selection matches other instances that you cannot see. They are left out.")
 	}
 }
 
@@ -376,7 +376,7 @@ func (cli *console) operate(verb client.BulkAction) *cobra.Command {
 	bindAim(cmd, &input)
 
 	cmd.Flags().BoolVar(&confirmed, "yes", false, "act on whatever is chosen now, without confirming a digest")
-	cmd.Flags().StringVar(&digest, "digest", "", "act only if the targets are still those of this preview")
+	cmd.Flags().StringVar(&digest, "digest", "", "act only if the instances are still those of this preview")
 	cmd.Flags().IntVar(&size, "batch", 25, "instances in a batch, which ends before the next begins")
 	cmd.Flags().IntVar(&parallel, "parallel", 5, "instances worked on at the same time")
 	cmd.Flags().IntVar(&failures, "failure-limit", 3, "pause when more instances than this have failed")
@@ -417,7 +417,7 @@ func (cli *console) followBulk(ctx context.Context, space, bulk uuid.UUID) error
 
 		counts := current.value.Counts
 
-		line := fmt.Sprintf("Bulk operation %s: %d of %d instances done, %d failed.",
+		line := fmt.Sprintf("Bulk action %s: %d of %d instances done, %d failed.",
 			current.value.State, counts.Total-counts.Pending-counts.Running, counts.Total, counts.Failed)
 
 		if line != reported {
@@ -447,7 +447,7 @@ func (cli *console) followBulk(ctx context.Context, space, bulk uuid.UUID) error
 		return nil
 	}
 
-	message := fmt.Sprintf("Bulk operation %s is %s: %d failed, %d refused, %d cancelled, and %d not begun.",
+	message := fmt.Sprintf("Bulk action %s is %s: %d failed, %d refused, %d cancelled, and %d not begun.",
 		bulk, last.value.State, counts.Failed, counts.Refused, counts.Cancelled, counts.Pending)
 
 	return &failure{Code: "operation_failed", Message: message, exit: exitFailed}

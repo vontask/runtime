@@ -23,12 +23,12 @@ export function LiveStatus({live, applicationId, environmentId}: StatusProps): R
         <div className="min-w-0">
             <span className="flex flex-wrap items-baseline gap-x-3">
                 <Status tone={tone}>{label}</Status>
-                <span className="font-mono text-note text-ink-mute">r{revision}</span>
+                <span className="text-note text-ink-mute">Revision {revision}</span>
             </span>
             {reason !== undefined && (
                 <p className="mt-0.5 max-w-xl text-note text-ink-soft">
                     {reason}{" "}
-                    {path !== undefined && <span className="block font-mono break-all">{path}</span>}
+                    {path !== undefined && <span className="block break-all">{path}</span>}
                     {advice}{" "}
                     {step !== undefined && (step.page !== "deployment" || deploymentId !== undefined) && (
                         <StepLink

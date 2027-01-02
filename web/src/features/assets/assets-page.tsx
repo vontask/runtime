@@ -10,12 +10,15 @@ import {formatBytes} from "@/features/configuration/layers";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {Button, buttonClass} from "@/ui/button";
 import {Digest} from "@/ui/copy";
+import {DataTable, type Column} from "@/ui/data-table";
+import {DetailPane, ListDetail} from "@/ui/detail-pane";
 import {Dialog, Form} from "@/ui/dialog";
-import {Cell, Ledger} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {AllowDialog} from "./allow-dialog";
 import {AssetState, explainState} from "./asset-state";
@@ -28,8 +31,60 @@ export function AssetsPage(): ReactElement {
     const {data, error, refetch} = useQuery(assetsQuery(id));
     const [uploading, setUploadOpen] = useState(false);
     const [opened, setOpenedId] = useState<string>();
+    const [search, setSearch] = useState("");
     const assets: readonly Asset[] = data ?? [];
     const selected: Asset | undefined = assets.find(asset => asset.id === opened);
+
+    const needle: string = search.trim().toLowerCase();
+
+    const shown: readonly Asset[] = assets.filter(asset => [asset.name, asset.latest.label ?? ""]
+        .some(text => text.toLowerCase().includes(needle)));
+
+    const columns: readonly Column<Asset>[] = [
+        {
+            key: "name",
+            label: "Name",
+            sort: asset => asset.name,
+            render: asset => (
+                <button
+                    type="button"
+                    onClick={() => setOpenedId(asset.id)}
+                    className="text-left font-medium break-all decoration-edge underline-offset-3 hover:underline"
+                >
+                    {asset.name}
+                </button>
+            ),
+        },
+        {key: "place", label: "Belongs to", render: asset => <ScopeLink scopeId={asset.scopeId} />},
+        {
+            key: "version",
+            label: "Newest version",
+            sort: asset => asset.latest.version,
+            render: asset => (
+                <>
+                    v{asset.latest.version}
+                    {asset.latest.label !== undefined && (
+                        <span className="ml-2 text-ink-soft">{asset.latest.label}</span>
+                    )}
+                    <div><AssetState version={asset.latest} /></div>
+                </>
+            ),
+        },
+        {
+            key: "size",
+            label: "Size",
+            numeric: true,
+            sort: asset => asset.latest.size,
+            render: asset => formatBytes(asset.latest.size),
+        },
+        {
+            key: "uploaded",
+            label: "Uploaded",
+            above: "lg",
+            sort: asset => asset.latest.createdAt,
+            render: asset => <Moment at={asset.latest.createdAt} />,
+        },
+    ];
 
     const upload: ReactElement | false = holds("config.write") && (
         <Button tone="primary" icon="add" onClick={() => setUploadOpen(true)}>Upload asset</Button>
@@ -37,46 +92,54 @@ export function AssetsPage(): ReactElement {
 
     return (
         <Page
+            fill
             title="Assets"
-            summary="Plugins, archives, and other large files. Configuration refers to one version of each."
             actions={assets.length > 0 && upload}
         >
-            {error !== null && <Failure error={error} subject="assets" retry={refetch} />}
-            {data === undefined && error === null && <Pending />}
-            {data !== undefined && assets.length === 0 && (
-                <Empty title="No assets" action={upload}>
-                    Upload a file here, then add it at a path in a group's or application's configuration.
-                </Empty>
-            )}
-            {assets.length > 0 && (
-                <Ledger label="Assets" columns={["Name", "On", "Newest version", "Size", "Uploaded"]}>
-                    {assets.map(asset => (
-                        <tr key={asset.id}>
-                            <Cell>
-                                <button
-                                    type="button"
-                                    onClick={() => setOpenedId(asset.id)}
-                                    className="text-left font-mono text-code font-semibold break-all decoration-edge underline-offset-3 hover:underline"
-                                >
-                                    {asset.name}
-                                </button>
-                            </Cell>
-                            <Cell label="On"><ScopeLink scopeId={asset.scopeId} /></Cell>
-                            <Cell label="Newest version">
-                                <span className="font-mono text-code">v{asset.latest.version}</span>
-                                {asset.latest.label !== undefined && (
-                                    <span className="ml-2 text-ink-soft">{asset.latest.label}</span>
-                                )}
-                                <div><AssetState version={asset.latest} /></div>
-                            </Cell>
-                            <Cell label="Size">{formatBytes(asset.latest.size)}</Cell>
-                            <Cell label="Uploaded"><Moment at={asset.latest.createdAt} /></Cell>
-                        </tr>
-                    ))}
-                </Ledger>
-            )}
+            <ListDetail
+                name="assets"
+                label="Asset details"
+                detail={selected === undefined
+                    ? undefined
+                    : <AssetDetail key={selected.id} asset={selected} onClose={() => setOpenedId(undefined)} />}
+                onClose={() => setOpenedId(undefined)}
+            >
+                {error !== null && <Failure error={error} subject="assets" retry={refetch} />}
+                {data === undefined && error === null && <Pending />}
+                {data !== undefined && assets.length === 0 && (
+                    <Empty title="No assets" action={upload}>
+                        Upload a file here, then add it at a path in a group's or application's configuration.
+                    </Empty>
+                )}
+                {assets.length > 0 && (
+                    <>
+                        <Toolbar label="Find assets">
+                            <SearchField label="Search assets" placeholder="Name" value={search} onChange={setSearch} />
+                        </Toolbar>
+                        {shown.length === 0
+                            ? (
+                                <Empty
+                                    title="No assets match"
+                                    action={<Button onClick={() => setSearch("")}>Clear filters</Button>}
+                                />
+                            )
+                            : (
+                                <DataTable
+                                    label="Assets"
+                                    rows={shown}
+                                    columns={columns}
+                                    identify={asset => asset.id}
+                                    describe={asset => asset.name}
+                                    order="name"
+                                    menu={asset => (
+                                        <Item icon="right" onSelect={() => setOpenedId(asset.id)}>Show versions</Item>
+                                    )}
+                                />
+                            )}
+                    </>
+                )}
+            </ListDetail>
             {uploading && <UploadDialog onClose={() => setUploadOpen(false)} />}
-            {selected !== undefined && <AssetDialog asset={selected} onClose={() => setOpenedId(undefined)} />}
         </Page>
     );
 }
@@ -139,7 +202,7 @@ interface DialogProps {
     readonly onClose: () => void;
 }
 
-function AssetDialog({asset, onClose}: DialogProps): ReactElement {
+function AssetDetail({asset, onClose}: DialogProps): ReactElement {
     const {id, can} = useWorkspace();
     const {name, scopeId} = asset;
     const versions = useQuery(assetVersionsQuery(id, asset.id));
@@ -161,17 +224,30 @@ function AssetDialog({asset, onClose}: DialogProps): ReactElement {
         },
     });
 
-    if (reviewed !== undefined) {
-        return <AllowDialog asset={asset} version={reviewed} onClose={() => setReviewedVersion(undefined)} />;
-    }
-
-    if (step === "upload") {
-        return <UploadDialog asset={asset} onClose={() => setDialogStep("versions")} />;
-    }
-
-    if (step === "archive") {
-        return (
-            <Dialog open title={`Archive ${name}?`} onClose={onClose}>
+    return (
+        <DetailPane
+            title={name}
+            summary={<>Belongs to <ScopeLink scopeId={scopeId} /></>}
+            footer={can("config.write", {scopeId}) && (
+                <>
+                    <Button tone="quiet" onClick={() => setDialogStep("archive")}>Archive</Button>
+                    <Button tone="primary" icon="add" onClick={() => setDialogStep("upload")}>New version</Button>
+                </>
+            )}
+            onClose={onClose}
+        >
+            {versions.error !== null && <Failure error={versions.error} subject="versions" retry={versions.refetch} />}
+            {versions.isPending && <Pending rows={2} />}
+            <ul className="border-t border-edge">
+                {versions.data?.map(item => (
+                    <VersionRow key={item.version} name={name} item={item} onReview={() => setReviewedVersion(item)} />
+                ))}
+            </ul>
+            {reviewed !== undefined && (
+                <AllowDialog asset={asset} version={reviewed} onClose={() => setReviewedVersion(undefined)} />
+            )}
+            {step === "upload" && <UploadDialog asset={asset} onClose={() => setDialogStep("versions")} />}
+            <Dialog open={step === "archive"} title={`Archive ${name}?`} onClose={() => setDialogStep("versions")}>
                 <Form
                     action="Archive asset"
                     tone="danger"
@@ -186,32 +262,6 @@ function AssetDialog({asset, onClose}: DialogProps): ReactElement {
                     </p>
                 </Form>
             </Dialog>
-        );
-    }
-
-    return (
-        <Dialog open title={name} summary={<>On <ScopeLink scopeId={scopeId} /></>} onClose={onClose}>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">
-                {versions.error !== null
-                    && <Failure error={versions.error} subject="versions" retry={versions.refetch} />}
-                {versions.isPending && <Pending rows={2} />}
-                <ul className="border-t border-edge">
-                    {versions.data?.map(item => (
-                        <VersionRow
-                            key={item.version}
-                            name={name}
-                            item={item}
-                            onReview={() => setReviewedVersion(item)}
-                        />
-                    ))}
-                </ul>
-            </div>
-            {can("config.write", {scopeId}) && (
-                <footer className="flex justify-end gap-2 border-t border-rule px-5 py-3">
-                    <Button tone="quiet" onClick={() => setDialogStep("archive")}>Archive</Button>
-                    <Button tone="primary" icon="add" onClick={() => setDialogStep("upload")}>New version</Button>
-                </footer>
-            )}
-        </Dialog>
+        </DetailPane>
     );
 }

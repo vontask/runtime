@@ -11,8 +11,9 @@ import {describeHome} from "@/features/groups/group-text";
 import {resolvePlacement, ScopeDialogs, ScopeItems, type ScopeAction} from "@/features/scopes/scope-actions";
 import {pickView, type ScopeView} from "@/features/scopes/scope-view";
 import {Button} from "@/ui/button";
+import {CONTROL} from "@/ui/field";
 import {Icon, type IconName} from "@/ui/icon";
-import {Item, Menu} from "@/ui/menu";
+import {ContextMenu, Item, Menu} from "@/ui/menu";
 import {Glyph, type StatusTone} from "@/ui/status";
 
 import {usePreference} from "./preference";
@@ -125,8 +126,9 @@ function ScopeRow(props: RowProps): ReactElement {
     const destination: ScopeView = pickView(view, scope.kind);
     const label: string = scope.kind === "root" ? name : scope.name;
     const place: string | undefined = holder === undefined ? undefined : describeHome(home, name);
+    const items: ReactElement = <ScopeItems node={node} holder={holder} onIntend={onIntend} />;
 
-    return (
+    const line: ReactElement = (
         <div
             role="treeitem"
             data-row={row.key}
@@ -145,9 +147,9 @@ function ScopeRow(props: RowProps): ReactElement {
             onDragEnd={() => onDrag(undefined)}
             onDragOver={onHover}
             onDrop={onDrop}
-            className={`group/row relative flex h-8 items-center -outline-offset-2 pointer-coarse:h-11 ${selected ? "bg-sheet" : "hover:bg-hover"} ${receiving ? "outline-2 outline-here" : ""}`}
+            className={`group/row relative flex h-7 items-center -outline-offset-2 pointer-coarse:h-11 ${selected ? "bg-here-wash" : "hover:bg-hover"} ${receiving ? "outline-2 outline-here" : ""}`}
         >
-            {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-here" />}
+            {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-azure" />}
             {!flat && Array.from({length: depth}, (_, index) => (
                 <span
                     key={index}
@@ -163,8 +165,9 @@ function ScopeRow(props: RowProps): ReactElement {
                 tabIndex={-1}
                 title={place}
                 draggable={false}
+                data-resource
                 onClick={onOpen}
-                className={`flex h-full min-w-0 flex-1 items-center gap-2 pr-3 ${selected ? "font-semibold" : ""}`}
+                className={`flex h-full min-w-0 flex-1 items-center gap-2 pr-3 ${selected ? "font-medium" : ""}`}
                 style={{paddingLeft: flat ? "13px" : `${13 + depth * 15}px`}}
             >
                 <span
@@ -218,11 +221,13 @@ function ScopeRow(props: RowProps): ReactElement {
                         </button>
                     )}
                 >
-                    <ScopeItems node={node} holder={holder} onIntend={onIntend} />
+                    {items}
                 </Menu>
             )}
         </div>
     );
+
+    return manageable ? <ContextMenu items={items}>{line}</ContextMenu> : line;
 }
 
 export function ScopeTree({onOpen}: {readonly onOpen?: () => void}): ReactElement | null {
@@ -409,9 +414,9 @@ export function ScopeTree({onOpen}: {readonly onOpen?: () => void}): ReactElemen
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-center gap-1 px-2.5 pb-2">
-                <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm bg-sunk px-2 inset-ring inset-ring-rule focus-within:inset-ring-2 focus-within:inset-ring-here pointer-coarse:h-10">
-                    <Icon name="search" className="text-ink-mute" />
+            <div className="flex items-center gap-1 py-2 pr-1.5 pl-2">
+                <label className="relative flex min-w-0 flex-1 items-center">
+                    <Icon name="search" size={14} className="pointer-events-none absolute left-2 text-ink-mute" />
                     <span className="sr-only">Find an application or group</span>
                     <input
                         type="search"
@@ -419,11 +424,11 @@ export function ScopeTree({onOpen}: {readonly onOpen?: () => void}): ReactElemen
                         placeholder="Find application"
                         onChange={event => setFilterText(event.target.value)}
                         onKeyDown={openFirst}
-                        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-mute"
+                        className={`${CONTROL} h-7 pr-2 pl-7 pointer-coarse:h-10`}
                     />
                 </label>
                 {can("scope.manage") && (
-                    <Menu trigger={<Button tone="quiet" icon="add" aria-label="Add to the workspace" />}>
+                    <Menu trigger={<Button small tone="quiet" icon="add" aria-label="Add to the workspace" />}>
                         <Item icon="application" onSelect={() => setScopeIntent({kind: "application", node: root})}>
                             New application
                         </Item>

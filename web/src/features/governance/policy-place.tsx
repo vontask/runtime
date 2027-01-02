@@ -17,20 +17,20 @@ export function PolicyPlace({policy}: {readonly policy: Held}): ReactElement {
     return (
         <span className="break-words">
             {node === undefined
-                ? <span>a scope you cannot see</span>
+                ? <span>a place you cannot see</span>
                 : (
                     <Link
                         to="/$workspace/scopes/$scopeId/$view"
                         params={{workspace: slug, scopeId, view: "policies"}}
                         search={previous => ({env: environment?.slug ?? previous.env})}
-                        className="font-medium text-ink decoration-edge underline-offset-3 hover:underline"
+                        className="inline-block min-h-6 font-medium text-ink decoration-edge underline-offset-3 hover:underline"
                     >
                         {describePath(node, name)}
                     </Link>
                 )}
             {environmentId !== undefined && <span>, {environment?.name ?? "one environment"} only</span>}
             {instanceId !== undefined && <span>, one instance</span>}
-            {path !== undefined && <span>, <code className="font-mono text-code">{path}</code></span>}
+            {path !== undefined && <span>, {path}</span>}
         </span>
     );
 }

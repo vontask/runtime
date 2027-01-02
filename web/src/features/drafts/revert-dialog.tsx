@@ -21,8 +21,8 @@ interface Omission {
 }
 
 const NOTES: Readonly<Record<Mode, string>> = {
-    undo: "Takes back what this revision wrote. Entries that were changed again since stay as they are.",
-    restore: "Returns every entry to its content at this revision, including what later revisions changed.",
+    undo: "Takes back what this revision wrote. Anything that was changed again since then stays as it is.",
+    restore: "Returns everything to its state at this revision, which also takes back what later revisions changed.",
 };
 
 /** Reads what a refused revert left out, which the server sends with the refusal. */
@@ -105,8 +105,8 @@ export function RevertDialog({number, moved, onClose}: DialogProps): ReactElemen
     return (
         <Dialog
             open
-            title={`Revert r${number}`}
-            summary="Creates a draft. Nothing changes until it is published."
+            title={`Revert revision ${number}?`}
+            summary="This creates a draft that you can review. Nothing changes until you publish it."
             onClose={onClose}
         >
             <Form
@@ -127,7 +127,7 @@ export function RevertDialog({number, moved, onClose}: DialogProps): ReactElemen
                         onChange={setMode}
                     />
                 )}
-                <p className="text-ink-soft">{NOTES[mode]} Homes are never restored.</p>
+                <p className="text-ink-soft">{NOTES[mode]} It never moves an application or group back to its old place.</p>
                 <Field label="Where">
                     {links => (
                         <Select {...links} value={scopeId} onChange={event => setScopeId(event.target.value)}>
@@ -138,14 +138,14 @@ export function RevertDialog({number, moved, onClose}: DialogProps): ReactElemen
                         </Select>
                     )}
                 </Field>
-                <Field label="Environment" hint="One environment covers only entries that are limited to it.">
+                <Field label="Environment" hint="Choosing one covers only what is set for that environment alone.">
                     {links => (
                         <Select
                             {...links}
                             value={environmentId}
                             onChange={event => setEnvironmentId(event.target.value)}
                         >
-                            <option value="">All entries</option>
+                            <option value="">All environments</option>
                             {environments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </Select>
                     )}
@@ -163,14 +163,16 @@ function OmissionList({skipped, incomplete}: Omission): ReactElement {
                 <ul className="border-t border-edge">
                     {skipped.map(({entryId, scopeId, path, message}) => (
                         <li key={entryId} className="border-b border-rule py-2">
-                            <span className="font-mono text-code font-semibold break-all">{path}</span>{" "}
-                            <span className="text-ink-soft">on <ScopeLink scopeId={scopeId} /></span>
+                            <span className="font-medium break-all">{path}</span>{" "}
+                            <span className="text-ink-soft">in <ScopeLink scopeId={scopeId} /></span>
                             <span className="block text-ink-mute">{message}</span>
                         </li>
                     ))}
                 </ul>
             )}
-            {incomplete && <Callout>Entries that you cannot read changed too. The revert leaves them out.</Callout>}
+            {incomplete && (
+                <Callout>This revision also changed things that you cannot see. The revert leaves them out.</Callout>
+            )}
         </>
     );
 }

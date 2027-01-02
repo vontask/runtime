@@ -12,7 +12,7 @@ and the way back. Policies and schedules that cover many instances exist as well
 
 ## Back up an instance
 
-Open **Backups** in the dashboard, choose the instance, and create a backup, or use the command line:
+In the dashboard, open **Infrastructure**, then **Backups**, choose the instance, and create a backup, or use the command line:
 
 ```sh
 runtime backup create <instance>

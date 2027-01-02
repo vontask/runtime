@@ -89,7 +89,7 @@ func (cli *console) scopeDeletion() *cobra.Command {
 	cmd := removal("delete <scope>", "Delete an archived group or application, and keep its history.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			if confirmation == "" {
-				return nil, usage("--confirm is required, with the exact path of the scope.")
+				return nil, usage("--confirm is required, with the exact path of the group or application.")
 			}
 
 			api, space, found, err := cli.placed(ctx, arguments[0])
@@ -101,7 +101,7 @@ func (cli *console) scopeDeletion() *cobra.Command {
 			return api.DeleteScope(ctx, space, found, &client.DeleteScopeParams{Confirm: confirmation})
 		})
 
-	cmd.Flags().StringVar(&confirmation, "confirm", "", "the exact path of the scope")
+	cmd.Flags().StringVar(&confirmation, "confirm", "", "the exact path of the group or application")
 
 	cmd.Example = "  runtime scope delete practice/lobby --confirm practice/lobby"
 

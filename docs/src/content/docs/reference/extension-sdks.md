@@ -187,7 +187,7 @@ elements with the theme tokens in both modes; calling it is optional. The return
 | Member | Purpose |
 | --- | --- |
 | `context` | The visible context: `workspaceId`, `scope` (`kind`, `id`, `name`), optional `instance`, `activationId`, `packageId`, `version`, approved `permissions`, and `locale`. |
-| `theme`, `onTheme(listener)` | The current `mode` (`light` or `dark`), design `tokens`, and `revision`; a listener receives later changes and returns a disposer. |
+| `theme`, `onTheme(listener)` | The current `mode` (`light` or `dark`), design `tokens`, and `revision`; a listener receives later changes. Returns a disposer. Tokens may be missing when the dashboard is older than the SDK, so give each a fallback in CSS. Tokens that the SDK does not know are left out. |
 | `resize(height?)` | Reports a height, or the measured content height when omitted, clamped to 120 to 4,000 pixels. With automatic resizing, later content changes may report a new height. |
 | `navigate(path)` | Asks the dashboard to navigate inside itself. Unsafe paths throw `invalid_navigation`. |
 | `toast(level, message)` | Shows an `info`, `success`, `warning`, or `error` message of at most 500 printable characters. The dashboard prefixes the package identifier. |

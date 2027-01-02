@@ -638,7 +638,7 @@ The API document and the ledger of audit actions are shared. The first workstrea
   `internal/control/discovery/discovery_test.go`, `internal/control/loop/access_test.go`)
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] **Partial:** Live file changes subject to Loop. The control plane handles them, but agents do not report them yet
-- [x] Console and file screens in the dashboard
+- [x] Console and file screens in the dashboard, with live files and configuration in one place, as a tree or an explorer
 - [x] Manual and batch backups, verification, retention, restoration and acceptance, moved by the transfer subsystem
   and covered by executed tests. Backups include every persistent volume alongside live files, may select volumes, and
   restore live-only backups without touching volumes; the manifest carries volume identities and volume declaration

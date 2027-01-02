@@ -34,7 +34,7 @@ type revertInput struct {
 	Title     string `json:"title,omitempty" jsonschema:"what the change is for"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 
-	Scope       string `json:"scope,omitempty" jsonschema:"only entries held at this scope or beneath it"`
+	Scope       string `json:"scope,omitempty" jsonschema:"only entries held at this application, group, or workspace or beneath it"`
 	Environment string `json:"environment,omitempty" jsonschema:"only entries limited to this environment"`
 }
 
@@ -42,7 +42,7 @@ type editInput struct {
 	Draft     string `json:"draft" jsonschema:"draft ID"`
 	Action    string `json:"action" jsonschema:"set, delete a published entry, extract or remove a drafted change, or discard"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
-	Scope     string `json:"scope,omitempty" jsonschema:"scope path or ID, . for the root (set, delete)"`
+	Scope     string `json:"scope,omitempty" jsonschema:"application, group, or workspace path or ID, . for the whole workspace (set, delete)"`
 	Path      string `json:"path,omitempty" jsonschema:"file or asset path, or variable name (set, delete)"`
 	Kind      string `json:"kind,omitempty" jsonschema:"kind of entry, default file (set, delete)"`
 	Change    string `json:"changeId,omitempty" jsonschema:"drafted change (extract, remove)"`
@@ -54,12 +54,12 @@ type editInput struct {
 	Version     int      `json:"secretVersion,omitempty" jsonschema:"secret version, default latest at release"`
 	Asset       string   `json:"asset,omitempty" jsonschema:"name or ID of the uploaded asset that an asset entry places"`
 	Pinned      int      `json:"assetVersion,omitempty" jsonschema:"asset version, default the newest now"`
-	Document    any      `json:"document,omitempty" jsonschema:"patch or workload document"`
+	Document    any      `json:"document,omitempty" jsonschema:"override or workload document"`
 	Executable  bool     `json:"executable,omitempty" jsonschema:"mark the file or asset executable"`
 	Template    bool     `json:"template,omitempty" jsonschema:"substitute ${name} variables"`
-	Mandatory   bool     `json:"mandatory,omitempty" jsonschema:"forbid more specific scopes from overriding"`
-	Include     []string `json:"include,omitempty" jsonschema:"apply only beneath these scopes"`
-	Exclude     []string `json:"exclude,omitempty" jsonschema:"skip these scopes"`
+	Mandatory   bool     `json:"mandatory,omitempty" jsonschema:"forbid more specific applications and groups from overriding"`
+	Include     []string `json:"include,omitempty" jsonschema:"apply only beneath these applications and groups"`
+	Exclude     []string `json:"exclude,omitempty" jsonschema:"skip these applications and groups"`
 	Extract     []string `json:"extract,omitempty" jsonschema:"finding IDs to store as secrets, or all (set, extract)"`
 }
 
@@ -93,7 +93,7 @@ func (link *bridge) drafting() {
 		}), bounded(link, link.edit))
 
 	register(link, "publish_draft",
-		"Publish a draft as the next revision. A policy may require a proposal instead.",
+		"Publish a draft as the next revision. A policy may require a change request instead.",
 		replaces, nil, bounded(link, link.publish))
 }
 

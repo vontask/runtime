@@ -17,10 +17,10 @@ interface ActivityView {
 }
 
 const VIEWS: readonly ActivityView[] = [
-    {key: "records", label: "Records", allowed: () => true},
+    {key: "records", label: "History", allowed: () => true},
     // These cover every record, so access to a part of the workspace is not enough.
-    {key: "integrity", label: "Integrity", allowed: ({can}) => can("audit.read")},
-    {key: "delivery", label: "Delivery", allowed: ({can}) => can("audit.read")},
+    {key: "integrity", label: "Integrity check", allowed: ({can}) => can("audit.read")},
+    {key: "delivery", label: "Log delivery", allowed: ({can}) => can("audit.read")},
     {key: "installation", label: "Installation", allowed: ({principal}) => principal.user?.administrator ?? false},
 ];
 
@@ -34,7 +34,7 @@ export function ActivityPage(): ReactElement {
     return (
         <Page
             title="Activity"
-            summary="What people, tokens, and agents changed or revealed, and which actions were refused."
+            summary="Who changed something or read a secret, when, and what was refused."
             tabs={views.length > 1 && (
                 <ViewTabs
                     label="Activity pages"

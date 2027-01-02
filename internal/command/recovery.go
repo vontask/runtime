@@ -55,7 +55,7 @@ func (cli *console) recoveryCommand() *cobra.Command {
 			return show(cli, recoveryOverviews, found)
 		})
 
-	list := listed(cli, "list", "List past and present backups of the control plane, newest first.", 0, recoveryRuns,
+	list := listed(cli, "list", "List past and present backups of the Runtime server, newest first.", 0, recoveryRuns,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, err := cli.connect()
 
@@ -68,7 +68,7 @@ func (cli *console) recoveryCommand() *cobra.Command {
 			}, nil
 		})
 
-	start := leaf("start", "Back up the control plane to every destination of the server now.", 0,
+	start := leaf("start", "Back up the Runtime server to every destination now.", 0,
 		func(ctx context.Context, _ []string) error {
 			api, err := cli.connect()
 
@@ -87,7 +87,7 @@ func (cli *console) recoveryCommand() *cobra.Command {
 			return present(cli, recoveryRuns, queued)
 		})
 
-	return group("recovery", "Back up the control plane itself. Needs an installation administrator.",
+	return group("recovery", "Back up the Runtime server itself. Needs an installation administrator.",
 		status, list, start, cli.reportRecovery(), cli.changeRecovery())
 }
 

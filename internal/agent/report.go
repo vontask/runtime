@@ -124,10 +124,10 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 		resources, err := agent.observe(ctx, provider)
 
 		if err != nil {
-			agent.logger.Warn("A provider could not be observed.", "provider", name, "error", err)
+			agent.logger.Warn("What an instance runs with could not be observed.", "provider", name, "error", err)
 
 			described.Available = false
-			described.Message = "The provider did not answer."
+			described.Message = "What the instance runs with did not answer."
 		}
 
 		if limited, exists := provider.(confined); exists && err == nil {
@@ -138,7 +138,7 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 			limits, failure := enforcer.Enforce(ctx)
 
 			if failure != nil {
-				agent.logger.Warn("The limits of a provider are not known.", "provider", name, "error", failure)
+				agent.logger.Warn("The limits of what an instance runs with are not known.", "provider", name, "error", failure)
 			}
 
 			described.Capabilities = append(described.Capabilities, limits...)
@@ -396,7 +396,7 @@ func (agent *Agent) inspect(ctx context.Context, item *instance) {
 
 	if agent.clock.Elapsed()-audited >= auditing {
 		if err := agent.refresh(item, engine); err != nil {
-			agent.logger.Error("Checking for drift failed.", "instance", item.id, "error", err)
+			agent.logger.Error("Checking for differences from the configuration failed.", "instance", item.id, "error", err)
 		}
 	}
 

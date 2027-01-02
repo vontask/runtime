@@ -68,10 +68,10 @@ export function ProposalPage(): ReactElement {
 
     if (failure !== null) {
         return (
-            <div className="px-4 pt-4 sm:px-8">
+            <div className="px-4 pt-4 sm:px-6">
                 <Failure
                     error={failure}
-                    subject="this proposal"
+                    subject="this change request"
                     retry={() => Promise.all([proposal.refetch(), decisions.refetch()])}
                 />
             </div>
@@ -79,7 +79,7 @@ export function ProposalPage(): ReactElement {
     }
 
     if (proposal.data === undefined || decisions.data === undefined || draft.isLoading || changes.isLoading) {
-        return <div className="px-4 pt-7 sm:px-8"><Pending rows={6} /></div>;
+        return <div className="px-4 pt-4 sm:px-6"><Pending rows={6} /></div>;
     }
 
     return (
@@ -100,7 +100,7 @@ interface ViewProps {
     readonly changes: readonly Change[];
 }
 
-type Question = "approve" | "reject" | "override" | "cancel";
+type Question = "approve" | "reject" | "override" | "cancel" | "publish";
 
 function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactElement {
     const {id, slug, principal, can} = useWorkspace();
@@ -144,7 +144,9 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
             params: {path: {workspaceId: id, proposalId}},
         })),
         onSuccess: async done => {
-            announce(done.revision === undefined ? "Applied" : `Published as r${done.revision}`);
+            setQuestion(undefined);
+
+            announce(done.revision === undefined ? "Applied" : `Published as revision ${done.revision}`);
 
             if (done.revision !== undefined) {
                 await navigate({
@@ -167,22 +169,23 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
     return (
         <Page
             title={title}
-            trail={(
+            crumbs={[
                 <Link
+                    key="requests"
                     to="/$workspace/changes"
                     params={{workspace: slug}}
-                    search={previous => ({env: previous.env})}
+                    search={previous => ({env: previous.env, show: "requests"})}
                     className="hover:text-ink hover:underline"
                 >
-                    Changes
-                </Link>
-            )}
-            summary={<>Proposed <Moment at={createdAt} /> by {submitter.name}</>}
+                    Change requests
+                </Link>,
+            ]}
+            summary={<>Submitted <Moment at={createdAt} /> by {submitter.name}</>}
             actions={open && (
                 <>
                     {(owner || overridable) && (
-                        <Menu trigger={<Button icon="more" aria-label="Proposal actions" />}>
-                            {owner && <Item onSelect={() => setQuestion("cancel")}>Cancel proposal</Item>}
+                        <Menu trigger={<Button icon="more" aria-label="Change request actions" />}>
+                            {owner && <Item onSelect={() => setQuestion("cancel")}>Cancel change request</Item>}
                             {overridable && (
                                 <Item icon="warning" danger onSelect={() => setQuestion("override")}>
                                     Emergency override
@@ -195,7 +198,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                     )}
                     {approvable && <Button tone="primary" onClick={() => setQuestion("approve")}>Approve</Button>}
                     {ready && carrier && (
-                        <Button tone="primary" busy={publishing.isPending} onClick={() => publishing.mutate()}>
+                        <Button tone="primary" onClick={() => setQuestion("publish")}>
                             {publication ? "Publish" : "Apply"}
                         </Button>
                     )}
@@ -207,13 +210,12 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                 {closedAt !== undefined && <span className="text-ink-soft"><Moment at={closedAt} /></span>}
                 {ready && !carrier && (
                     <span className="text-ink-soft">
-                        Somebody with access to {publication ? "publish" : "make this change"} has to carry it out.
+                        Someone with permission to {publication ? "publish" : "make this change"} can now finish it.
                     </span>
                 )}
                 <Outcome proposal={proposal} revision={revision} />
             </div>
             <div className="mt-3 grid gap-3">
-                <Refusal error={publishing.error} />
                 <p className="max-w-3xl break-words whitespace-pre-wrap">{proposal.reason}</p>
                 {proposal.tickets.length > 0 && <TicketList tickets={proposal.tickets} />}
             </div>
@@ -232,7 +234,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                         />
                     )}
                     {demands.length === 0 && blockers.length === 0 && (
-                        <p className="text-ink-soft">No policy asks for approval of this.</p>
+                        <p className="text-ink-soft">No policy requires approval for this.</p>
                     )}
                     <BarrierNote barrier={barrier} />
                 </Section>
@@ -245,7 +247,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
             {open && change?.resourceId !== undefined && change.parentId !== undefined && (
                 <Section
                     title="Affected applications"
-                    note="What would differ once the scope has moved and each application is deployed."
+                    note="What would differ once the move is published and each application is deployed."
                 >
                     <MoveImpact scopeId={change.resourceId} parentId={change.parentId} />
                 </Section>
@@ -263,6 +265,29 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                 <DecisionList decisions={decisions} lapses={open ? findLapses(decisions, readiness) : new Map()} />
                 {(owner || reviewer) && <CommentForm proposalId={proposalId} />}
             </Section>
+            {question === "publish" && (
+                <Dialog
+                    open
+                    title={publication ? "Publish this change?" : "Apply this change?"}
+                    summary={title}
+                    onClose={() => setQuestion(undefined)}
+                >
+                    <Form
+                        action={publication ? "Publish" : "Apply"}
+                        busy={publishing.isPending}
+                        error={publishing.error}
+                        onSubmit={() => publishing.mutate()}
+                        onCancel={() => setQuestion(undefined)}
+                    >
+                        <p>
+                            {publication
+                                ? "This creates a new revision of the configuration. Running instances stay as they "
+                                    + "are until you deploy it."
+                                : "The change takes effect immediately."}
+                        </p>
+                    </Form>
+                </Dialog>
+            )}
             {question === "approve" && digests !== undefined && (
                 <ApproveDialog matter={matter} digests={digests} onClose={() => setQuestion(undefined)} />
             )}
@@ -300,7 +325,7 @@ function Outcome({proposal: {state, draftId}, revision}: OutcomeProps): ReactEle
                 search={previous => ({env: previous.env})}
                 className={buttonClass("plain", true)}
             >
-                Open r{revision}
+                Open revision {revision}
             </Link>
         );
     }
@@ -361,8 +386,8 @@ function BlockerList({blockers, publication}: BlockerProps): ReactElement {
                 </ul>
                 <p className="mt-1">
                     {publication
-                        ? "Whoever submitted it can cancel the proposal, correct the draft, and submit it again."
-                        : "Whoever submitted it can cancel the proposal and propose the change again."}
+                        ? "The person who submitted it can cancel it, correct the draft, and submit it again."
+                        : "The person who submitted it can cancel it and request the change again."}
                 </p>
             </Callout>
         </div>
@@ -385,7 +410,7 @@ function DraftSections({draftId, changes}: SectionsProps): ReactElement {
             </Section>
             <Section
                 title="Affected applications"
-                note="What would differ once this is published and each application is deployed."
+                note="What will differ for each application once this is published and then deployed."
             >
                 {preview.error !== null
                     && <Failure error={preview.error} subject="the impact" retry={preview.refetch} />}
@@ -462,7 +487,7 @@ function CancelDialog({proposal: {id: proposalId, draftId}, onClose}: CancelProp
             params: {path: {workspaceId: id, proposalId}},
         })),
         onSuccess: () => {
-            announce("Proposal cancelled");
+            announce("Change request cancelled");
 
             onClose();
         },
@@ -470,9 +495,9 @@ function CancelDialog({proposal: {id: proposalId, draftId}, onClose}: CancelProp
     });
 
     return (
-        <Dialog open title="Cancel this proposal?" onClose={onClose}>
+        <Dialog open title="Cancel this change request?" onClose={onClose}>
             <Form
-                action="Cancel proposal"
+                action="Cancel change request"
                 tone="danger"
                 dismissal="Keep it open"
                 busy={mutation.isPending}

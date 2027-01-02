@@ -3,6 +3,7 @@ import type {ReactElement} from "react";
 import {traceLineage, type Permission, type ScopeNode} from "@/api/access";
 import {useWorkspace} from "@/app/workspace";
 import {Field, Select} from "@/ui/field";
+import type {PickerOption} from "@/ui/picker";
 
 /** A scope, optionally limited to one environment. */
 export interface PlaceValue {
@@ -25,6 +26,22 @@ export function describePath(node: ScopeNode, workspace: string): string {
     return names.length === 0 ? `All of ${workspace}` : names.join(" / ");
 }
 
+/** Groups and applications to choose from, each with the place where it lives. */
+export function listChoices(nodes: readonly ScopeNode[], workspace: string): readonly PickerOption[] {
+    return nodes.map(({scope: {id, kind, name}, parent}) => {
+        if (kind === "root") {
+            return {value: id, label: workspace, icon: "root", note: "The whole workspace"};
+        }
+
+        return {
+            value: id,
+            label: name,
+            icon: kind,
+            ...(parent === undefined || parent.scope.kind === "root" ? {} : {note: describePath(parent, workspace)}),
+        };
+    });
+}
+
 export function PlaceField({value, permission, hint, onChange}: PlaceProps): ReactElement {
     const {name, tree, environments, can} = useWorkspace();
     const {scopeId, environmentId} = value;
@@ -37,14 +54,14 @@ export function PlaceField({value, permission, hint, onChange}: PlaceProps): Rea
 
     return (
         <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Scope" hint={hint}>
+            <Field label="Application or group" hint={hint}>
                 {links => (
                     <Select
                         {...links}
                         value={scopeId}
                         onChange={event => onChange({scopeId: event.target.value, environmentId: undefined})}
                     >
-                        <option value="" disabled>Choose a scope</option>
+                        <option value="" disabled>Choose one</option>
                         {scopes.map(node => (
                             <option key={node.scope.id} value={node.scope.id}>{describePath(node, name)}</option>
                         ))}

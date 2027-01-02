@@ -36,7 +36,7 @@ export function PreviewDialog({file, readable, actions, onAct, onClose}: DialogP
             open
             wide
             title={path.slice(path.lastIndexOf("/") + 1)}
-            summary={<span className="font-mono text-code break-all">{path}</span>}
+            summary={<span className="break-all">{path}</span>}
             onClose={onClose}
         >
             <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">

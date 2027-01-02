@@ -29,7 +29,7 @@ type findInput struct {
 	Kind      string `json:"kind" jsonschema:"what to list"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 	Query     string `json:"query,omitempty" jsonschema:"keep items whose name, slug, path, title, or reason has this"`
-	State     string `json:"state,omitempty" jsonschema:"only this state, for drafts, deployments, operations, proposals, discovered files and their automatic adoption"`
+	State     string `json:"state,omitempty" jsonschema:"only this state, for drafts, deployments, operations, change requests, discovered files and their automatic adoption"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"page size, default 25, at most 100"`
 	Cursor    string `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
 
@@ -41,23 +41,26 @@ type findInput struct {
 
 type inspectInput struct {
 	Kind      string `json:"kind" jsonschema:"what the ID names"`
-	Reference string `json:"id" jsonschema:"ID; workspaces also accept a slug, and scopes and applications accept a path"`
+	Reference string `json:"id" jsonschema:"ID; workspaces also accept a slug, and groups and applications accept a path"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 }
 
 func (link *bridge) catalogue() {
 	register(link, "find",
-		"List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, "+
-			"releases, deployments, operations, proposals, assets, backups, backup policies, workflows, workflow runs, "+
-			"datastores, instance migrations, bulk operations, or import sources, whose reference an import takes as its "+
+		"List workspaces, groups and applications (scope), applications, environments, instances, machines (agent), "+
+			"secret names, drafts, revisions, "+
+			"releases, deployments, operations, change requests (proposal), assets, backups, backup policies, "+
+			"workflows, workflow runs, "+
+			"databases (datastore), instance migrations, bulk actions, or import sources, whose reference an import "+
+			"takes as its "+
 			"profile. A discovered_file is a file on a machine that no "+
-			"release owns, and its adoption says whether and why Loop holds it back. An inventory is the latest search "+
+			"release owns, and its adoption says whether and why Runtime holds it back. An inventory is the latest search "+
 			"of an instance for them. For metrics, summarise what applications publish about themselves over the "+
 			"instances you may read. Results are paged.",
 		reads, choices[findInput](map[string][]string{"kind": findable}), bounded(link, link.find))
 
 	register(link, "inspect",
-		"Show one resource. For an application the result includes its targets, for an instance the application's "+
+		"Show one resource. For an application the result includes its deployment targets, for an instance the application's "+
 			"own metrics, for a draft its changes, and for a deployment waiting for approval what it still needs.",
 		reads, choices[inspectInput](map[string][]string{"kind": inspectable}), bounded(link, link.inspect))
 }

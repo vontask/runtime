@@ -251,7 +251,7 @@ func (handler *Handler) place(
 	}
 
 	if agent == nil {
-		return End{}, fault.Conflict("instance_unplaced", "The instance has not been placed on an agent yet.")
+		return End{}, fault.Conflict("instance_unplaced", "The instance has not been placed on a machine yet.")
 	}
 
 	end.Agent = *agent

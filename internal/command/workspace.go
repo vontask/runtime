@@ -202,7 +202,7 @@ func (cli *console) scopeListing(kind client.ScopeKind) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List scopes.",
+		Short: "List applications, groups, and workspaces.",
 		Args:  accept(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if limit < 0 {
@@ -260,11 +260,11 @@ func (cli *console) scopeListing(kind client.ScopeKind) *cobra.Command {
 	}
 
 	cmd.Flags().IntVar(&limit, "limit", 0, "most items to print (default all)")
-	cmd.Flags().BoolVar(&archived, "archived", false, "include archived scopes")
-	cmd.Flags().BoolVar(&deleted, "deleted", false, "include archived and deleted scopes")
+	cmd.Flags().BoolVar(&archived, "archived", false, "include archived applications, groups, and workspaces")
+	cmd.Flags().BoolVar(&deleted, "deleted", false, "include archived and deleted applications, groups, and workspaces")
 
 	if kind == "" {
-		cmd.Flags().BoolVar(&tree, "tree", false, "indent scopes beneath their parents")
+		cmd.Flags().BoolVar(&tree, "tree", false, "indent applications and groups beneath their parents")
 	}
 
 	return cmd
@@ -317,7 +317,7 @@ func (cli *console) scopeCreation(kind client.ScopeCreateKind) *cobra.Command {
 }
 
 func (cli *console) scopeReading() *cobra.Command {
-	return shown(cli, "get <scope>", "Show a scope.", 1, scopes,
+	return shown(cli, "get <scope>", "Show an application, group, or workspace.", 1, scopes,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -340,7 +340,7 @@ func (cli *console) scopes() *cobra.Command {
 
 	var update *cobra.Command
 
-	update = shown(cli, "update <scope>", "Rename or move a scope.", 1, scopes,
+	update = shown(cli, "update <scope>", "Rename or move an application or group.", 1, scopes,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -371,11 +371,11 @@ func (cli *console) scopes() *cobra.Command {
 
 	update.Flags().StringVar(&name, "name", "", "new display name")
 	update.Flags().StringVar(&slug, "slug", "", "new slug")
-	update.Flags().StringVar(&parent, "parent", "", "new home, whose settings the scope then uses")
+	update.Flags().StringVar(&parent, "parent", "", "new group or workspace to live in and take settings from")
 
 	list, create := cli.scopeListing(""), cli.scopeCreation("")
 
-	return group("scope", "Manage the scope tree.", list, cli.scopeReading(), create, update, cli.scopeMove(),
+	return group("scope", "Manage the tree of workspaces, groups, and applications.", list, cli.scopeReading(), create, update, cli.scopeMove(),
 		cli.scopeGroups(), cli.movePreview(), cli.moveComparison(), cli.scopeArchival(), cli.scopeRestoration(),
 		cli.scopeDeletion())
 }
@@ -383,7 +383,7 @@ func (cli *console) scopes() *cobra.Command {
 func (cli *console) movePreview() *cobra.Command {
 	var parent string
 
-	cmd := leaf("preview <scope>", "Show the applications that moving a scope would affect.", 1,
+	cmd := leaf("preview <scope>", "Show the applications that moving an application or group would affect.", 1,
 		func(ctx context.Context, arguments []string) error {
 			api, space, found, target, err := cli.relocation(ctx, arguments[0], parent)
 
@@ -408,7 +408,7 @@ func (cli *console) movePreview() *cobra.Command {
 			return cli.summarise(result, false)
 		})
 
-	cmd.Flags().StringVar(&parent, "parent", "", "new parent scope")
+	cmd.Flags().StringVar(&parent, "parent", "", "new parent group or workspace")
 
 	cmd.Example = "  runtime scope preview practice/lobby --parent events"
 
@@ -418,7 +418,7 @@ func (cli *console) movePreview() *cobra.Command {
 func (cli *console) moveComparison() *cobra.Command {
 	var parent, app, env string
 
-	cmd := leaf("diff <scope>", "Compare an application's configuration before and after moving a scope.", 1,
+	cmd := leaf("diff <scope>", "Compare an application's configuration before and after moving an application or group.", 1,
 		func(ctx context.Context, arguments []string) error {
 			if app == "" {
 				return usage("--app and --env are required.")
@@ -447,7 +447,7 @@ func (cli *console) moveComparison() *cobra.Command {
 			return cli.difference(result)
 		})
 
-	cmd.Flags().StringVar(&parent, "parent", "", "new parent scope")
+	cmd.Flags().StringVar(&parent, "parent", "", "new parent group or workspace")
 	cmd.Flags().StringVar(&app, "app", "", "application path or ID")
 	cmd.Flags().StringVar(&env, "env", "", "environment")
 

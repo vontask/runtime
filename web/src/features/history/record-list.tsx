@@ -9,11 +9,17 @@ import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {describePath} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
+import {DataTable, type Column} from "@/ui/data-table";
+import {DateField} from "@/ui/date-field";
 import {Choice, Field, Input, Select, type ChoiceOption} from "@/ui/field";
-import {Cell, Ledger, More} from "@/ui/ledger";
+import {More} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
+import {Status} from "@/ui/status";
+import {SearchField} from "@/ui/toolbar";
 
+import {useCriteria} from "./address";
 import {describeAudit, describeOutcome, type AuditRecord} from "./audit-text";
 import {countCriteria, createFilter, NO_CRITERIA, type AuditPlace, type Criteria} from "./criteria";
 import {ExportDialog} from "./export-dialog";
@@ -24,7 +30,7 @@ type ActorKind = Schema<"ActorKind">;
 const ACTORS: Readonly<Record<ActorKind, string>> = {
     user: "People",
     token: "API tokens",
-    agent: "Agents",
+    agent: "Machines",
     integration: "Integrations",
     plugin: "Plugins",
     system: "Runtime itself",
@@ -34,7 +40,7 @@ const ACTORS: Readonly<Record<ActorKind, string>> = {
 /** Marks beside a name. A person needs none. */
 const ACTOR_NOTES: Readonly<Partial<Record<ActorKind, string>>> = {
     token: "API token",
-    agent: "Agent",
+    agent: "Machine",
     integration: "Integration",
     plugin: "Plugin",
     system: "Runtime",
@@ -55,7 +61,7 @@ interface ListProps {
 
 /** The records of a workspace, or those of the installation when no chain is named. */
 export function RecordList({chain, place}: ListProps): ReactElement {
-    const [criteria, setFilterCriteria] = useState(NO_CRITERIA);
+    const [criteria, updateCriteria] = useCriteria();
     const [shown, setRecordShown] = useState<AuditRecord>();
     const [exporting, setExportOpen] = useState(false);
     const filter: AuditFilter = {...createFilter(criteria), ...place};
@@ -64,6 +70,55 @@ export function RecordList({chain, place}: ListProps): ReactElement {
     const query = chain === undefined ? general : local;
     const records: readonly AuditRecord[] = query.data?.pages.flatMap(page => page.items) ?? [];
     const actions: readonly string[] = [...new Set(records.map(record => record.action))].sort();
+    const {findScope, findEnvironment} = useWorkspace();
+    const text: string = criteria.text.trim().toLowerCase();
+
+    const found: readonly AuditRecord[] = text === ""
+        ? records
+        : records.filter(record => {
+            const {title, subject = "", detail = ""} = describeAudit(record);
+            const place: string = findScope(record.scopeId ?? "")?.scope.name ?? "";
+
+            return [record.actor.name, record.owner?.name ?? "", title, subject, detail, place]
+                .join(" ")
+                .toLowerCase()
+                .includes(text);
+        });
+
+    const columns: readonly Column<AuditRecord>[] = [
+        {
+            key: "who",
+            label: "Who",
+            render: ({actor, owner}) => (
+                <>
+                    <span className="font-medium">{actor.name}</span>
+                    <span className="ml-2 text-note text-ink-mute">
+                        {ACTOR_NOTES[actor.kind]}
+                        {owner !== undefined
+                            && (actor.kind === "plugin" ? ` called by ${owner.name}` : ` of ${owner.name}`)}
+                    </span>
+                </>
+            ),
+        },
+        {
+            key: "action",
+            label: "What happened",
+            render: record => <ActionCell record={record} onOpen={() => setRecordShown(record)} />,
+        },
+        ...(chain === undefined ? [] : [{
+            key: "place",
+            label: "Where",
+            render: ({scopeId, environmentId}: AuditRecord) => scopeId !== undefined && (
+                <>
+                    <ScopeLink scopeId={scopeId} environmentId={environmentId} />
+                    {environmentId !== undefined && (
+                        <span className="text-ink-mute"> in {findEnvironment(environmentId)?.name}</span>
+                    )}
+                </>
+            ),
+        }]),
+        {key: "time", label: "When", render: ({at}) => <Moment at={at} />},
+    ];
 
     return (
         <>
@@ -72,33 +127,52 @@ export function RecordList({chain, place}: ListProps): ReactElement {
                 place={place}
                 criteria={criteria}
                 actions={actions}
-                onChange={setFilterCriteria}
+                onChange={updateCriteria}
                 onExport={() => setExportOpen(true)}
             />
             {query.error !== null && <Failure error={query.error} subject="activity" retry={query.refetch} />}
             {query.isPending && <Pending rows={8} />}
-            {query.isSuccess && records.length === 0 && (
+            {query.isSuccess && found.length === 0 && (
                 <p className="py-2 text-ink-mute">
-                    {countCriteria(criteria) > 0 ? "No records match." : "Nothing has been recorded."}
+                    {records.length > 0 && query.hasNextPage && (
+                        "No match among the newest entries. Load more to search older ones."
+                    )}
+                    {(records.length === 0 || !query.hasNextPage) && (countCriteria(criteria) > 0
+                        ? "Nothing matches these filters."
+                        : "Nothing has been recorded yet.")}
                 </p>
             )}
-            {records.length > 0 && (
-                <Ledger label="Activity" columns={["Who", "Action", ...(chain === undefined ? [] : ["Where"]), "When"]}>
-                    {records.map(record => (
-                        <RecordRow
-                            key={record.id}
-                            record={record}
-                            onOpen={() => setRecordShown(record)}
-                        />
-                    ))}
-                </Ledger>
+            {found.length > 0 && (
+                <DataTable
+                    label="Activity"
+                    rows={found}
+                    columns={columns}
+                    identify={record => record.id}
+                    describe={record => `${describeAudit(record).title}, by ${record.actor.name}`}
+                    menu={record => (
+                        <>
+                            <Item onSelect={() => setRecordShown(record)}>Show details</Item>
+                            {record.resourceId !== undefined && (
+                                <Item
+                                    icon="search"
+                                    onSelect={() => updateCriteria({
+                                        ...NO_CRITERIA,
+                                        resource: record.resourceId ?? "",
+                                    })}
+                                >
+                                    Show only what happened to this
+                                </Item>
+                            )}
+                        </>
+                    )}
+                />
             )}
             <More query={query} />
             {shown !== undefined && (
                 <RecordDialog
                     record={shown}
                     onFilter={chosen => {
-                        setFilterCriteria({...NO_CRITERIA, ...chosen});
+                        updateCriteria({...NO_CRITERIA, ...chosen});
                         setRecordShown(undefined);
                     }}
                     onClose={() => setRecordShown(undefined)}
@@ -109,52 +183,30 @@ export function RecordList({chain, place}: ListProps): ReactElement {
     );
 }
 
-interface RowProps {
-    readonly record: AuditRecord;
-    readonly onOpen: () => void;
-}
-
-function RecordRow({record, onOpen}: RowProps): ReactElement {
-    const {findEnvironment} = useWorkspace();
-    const {actor, owner, outcome, scopeId, environmentId} = record;
-    const {title, subject} = describeAudit(record);
+function ActionCell({record, onOpen}: {readonly record: AuditRecord; readonly onOpen: () => void}): ReactElement {
+    const {title, subject, detail} = describeAudit(record);
     const result: string | undefined = describeOutcome(record);
 
     return (
-        <tr>
-            <Cell>
-                <span className="font-medium">{actor.name}</span>
-                <span className="ml-2 text-note text-ink-mute">
-                    {ACTOR_NOTES[actor.kind]}
-                    {owner !== undefined &&
-                        (actor.kind === "plugin" ? ` called by ${owner.name}` : ` of ${owner.name}`)}
+        <>
+            <button
+                type="button"
+                data-resource
+                onClick={onOpen}
+                className="text-left decoration-edge underline-offset-3 hover:underline pointer-coarse:min-h-6"
+            >
+                {title}
+                {subject !== undefined && <span className="font-medium"> {subject}</span>}
+                {detail !== undefined && <span className="text-ink-soft"> {detail}</span>}
+            </button>
+            {result !== undefined && (
+                <span className="block text-note text-ink-mute">
+                    {record.outcome === "succeeded"
+                        ? result
+                        : <Status tone={record.outcome === "denied" ? "warning" : "failed"}>{result}</Status>}
                 </span>
-            </Cell>
-            <Cell label="Action">
-                {result !== undefined && (
-                    <span className={`block text-note ${outcome === "succeeded" ? "text-ink-mute" : "font-medium text-warn"}`}>
-                        {result}
-                    </span>
-                )}
-                <button
-                    type="button"
-                    onClick={onOpen}
-                    className="text-left decoration-edge underline-offset-3 hover:underline pointer-coarse:min-h-6"
-                >
-                    {title}
-                    {subject !== undefined && <span className="text-ink-soft"> {subject}</span>}
-                </button>
-            </Cell>
-            {scopeId !== undefined && (
-                <Cell label="Where">
-                    <ScopeLink scopeId={scopeId} environmentId={environmentId} />
-                    {environmentId !== undefined && (
-                        <span className="text-ink-mute"> in {findEnvironment(environmentId)?.name}</span>
-                    )}
-                </Cell>
             )}
-            <Cell label="When"><Moment at={record.at} /></Cell>
-        </tr>
+        </>
     );
 }
 
@@ -162,24 +214,30 @@ interface BarProps extends ListProps {
     readonly criteria: Criteria;
     /** Actions among the loaded records, offered as suggestions. */
     readonly actions: readonly string[];
-    readonly onChange: (criteria: Criteria) => void;
+    readonly onChange: (change: Partial<Criteria>) => void;
     readonly onExport: () => void;
 }
 
 function FilterBar({chain, place, criteria, actions, onChange, onExport}: BarProps): ReactElement {
-    const [expanded, setFiltersExpanded] = useState(false);
-    const {outcome, resource, request} = criteria;
+    const {text, outcome, resource, request} = criteria;
     const count: number = countCriteria(criteria);
-    const hidden: number = count - [outcome, resource, request].filter(value => value !== "").length;
+    const hidden: number = count - [text, outcome, resource, request].filter(value => value !== "").length;
+    const [expanded, setFiltersExpanded] = useState(hidden > 0);
 
     return (
-        <div className="mb-4 grid gap-3">
+        <div className="mb-2 grid gap-3">
             <div className="flex flex-wrap items-center gap-2">
+                <SearchField
+                    label="Search activity"
+                    className="w-full sm:w-60"
+                    value={text}
+                    onChange={value => onChange({text: value})}
+                />
                 <Choice
                     label="Outcome"
                     value={outcome}
                     options={OUTCOMES}
-                    onChange={value => onChange({...criteria, outcome: value})}
+                    onChange={value => onChange({outcome: value})}
                 />
                 <Button
                     icon={expanded ? "down" : "right"}
@@ -188,7 +246,7 @@ function FilterBar({chain, place, criteria, actions, onChange, onExport}: BarPro
                 >
                     {hidden === 0 ? "Filters" : `Filters (${hidden})`}
                 </Button>
-                {count > 0 && <Button tone="quiet" onClick={() => onChange(NO_CRITERIA)}>Clear</Button>}
+                {count > 0 && <Button tone="quiet" onClick={() => onChange(NO_CRITERIA)}>Clear filters</Button>}
                 <Button className="ml-auto" onClick={onExport}>Export</Button>
             </div>
             {expanded && (
@@ -224,7 +282,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                         <Select
                             {...links}
                             value={person}
-                            onChange={event => onChange({...criteria, person: event.target.value})}
+                            onChange={event => onChange({person: event.target.value})}
                         >
                             <option value="">Everyone</option>
                             {members.data.map(member => (
@@ -239,7 +297,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                     <Select
                         {...links}
                         value={actor}
-                        onChange={event => onChange({...criteria, actor: event.target.value as Criteria["actor"]})}
+                        onChange={event => onChange({actor: event.target.value as Criteria["actor"]})}
                     >
                         <option value="">Any</option>
                         {Object.entries(ACTORS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -250,15 +308,15 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                 key={criteria.action}
                 value={criteria.action}
                 actions={actions}
-                onChange={action => onChange({...criteria, action})}
+                onChange={action => onChange({action})}
             />
             {placed && place === undefined && (
-                <Field label="Scope" hint="Includes everything below it.">
+                <Field label="Group or application" hint="Includes everything inside it.">
                     {links => (
                         <Select
                             {...links}
                             value={scope}
-                            onChange={event => onChange({...criteria, scope: event.target.value})}
+                            onChange={event => onChange({scope: event.target.value})}
                         >
                             <option value="">Anywhere</option>
                             {places.map(node => (
@@ -276,7 +334,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                         <Select
                             {...links}
                             value={environment}
-                            onChange={event => onChange({...criteria, environment: event.target.value})}
+                            onChange={event => onChange({environment: event.target.value})}
                         >
                             <option value="">Any</option>
                             {[...environments, ...archived].map(item => (
@@ -288,23 +346,25 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
             )}
             <Field label="From">
                 {links => (
-                    <Input
+                    <DateField
                         {...links}
-                        type="date"
+                        mode="date"
+                        optional
                         max={last === "" ? undefined : last}
                         value={first}
-                        onChange={event => onChange({...criteria, first: event.target.value})}
+                        onChange={day => onChange({first: day})}
                     />
                 )}
             </Field>
             <Field label="Until" hint="Includes that day.">
                 {links => (
-                    <Input
+                    <DateField
                         {...links}
-                        type="date"
+                        mode="date"
+                        optional
                         min={first === "" ? undefined : first}
                         value={last}
-                        onChange={event => onChange({...criteria, last: event.target.value})}
+                        onChange={day => onChange({last: day})}
                     />
                 )}
             </Field>
@@ -341,7 +401,7 @@ function ActionField({value, actions, onChange}: ActionProps): ReactElement {
                                 onChange(next);
                             }
                         }}
-                        onBlur={() => onChange(text.trim())}
+                        onBlur={() => text.trim() !== value && onChange(text.trim())}
                         onKeyDown={event => event.key === "Enter" && onChange(text.trim())}
                     />
                     <datalist id={list}>{actions.map(action => <option key={action} value={action} />)}</datalist>

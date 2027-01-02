@@ -1,7 +1,7 @@
 # Runtime Dashboard
 
 This is the web interface of Vontask Runtime. It uses only the public API in `api/openapi.yaml`. Read
-[`+docs/interface-design.md`](+docs/interface-design.md) before changing anything a person sees, and
+[`+docs/interface-design.md`](../+docs/interface-design.md) before changing anything a person sees, and
 [`+docs/accessibility.md`](+docs/accessibility.md) for how keyboard use, focus, announcements, and contrast are checked.
 
 ## Commands

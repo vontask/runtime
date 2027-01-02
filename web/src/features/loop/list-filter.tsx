@@ -4,8 +4,9 @@ import type {ReactElement, ReactNode} from "react";
 import type {ScopeNode} from "@/api/access";
 import {useWorkspace} from "@/app/workspace";
 import {describePath} from "@/features/scopes/place-field";
-import {Input, Select} from "@/ui/field";
+import {Select} from "@/ui/field";
 import {useSettled} from "@/ui/settled";
+import {SearchField} from "@/ui/toolbar";
 
 import {useAddress} from "./address";
 
@@ -55,14 +56,12 @@ export function PathSearch({value = "", onChange}: PathProps): ReactElement {
     }, [settled]);
 
     return (
-        <Input
-            code
-            type="search"
-            aria-label="Find a path"
+        <SearchField
+            label="Find a path"
             placeholder="Path"
-            className="sm:max-w-56"
+            className="w-full sm:w-56"
             value={text}
-            onChange={event => setSearchText(event.target.value)}
+            onChange={setSearchText}
         />
     );
 }
@@ -78,11 +77,9 @@ export function FilterBar({general, children}: BarProps): ReactElement {
 
     return (
         <div className="mb-3 flex flex-wrap items-center gap-2">
+            <PathSearch value={search} onChange={value => updateAddress({search: value})} />
             {children}
-            <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
-                {general && <ScopeSelect value={scope} onChange={value => updateAddress({scope: value})} />}
-                <PathSearch value={search} onChange={value => updateAddress({search: value})} />
-            </div>
+            {general && <ScopeSelect value={scope} onChange={value => updateAddress({scope: value})} />}
         </div>
     );
 }

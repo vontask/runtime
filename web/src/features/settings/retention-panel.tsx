@@ -13,7 +13,7 @@ import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
 import {Callout, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {SettingRow, SettingsSection} from "@/ui/settings-layout";
 import {useToast} from "@/ui/toast";
 
 type Rule = Schema<"ContentRetention">;
@@ -26,25 +26,30 @@ export function RetentionPanel(): ReactElement {
 
     return (
         <>
-            <Section
+            <SettingsSection
                 title="Assets"
-                note="Uploaded files are deleted once no kept release or revision uses them. Running releases, and those
-                    needed to roll back, are always kept."
+                note="Unused uploads are deleted. Running releases, and those needed to roll back, are kept."
                 actions={can("policy.manage") && data !== undefined && (
                     <Button onClick={() => setEditorOpen(true)}>Change asset retention</Button>
                 )}
             >
                 {error !== null && <Failure error={error} subject="the asset retention" retry={refetch} />}
-                {data === undefined && error === null && <Pending rows={2} />}
+                {data === undefined && error === null && <Pending rows={3} />}
                 {data !== undefined && (
                     <>
-                        <p>Releases: {describeLimits(data.releaseCount, data.releaseDays).toLowerCase()}.</p>
-                        <p>Revisions: {describeLimits(data.revisionCount, data.revisionDays).toLowerCase()}.</p>
-                        <p>Unused assets are deleted after {countDays(data.graceDays)}.</p>
+                        <SettingRow label="Releases" note="For each application and environment.">
+                            <span>{describeLimits(data.releaseCount, data.releaseDays)}</span>
+                        </SettingRow>
+                        <SettingRow label="Revisions">
+                            <span>{describeLimits(data.revisionCount, data.revisionDays)}</span>
+                        </SettingRow>
+                        <SettingRow label="Unused assets" note="Time before they are deleted.">
+                            <span>{countDays(data.graceDays)}</span>
+                        </SettingRow>
                     </>
                 )}
                 {editing && data !== undefined && <RuleDialog held={data} onClose={() => setEditorOpen(false)} />}
-            </Section>
+            </SettingsSection>
             {can("audit.read") && <RetentionSection chain={id} title="Audit records" />}
         </>
     );

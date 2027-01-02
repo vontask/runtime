@@ -12,6 +12,7 @@ import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Callout} from "@/ui/notice";
 import {useToast} from "@/ui/toast";
+import {SelectionBar} from "@/ui/toolbar";
 
 type Instance = Schema<"Instance">;
 
@@ -19,49 +20,49 @@ type Instance = Schema<"Instance">;
 const LIMIT = 100;
 
 interface BarProps {
-    /** Every listed instance that can be chosen. */
-    readonly choices: readonly Instance[];
     readonly chosen: readonly Instance[];
-    readonly onChoose: (instances: readonly Instance[]) => void;
+    readonly onClear: () => void;
 }
 
-export function BatchBar({choices, chosen, onChoose}: BarProps): ReactElement {
+/** Stays in view while a long list scrolls beneath it. */
+export function BatchBar({chosen, onClear}: BarProps): ReactElement {
     const {holds} = useWorkspace();
     const [opened, setBatchDialog] = useState<"reinstall" | "include">();
-    const selected: boolean = chosen.length > 0;
 
     const offered = ["start", "restart", "stop", "hold", "release", "run-hooks"] as const;
 
-    const actions = offered.filter((action: BulkAction) =>
-        action === "restart" || action === "hold" || action === "release"
-        || chosen.some(({desired}) => desired.running === (action === "stop" || action === "run-hooks")));
+    const actions = offered.filter((action: BulkAction) => {
+        switch (action) {
+            case "start":
+                return chosen.some(({desired}) => !desired.running);
+            case "restart":
+            case "stop":
+            case "run-hooks":
+                return chosen.some(({desired}) => desired.running);
+            case "release":
+                return chosen.some(instance => (instance.holds?.length ?? 0) > 0);
+            case "hold":
+                return true;
+        }
+    });
 
     return (
-        <div className="mb-2 flex min-h-9 flex-wrap items-center gap-2">
-            <span role="status" className="text-ink-soft">
-                {selected ? `${countNoun(chosen.length, "instance")} chosen` : ""}
-            </span>
-            {selected && (
-                <>
-                    <BulkActions
-                        selection={{instanceIds: chosen.map(instance => instance.id)}}
-                        actions={actions}
-                        onDone={() => onChoose([])}
-                    />
-                    <Button small icon="deployment" onClick={() => setBatchDialog("reinstall")}>Reinstall</Button>
-                    {holds("group.manage") && (
-                        <Button small icon="link" onClick={() => setBatchDialog("include")}>Add to group</Button>
-                    )}
-                </>
-            )}
-            {chosen.length < choices.length && (
-                <Button small tone="quiet" onClick={() => onChoose(choices)}>Choose all {choices.length}</Button>
-            )}
-            {selected && <Button small tone="quiet" onClick={() => onChoose([])}>Clear</Button>}
+        <div className={chosen.length === 0 ? "" : "sticky top-0 z-10 bg-sheet"}>
+            <SelectionBar count={chosen.length} noun="instance" onClear={onClear}>
+                <BulkActions
+                    selection={{instanceIds: chosen.map(instance => instance.id)}}
+                    actions={actions}
+                    onDone={onClear}
+                />
+                <Button small icon="deployment" onClick={() => setBatchDialog("reinstall")}>Reinstall</Button>
+                {holds("group.manage") && (
+                    <Button small icon="link" onClick={() => setBatchDialog("include")}>Add to group</Button>
+                )}
+            </SelectionBar>
             {opened === "reinstall" && (
                 <BatchDialog
                     instances={chosen}
-                    onDone={() => onChoose([])}
+                    onDone={onClear}
                     onClose={() => setBatchDialog(undefined)}
                 />
             )}
@@ -131,7 +132,7 @@ function BatchDialog({instances, onDone, onClose}: DialogProps): ReactElement {
                     <ul className="border-t border-rule">
                         {refused.map(({instanceId, error}) => (
                             <li key={instanceId} className="border-b border-rule py-2">
-                                <span className="font-mono text-code font-semibold">
+                                <span className="font-medium">
                                     {names.get(instanceId) ?? instanceId.slice(0, 8)}
                                 </span>
                                 <span className="block text-ink-soft">{error?.message}</span>

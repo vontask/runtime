@@ -35,14 +35,14 @@ type revision struct {
 	Rule    *criteria `json:"rule,omitempty" jsonschema:"a complete new rule, which includes every instance that meets all of it"`
 	Cleared bool      `json:"clearRule,omitempty" jsonschema:"remove the rule"`
 
-	Applications []string `json:"approveApplications,omitempty" jsonschema:"new applications to cover in grants that would let them wait. Extends access, so only when the user asked"`
-	Approved     []string `json:"approveInstances,omitempty" jsonschema:"new instance IDs to cover in grants that would let them wait. Extends access, so only when the user asked"`
+	Applications []string `json:"approveApplications,omitempty" jsonschema:"new applications to cover in access that would let them wait. Extends access, so only when the user asked"`
+	Approved     []string `json:"approveInstances,omitempty" jsonschema:"new instance IDs to cover in access that would let them wait. Extends access, so only when the user asked"`
 }
 
 type criteria struct {
 	Applications []string          `json:"applications,omitempty" jsonschema:"one of these applications, by path or ID"`
 	Environments []string          `json:"environments,omitempty" jsonschema:"one of these environments"`
-	Providers    []string          `json:"providers,omitempty" jsonschema:"one of these providers"`
+	Providers    []string          `json:"providers,omitempty" jsonschema:"instances that run with one of these"`
 	Labels       map[string]string `json:"labels,omitempty" jsonschema:"all of these labels"`
 }
 

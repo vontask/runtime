@@ -108,11 +108,11 @@ it("shows what a group includes in words, and opens the same page from there", a
 
     render(<ScopeTree />);
 
-    const row = screen.getByRole("treeitem", {name: "Arena. Lives in Games"});
+    const row = screen.getByRole("treeitem", {name: "Arena. Belongs to Games"});
 
-    expect(row).toHaveTextContent("Lives in Games");
+    expect(row).toHaveTextContent("Belongs to Games");
     expect(row).toHaveAttribute("aria-level", "3");
-    expect(screen.getByRole("treeitem", {name: "Arena"})).not.toHaveTextContent("Lives in");
+    expect(screen.getByRole("treeitem", {name: "Arena"})).not.toHaveTextContent("Belongs to");
 
     screen.getByRole("treeitem", {name: "Event"}).focus();
 

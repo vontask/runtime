@@ -447,7 +447,7 @@ func checkDrift(chosen generated.LoopSettings) error {
 	case mode == generated.LoopDisabled:
 		return fault.Invalid("The disabled mode detects nothing, so it cannot have toleranceMinutes.")
 	case drift != generated.DriftTolerate:
-		return fault.Invalid("Only the drift action tolerate can have a limit in toleranceMinutes.")
+		return fault.Invalid("Only drift tolerate can have a limit in toleranceMinutes.")
 	case chosen.FollowUp == nil:
 		return fault.Invalid("A limit in toleranceMinutes needs a followUp, which is restore or escalate.")
 	default:
@@ -602,7 +602,7 @@ func admitLoop(
 
 	if unable {
 		return fault.Unprocessable(
-			"noncompliance_unsupported", "The provider of an instance that this policy covers cannot enforce that action.",
+			"noncompliance_unsupported", "What an instance that this policy covers runs with cannot enforce that action.",
 		)
 	}
 

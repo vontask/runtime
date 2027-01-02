@@ -48,6 +48,7 @@ export default defineConfig({
                 PageTitle: "./src/components/PageTitle.astro",
                 ThemeSelect: "./src/components/ThemeSelect.astro",
                 Search: "./src/components/Search.astro",
+                Sidebar: "./src/components/Sidebar.astro",
             },
             plugins: [
                 starlightOpenAPI([

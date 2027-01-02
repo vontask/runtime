@@ -292,7 +292,7 @@ func (cli *console) policyReads() (*cobra.Command, *cobra.Command, *cobra.Comman
 		}, nil
 	})
 
-	list.Flags().StringVar(&scope, "scope", "", "only policies held at exactly this scope")
+	list.Flags().StringVar(&scope, "scope", "", "only policies held at exactly this application, group, or workspace")
 	list.Flags().StringVar(&kind, "kind", "", kindText)
 
 	get := shown(cli, "get <policy-id>", "Show a policy.", 1, policies,
@@ -381,9 +381,9 @@ func (cli *console) policyCreate() *cobra.Command {
 		})
 
 	cmd.Flags().StringVar(&kind, "kind", "", kindText)
-	cmd.Flags().StringVar(&scope, "scope", "", "scope the policy covers, \".\" for the whole workspace")
+	cmd.Flags().StringVar(&scope, "scope", "", "application, group, or workspace the policy covers, \".\" for the whole workspace")
 	cmd.Flags().StringVar(&env, "env", "", "limit the policy to one environment")
-	cmd.Flags().StringVar(&instance, "instance", "", "limit a loop or protected policy to one instance by ID")
+	cmd.Flags().StringVar(&instance, "instance", "", "limit a live change or protected policy to one instance by ID")
 	cmd.Flags().StringVar(&path, "path", "", "path pattern such as plugins/**, or a protected path such as config/*.yml")
 	cmd.Flags().StringVar(&volume, "volume", "", "volume of a protected path, empty for the live directory only")
 	cmd.Flags().StringVar(&note, "note", "", "why a path is protected")
@@ -448,7 +448,7 @@ func (cli *console) policyExplain() *cobra.Command {
 			}
 
 			if scope == nil {
-				return nil, usage("Name a scope, or \".\" for the workspace root.")
+				return nil, usage("Name an application, group, or workspace, or \".\" for the whole workspace.")
 			}
 
 			target, err := chosen(instance)
@@ -465,7 +465,7 @@ func (cli *console) policyExplain() *cobra.Command {
 
 	cmd.Flags().StringVar(&kind, "kind", "publication", kindText)
 	cmd.Flags().StringVar(&env, "env", "", "environment (default a change that covers every environment)")
-	cmd.Flags().StringVar(&instance, "instance", "", "instance ID, for loop policies")
+	cmd.Flags().StringVar(&instance, "instance", "", "instance ID, for live change policies")
 	cmd.Flags().StringVar(&path, "path", "", "file path, variable name, or workload")
 
 	return cmd

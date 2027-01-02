@@ -190,7 +190,7 @@ func (choice *selection) bind(cmd *cobra.Command) {
 	flags.StringVar(&choice.resource, "resource", "", "only actions on this resource ID")
 	flags.StringVar(&choice.verb, "action", "", "only this action, such as grant.created")
 	flags.StringVar(&choice.outcome, "outcome", "", "only succeeded, failed, or denied")
-	flags.StringVar(&choice.scope, "scope", "", "only this scope and everything beneath it")
+	flags.StringVar(&choice.scope, "scope", "", "only this application, group, or workspace and everything beneath it")
 	flags.StringVar(&choice.group, "group", "", "only this group and everything in it, also what is included")
 	flags.StringVar(&choice.instance, "instance", "", "only this instance ID and its operations")
 	flags.StringVar(&choice.env, "env", "", "only this environment")
@@ -212,7 +212,7 @@ func (choice *selection) resolve(
 	params := client.ExportAuditsParams{}
 
 	if choice.installation && (choice.scope != "" || choice.env != "" || choice.group != "" || choice.instance != "") {
-		return params, usage("Installation records have no scope, group, instance, or environment.")
+		return params, usage("Installation records belong to no application, group, or workspace, and to no instance or environment.")
 	}
 
 	for _, flag := range []struct {

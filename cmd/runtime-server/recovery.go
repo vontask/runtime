@@ -35,7 +35,7 @@ import (
 
 const recoveryUsage = `usage: runtime-server recovery <command>
 
-Backups of the control plane itself. Only create and report use the database of a running installation. The others need
+Backups of the Runtime server itself. Only create and report use the database of a running installation. The others need
 nothing but the backup, and restore an empty database as well.
 
   keygen  [--output <file>]
@@ -77,7 +77,7 @@ func (selection *selection) declare(flags *flag.FlagSet) {
 	flags.StringVar(&selection.identity, "identity-file", "", "file with the private recovery key, or - for standard input")
 }
 
-// recoverCommand runs a command for the backups of the control plane.
+// recoverCommand runs a command for the backups of the Runtime server.
 func recoverCommand(ctx context.Context, arguments []string) error {
 	// Arguments are visible to every user of the machine and stay in the history of the shell.
 	for _, argument := range arguments {

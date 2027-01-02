@@ -150,7 +150,7 @@ var ErrAbsent = errors.New("nothing has been received")
 var ErrSpace = errors.New("the machine does not have enough free space")
 
 var (
-	errReleased = errors.New("the control plane has taken the claim back")
+	errReleased = errors.New("the Runtime server has taken the claim back")
 
 	errLapsed = errors.New("the claim could not be renewed in time")
 

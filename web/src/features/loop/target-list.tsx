@@ -1,5 +1,5 @@
 import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -9,11 +9,14 @@ import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
-import {Checkbox, Choice} from "@/ui/field";
-import {Cell, Ledger, More} from "@/ui/ledger";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Choice} from "@/ui/field";
+import {More} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
 import {Status, type StatusTone} from "@/ui/status";
+import {SelectionBar} from "@/ui/toolbar";
 
 import {useAddress} from "./address";
 import {ScopeSelect} from "./list-filter";
@@ -31,9 +34,10 @@ interface ListProps {
     readonly general?: boolean;
 }
 
-/** Every application and environment that Loop watches, with what waits there and how current its agents are. */
+/** Every watched application and environment, with what waits there and how current its machines are. */
 export function TargetList({place, general = false}: ListProps): ReactElement {
-    const {id, can, holds} = useWorkspace();
+    const {id, slug, can, holds, findScope, findEnvironment} = useWorkspace();
+    const navigate = useNavigate();
     const [{state, scope}, updateAddress] = useAddress();
     const [marked, setMarkedTargets] = useState<ReadonlySet<string>>(new Set());
     const [releasing, setReleaseTargets] = useState<readonly LoopTarget[]>();
@@ -54,16 +58,50 @@ export function TargetList({place, general = false}: ListProps): ReactElement {
 
     const chosen: readonly LoopTarget[] = choices.filter(target => marked.has(nameTarget(target)));
 
-    function mark(name: string, checked: boolean): void {
-        const next = new Set(marked);
+    const columns: readonly Column<LoopTarget>[] = [
+        {
+            key: "application",
+            label: "Application",
+            render: ({applicationId, environmentId}) => (
+                <>
+                    <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+                    <span className="block text-note text-ink-mute">{findEnvironment(environmentId)?.name}</span>
+                </>
+            ),
+        },
+        {
+            key: "mode",
+            label: "When a file is edited",
+            render: target => <ModeCell target={target} live={applied.get(nameTarget(target))} />,
+        },
+        {
+            key: "counts",
+            label: "Undecided edits",
+            render: target => (
+                <>
+                    <StateCounts target={target} />
+                    {target.latestAt !== undefined && (
+                        <span className="block text-note text-ink-mute">Latest <Moment at={target.latestAt} /></span>
+                    )}
+                </>
+            ),
+        },
+        {
+            key: "machines",
+            label: "Machines",
+            render: target => (
+                <>
+                    <Freshness target={target} />
+                    {target.diagnostics.length > 0 && <DiagnosticList diagnostics={target.diagnostics} />}
+                </>
+            ),
+        },
+    ];
 
-        if (checked) {
-            next.add(name);
-        } else {
-            next.delete(name);
-        }
+    function describeTarget({applicationId, environmentId}: LoopTarget): string {
+        const application: string = findScope(applicationId)?.scope.name ?? "an application";
 
-        setMarkedTargets(next);
+        return `${application} in ${findEnvironment(environmentId)?.name ?? "an environment"}`;
     }
 
     return (
@@ -73,61 +111,57 @@ export function TargetList({place, general = false}: ListProps): ReactElement {
                     <Choice
                         label="Applications to show"
                         value={suspended ? "suspended" : "all"}
-                        options={[{value: "all", label: "All"}, {value: "suspended", label: "Suspended"}]}
+                        options={[{value: "all", label: "All"}, {value: "suspended", label: "Paused"}]}
                         onChange={value => updateAddress({state: value === "all" ? undefined : value})}
                     />
                 )}
-                {general && (
-                    <div className="w-full sm:w-60">
-                        <ScopeSelect value={scope} onChange={value => updateAddress({scope: value})} />
-                    </div>
-                )}
-                {choices.length > 1 && (
-                    <>
-                        <span role="status" className="text-ink-soft">
-                            {chosen.length > 0 ? `${countNoun(chosen.length, "application")} chosen` : ""}
-                        </span>
-                        {chosen.length > 0 && (
-                            <Button small icon="start" onClick={() => setReleaseTargets(chosen)}>End suspension</Button>
-                        )}
-                        {chosen.length < choices.length && (
-                            <Button
-                                small
-                                tone="quiet"
-                                onClick={() => setMarkedTargets(new Set(choices.map(nameTarget)))}
-                            >
-                                Choose all {choices.length} suspended
-                            </Button>
-                        )}
-                    </>
-                )}
+                {general && <ScopeSelect value={scope} onChange={value => updateAddress({scope: value})} />}
             </div>
+            <SelectionBar count={chosen.length} noun="paused application" onClear={() => setMarkedTargets(new Set())}>
+                <Button small icon="start" onClick={() => setReleaseTargets(chosen)}>Resume</Button>
+            </SelectionBar>
             {query.error !== null && (
-                <Failure error={query.error} subject="the applications that Loop watches" retry={query.refetch} />
+                <Failure error={query.error} subject="the watched applications" retry={query.refetch} />
             )}
             {query.isPending && <Pending rows={5} />}
             {query.isSuccess && targets.length === 0 && (
                 <p className="py-2 text-ink-mute">
-                    {suspended ? "Loop is not suspended anywhere here." : "Loop watches no application here."}
+                    {suspended
+                        ? "Live changes are not paused anywhere here."
+                        : "No live change policy covers an application here."}
                 </p>
             )}
             {targets.length > 0 && (
-                <Ledger
-                    label="Applications that Loop watches"
-                    columns={["Application", "When a file changes", "Undecided changes", "Agents", ""]}
-                >
-                    {targets.map(target => (
-                        <TargetRow
-                            key={nameTarget(target)}
-                            target={target}
-                            live={applied.get(nameTarget(target))}
-                            selectable={choices.length > 1 && choices.includes(target)}
-                            marked={marked.has(nameTarget(target))}
-                            onMark={checked => mark(nameTarget(target), checked)}
-                            onRelease={choices.includes(target) ? () => setReleaseTargets([target]) : undefined}
-                        />
-                    ))}
-                </Ledger>
+                <DataTable
+                    label="Watched applications"
+                    rows={targets}
+                    columns={columns}
+                    identify={nameTarget}
+                    describe={describeTarget}
+                    {...(choices.length > 1 ? {selected: marked, onSelect: setMarkedTargets} : {})}
+                    menu={target => (
+                        <>
+                            <Item
+                                onSelect={() => void navigate({
+                                    to: "/$workspace/loop",
+                                    params: {workspace: slug},
+                                    search: previous => ({
+                                        env: findEnvironment(target.environmentId)?.slug ?? previous.env,
+                                        scope: target.applicationId,
+                                        state: "all",
+                                    }),
+                                })}
+                            >
+                                See its edits
+                            </Item>
+                            {choices.includes(target) && (
+                                <Item icon="start" onSelect={() => setReleaseTargets([target])}>
+                                    Resume live changes
+                                </Item>
+                            )}
+                        </>
+                    )}
+                />
             )}
             <More query={query} label="Load more" />
             {releasing !== undefined && (
@@ -141,76 +175,33 @@ export function TargetList({place, general = false}: ListProps): ReactElement {
     );
 }
 
-interface RowProps {
+interface ModeProps {
     readonly target: LoopTarget;
     readonly live: LiveApplication | undefined;
-    readonly selectable: boolean;
-    readonly marked: boolean;
-    readonly onMark: (checked: boolean) => void;
-    /** Undefined where nothing is suspended, or where the reader may not end it. */
-    readonly onRelease: (() => void) | undefined;
 }
 
-function TargetRow({target, live, selectable, marked, onMark, onRelease}: RowProps): ReactElement {
-    const {findScope, findEnvironment} = useWorkspace();
-    const {applicationId, environmentId, mode, apply, suspension, latestAt, diagnostics} = target;
-    const environment: string | undefined = findEnvironment(environmentId)?.name;
-    const application: string = findScope(applicationId)?.scope.name ?? "an application";
-    const name: string = `${application} in ${environment ?? "an environment"}`;
+function ModeCell({target, live}: ModeProps): ReactElement {
+    const {applicationId, environmentId, mode, apply, suspension} = target;
+
+    if (suspension !== undefined) {
+        return (
+            <>
+                <Status tone="failed">Paused <Moment at={suspension.since} /></Status>
+                <span className="block max-w-sm text-note text-ink-soft">{suspension.message}</span>
+            </>
+        );
+    }
 
     return (
-        <tr>
-            <Cell>
-                <span className="flex items-start">
-                    {selectable && (
-                        <Checkbox label={<span className="sr-only">{name}</span>} checked={marked} onChange={onMark} />
-                    )}
-                    <span className="mt-0.5">
-                        <ScopeLink scopeId={applicationId} environmentId={environmentId} />
-                        <span className="block text-note text-ink-mute">{environment}</span>
-                    </span>
-                </span>
-            </Cell>
-            <Cell label="When a file changes">
-                {suspension === undefined
-                    ? (
-                        <>
-                            <span>{MODES[mode].label}</span>
-                            {live !== undefined && (
-                                <LiveStatus live={live} applicationId={applicationId} environmentId={environmentId} />
-                            )}
-                            {live === undefined && apply === "live" && (
-                                <span className="block text-note text-ink-mute">
-                                    Applies revisions without a restart
-                                </span>
-                            )}
-                        </>
-                    )
-                    : (
-                        <>
-                            <Status tone="failed">Suspended <Moment at={suspension.since} /></Status>
-                            <span className="block max-w-sm text-note text-ink-soft">{suspension.message}</span>
-                        </>
-                    )}
-            </Cell>
-            <Cell label="Undecided changes">
-                <StateCounts target={target} />
-                {latestAt !== undefined && (
-                    <span className="block text-note text-ink-mute">Latest <Moment at={latestAt} /></span>
-                )}
-            </Cell>
-            <Cell label="Agents">
-                <Freshness target={target} />
-                {diagnostics.length > 0 && <DiagnosticList diagnostics={diagnostics} />}
-            </Cell>
-            <Cell>
-                {onRelease !== undefined && (
-                    <Button small aria-label={`End suspension of ${name}`} onClick={onRelease}>
-                        End suspension
-                    </Button>
-                )}
-            </Cell>
-        </tr>
+        <>
+            <span>{MODES[mode].label}</span>
+            {live !== undefined && (
+                <LiveStatus live={live} applicationId={applicationId} environmentId={environmentId} />
+            )}
+            {live === undefined && apply === "live" && (
+                <span className="block text-note text-ink-mute">Applies revisions without a restart</span>
+            )}
+        </>
     );
 }
 
@@ -262,7 +253,7 @@ export function Freshness({target: {agents}}: {readonly target: LoopTarget}): Re
     const total: number = current + stale + missing;
 
     if (total === 0) {
-        return <span className="text-ink-mute">No instance is placed yet</span>;
+        return <span className="text-ink-mute">No instance runs yet</span>;
     }
 
     if (current === total) {
@@ -286,7 +277,7 @@ interface DiagnosticProps {
     readonly diagnostics: readonly Schema<"LoopDiagnostic">[];
 }
 
-/** Agents may report many problems at once, so a row shows a few until somebody asks for all of them. */
+/** Machines may report many problems at once, so a row shows a few until somebody asks for all of them. */
 export function DiagnosticList({diagnostics}: DiagnosticProps): ReactElement {
     const [expanded, setListExpanded] = useState(false);
     const shown = expanded ? diagnostics : diagnostics.slice(0, 1);
@@ -297,7 +288,7 @@ export function DiagnosticList({diagnostics}: DiagnosticProps): ReactElement {
                 <li key={index} className="mb-0.5">
                     {explainDiagnostic(diagnostic)}
                     {diagnostic.path !== undefined && (
-                        <span className="block font-mono break-all text-ink-mute">{diagnostic.path}</span>
+                        <span className="block break-all text-ink-mute">{diagnostic.path}</span>
                     )}
                 </li>
             ))}

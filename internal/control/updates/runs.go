@@ -332,7 +332,7 @@ func (handler *Handler) enlist(
 
 	if made.ServerChanges {
 		batch.Queue(
-			component, uuid.New(), id, nil, nil, "Control plane", 0, uuid.New(), made.FromVersion, made.ToVersion,
+			component, uuid.New(), id, nil, nil, "Runtime server", 0, uuid.New(), made.FromVersion, made.ToVersion,
 		)
 	}
 

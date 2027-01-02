@@ -187,9 +187,9 @@ describe("theme editor product defaults", () => {
 
         expect(Object.keys(light).sort()).toEqual([...EDITOR_TOKEN_NAMES].sort());
         expect(Object.keys(dark).sort()).toEqual([...EDITOR_TOKEN_NAMES].sort());
-        expect(light["--ground"]).toBe("oklch(0.985 0 0)");
-        expect(dark["--ground"]).toBe("oklch(0.135 0.003 250)");
-        expect(dark["--sheet"]).toBe("oklch(0.157 0.004 250)");
+        expect(light["--ground"]).toBe("oklch(0.975 0 0)");
+        expect(dark["--ground"]).toBe("oklch(0.115 0.002 250)");
+        expect(dark["--sheet"]).toBe("oklch(0.132 0.002 250)");
         expect(dark["--ground"]).not.toBe("#121417");
         expect(dark["--sheet"]).not.toBe("#17191d");
 

@@ -22,7 +22,7 @@ var purposes = []struct {
 	{access.ReleaseRead, "Read releases"},
 	{access.ReleaseCreate, "Create releases"},
 	{access.DeploymentCreate, "Deploy, roll back, and start or cancel a deployment"},
-	{access.TargetWrite, "Change the number of instances, the provider, and the placement"},
+	{access.TargetWrite, "Change the number of instances, what they run with, and their machine selection"},
 	{access.InstanceRead, "Read instances, their crashes, and their use of resources"},
 	{access.InstanceControl, "Start, stop, restart, and reinstall instances, and delete the data they left"},
 	{access.OperationRead, "Read deployments and operations"},
@@ -35,27 +35,27 @@ var purposes = []struct {
 	{access.SecretWrite, "Create secrets and add versions"},
 	{access.SecretReveal, "Show the value of a secret, and read files that contain one"},
 	{access.SecretDeclassify, "Allow protected content in ordinary configuration, and lift the protection of a path"},
-	{access.ProposalReview, "Approve and reject proposals and waiting deployments"},
+	{access.ProposalReview, "Approve and reject change requests and waiting deployments"},
 	{access.PolicyManage, "Manage policies, webhooks, retention, and audit destinations"},
 	{access.GovernanceOverride, "Carry out one change without the approvals it lacks"},
 	{access.AuditRead, "Read and export the audit log, and read webhooks"},
-	{access.AccessManage, "Manage members, roles, and grants"},
+	{access.AccessManage, "Manage members, roles, and access"},
 	{access.TokenManage, "Manage API tokens"},
 	{access.ScopeManage, "Create, rename, move, archive, and delete groups and applications"},
 	{access.GroupManage, "Create groups and change what they include"},
 	{access.EnvironmentManage, "Create, rename, and archive environments"},
-	{access.AgentRead, "Read agents and the capacity of machines"},
-	{access.AgentManage, "Enrol, cordon, rename, and revoke agents"},
+	{access.AgentRead, "Read machines and their capacity"},
+	{access.AgentManage, "Add, rename, and revoke machines, and pause or resume new instances on them"},
 	{access.WorkspaceManage, "Rename the workspace, and manage its panel connections and import profiles"},
 	{access.BackupRead, "Read backups, restores, and backup policies"},
 	{access.BackupCreate, "Back up instances and import backups"},
 	{access.BackupRestore, "Restore backups"},
 	{access.BackupDelete, "Delete and protect backups, and hand imported ones over"},
 	{access.ScheduleManage, "Manage and run workflows, and manage backup policies and their schedules"},
-	{access.DatastoreUse, "Read datastores, and bind them to configuration"},
-	{access.DatastoreCreate, "Register and change datastores, and set or rotate their outputs"},
-	{access.DatastoreReveal, "Show the value of a datastore output"},
-	{access.DatastoreDestroy, "Archive and remove datastores, and retire their credentials"},
+	{access.DatastoreUse, "Read databases, and bind them to configuration"},
+	{access.DatastoreCreate, "Register and change databases, and set or rotate their outputs"},
+	{access.DatastoreReveal, "Show the value of a database output"},
+	{access.DatastoreDestroy, "Archive and remove databases, and retire their credentials"},
 }
 
 // writePermissions renders the built-in roles from the table that authorises requests.
@@ -68,7 +68,8 @@ func writePermissions(directory string) error {
 		page, "Permissions", "Every permission, what it allows, and which built-in roles include it.", 40,
 	)
 
-	fmt.Fprintln(page, "A role is a set of permissions, and a grant gives a role at one place. "+
+	fmt.Fprintln(page, "A role is a set of permissions, and access gives a person or token a role on an "+
+		"application, group, or workspace. "+
 		"[Permissions and group access](/docs/runtime/security/permissions) explains how they combine. This table "+
 		"comes from the definitions that the server uses to authorise requests.")
 	fmt.Fprintln(page)
@@ -101,10 +102,10 @@ func writePermissions(directory string) error {
 	}
 
 	fmt.Fprintln(page)
-	fmt.Fprintln(page, "## On included instances")
+	fmt.Fprintln(page, "## On instances a group also contains")
 	fmt.Fprintln(page)
-	fmt.Fprintln(page, "A grant on a single instance, or on a group that includes an instance without being its home, "+
-		"conveys only the permissions that concern an instance:")
+	fmt.Fprintln(page, "Access on a single instance, or on a group that also contains an instance without being where "+
+		"it lives, conveys only the permissions that concern an instance:")
 	fmt.Fprintln(page)
 
 	for _, permission := range access.Shareable(builtin) {

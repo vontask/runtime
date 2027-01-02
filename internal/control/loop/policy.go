@@ -204,7 +204,7 @@ func (mandate mandate) AdmitPlaces(
 	}
 
 	if stopped {
-		return fault.Conflict("loop_suspended", "Loop is suspended for this application and environment.")
+		return fault.Conflict("loop_suspended", "Live changes are suspended for this application and environment.")
 	}
 
 	requests := make([]reach, 0, len(places))
@@ -220,7 +220,7 @@ func (mandate mandate) AdmitPlaces(
 		elsewhere := place.Environment != nil && *place.Environment != target.environment
 
 		if place.Scope != target.application || elsewhere || place.Family == "workload" || len(contributors) == 0 {
-			return fault.Forbidden("Loop may change only what its policy covers.")
+			return fault.Forbidden("Runtime may change only what the live change policy covers.")
 		}
 
 		requests = append(requests, reach{
@@ -239,7 +239,7 @@ func (mandate mandate) AdmitPlaces(
 		allowed = allowed || (permission == access.ConfigWrite && mode == generated.LoopProposal)
 
 		if !allowed {
-			return fault.Conflict("loop_policy_changed", "The policy no longer lets Loop make this change by itself.")
+			return fault.Conflict("loop_policy_changed", "The policy no longer lets Runtime make this change by itself.")
 		}
 	}
 

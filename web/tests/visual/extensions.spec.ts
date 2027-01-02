@@ -80,7 +80,7 @@ test("safe mode skips the active theme and survives navigation", async ({page}) 
 
     // The bar links to the extension screens, and the tab remembers safe mode without the query parameter.
     await page.getByRole("link", {name: "Extension settings"}).click();
-    await expect(page.getByRole("heading", {level: 1, name: "Settings"})).toBeVisible();
+    await expect(page.getByRole("heading", {level: 1, name: "Extension packages"})).toBeVisible();
     await expect(page.getByRole("heading", {name: "Installed packages"})).toBeVisible();
     await expect(page.getByRole("complementary", {name: "Safe mode"})).toBeVisible();
     expect(page.url()).not.toContain("safe-mode");

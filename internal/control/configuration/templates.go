@@ -50,7 +50,7 @@ func ReadableTemplate(ctx context.Context, first int) string {
 
 func refuseTemplate() error {
 	return fault.Unprocessable(
-		"template_unavailable", "The template or its version does not exist, or belongs to a scope outside this one.",
+		"template_unavailable", "The template or its version does not exist, or belongs to an application, group, or workspace outside this one.",
 	)
 }
 

@@ -89,3 +89,77 @@ export function findProblem(draft: SettingsDraft): string | undefined {
 export function isActive(run: Run | undefined): boolean {
     return run?.state === "queued" || run?.state === "running";
 }
+
+type Destination = Schema<"RecoveryOverview">["destinations"][number];
+
+const HOUR = 3_600_000;
+
+/** Whether the copy at one destination can be relied on at the given time. */
+export function assessCopy({lastRun, lastSuccessAt}: Destination, overdueHours: number, now: number): Label {
+    if (lastRun !== undefined && isActive(lastRun)) {
+        return STATES[lastRun.state];
+    }
+
+    if (lastRun?.state === "failed") {
+        return {tone: "failed", text: "Last attempt failed"};
+    }
+
+    if (lastSuccessAt === undefined) {
+        return {tone: "warning", text: "No copy yet"};
+    }
+
+    return now - Date.parse(lastSuccessAt) > overdueHours * HOUR
+        ? {tone: "warning", text: "Overdue"}
+        : {tone: "settled", text: "Healthy"};
+}
+
+/** One answer for the whole installation, worst first. */
+export function assessBackups(overview: Schema<"RecoveryOverview">): Label {
+    const {settings: {mode}, destinations, overdue} = overview;
+
+    if (mode === "disabled") {
+        return {tone: "idle", text: "Off"};
+    }
+
+    if (destinations.some(({lastRun}) => lastRun?.state === "failed")) {
+        return {tone: "failed", text: "A destination is failing"};
+    }
+
+    if (overdue) {
+        return {tone: "warning", text: "Overdue"};
+    }
+
+    return destinations.some(({lastSuccessAt}) => lastSuccessAt !== undefined)
+        ? {tone: "settled", text: "Healthy"}
+        : {tone: "warning", text: "No backup yet"};
+}
+
+export function describeHours(hours: number): string {
+    const days: number = hours / 24;
+
+    if (Number.isInteger(days)) {
+        return days === 1 ? "1 day" : `${days} days`;
+    }
+
+    return hours === 1 ? "1 hour" : `${hours} hours`;
+}
+
+const TARGETS: Readonly<Record<Run["destination"], string>> = {
+    local: "the directory",
+    s3: "the bucket",
+    command: "the command line",
+    external: "the other tool",
+};
+
+/** Says which destination failed and why, in place of the server's general notice. */
+export function explainNotices(overview: Schema<"RecoveryOverview">): Schema<"RecoveryOverview">["notices"] {
+    const failures: string = overview.destinations
+        .flatMap(({name, lastRun}) => lastRun?.state === "failed"
+            ? [`The last backup to ${TARGETS[name]} failed. ${lastRun.message ?? ""}`.trim()]
+            : [])
+        .join(" ");
+
+    return overview.notices.map(notice => notice.code === "backup_failed" && failures !== ""
+        ? {...notice, message: failures}
+        : notice);
+}

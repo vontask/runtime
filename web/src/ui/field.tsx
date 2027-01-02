@@ -1,3 +1,4 @@
+import {Switch as SwitchPrimitive} from "radix-ui";
 import {useId} from "react";
 import type {
     InputHTMLAttributes,
@@ -10,8 +11,10 @@ import type {
 
 import {Icon} from "./icon";
 
-const CONTROL = "w-full rounded-sm bg-raised text-ink inset-ring inset-ring-edge placeholder:text-ink-mute "
-    + "focus-visible:inset-ring-2 focus-visible:inset-ring-here focus-visible:outline-none "
+export const CONTROL = "[:where(&)]:w-full rounded-sm bg-field text-ink inset-ring inset-ring-edge "
+    + "placeholder:text-ink-mute "
+    + "transition-shadow duration-100 focus-visible:inset-ring-2 focus-visible:inset-ring-here "
+    + "focus-visible:outline-none "
     + "aria-invalid:inset-ring-fail disabled:bg-sunk disabled:text-ink-mute";
 
 interface FieldProps {
@@ -38,7 +41,7 @@ export function Field({label, hint, error, children}: FieldProps): ReactElement 
     };
 
     return (
-        <div className="grid content-start gap-1.5">
+        <div className="grid content-start gap-1">
             <label htmlFor={id} className="font-medium">{label}</label>
             {children(links)}
             {described && (
@@ -60,7 +63,7 @@ export function Input({code = false, className, ...rest}: InputProps): ReactElem
         <input
             autoComplete="off"
             spellCheck={!code}
-            className={`${CONTROL} h-9 px-2.5 ${code ? "font-mono text-code" : ""} ${className ?? ""}`}
+            className={`${CONTROL} h-8 px-2.5 pointer-coarse:h-10 ${code ? "font-mono text-code" : ""} ${className ?? ""}`}
             {...rest}
         />
     );
@@ -74,7 +77,7 @@ export function Textarea({code = false, className, ...rest}: TextareaProps): Rea
     return (
         <textarea
             spellCheck={!code}
-            className={`${CONTROL} px-2.5 py-2 ${code ? "font-mono text-code" : ""} ${className ?? ""}`}
+            className={`${CONTROL} px-2.5 py-1.5 ${code ? "font-mono text-code" : ""} ${className ?? ""}`}
             {...rest}
         />
     );
@@ -82,8 +85,8 @@ export function Textarea({code = false, className, ...rest}: TextareaProps): Rea
 
 export function Select({className, children, ...rest}: SelectHTMLAttributes<HTMLSelectElement>): ReactElement {
     return (
-        <span className={`relative inline-flex w-full ${className ?? ""}`}>
-            <select className={`${CONTROL} h-9 appearance-none truncate pr-8 pl-2.5`} {...rest}>
+        <span className={`relative inline-flex [:where(&)]:w-full ${className ?? ""}`}>
+            <select className={`${CONTROL} h-8 truncate pr-8 pl-2.5 pointer-coarse:h-10`} {...rest}>
                 {children}
             </select>
             <Icon name="down" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-mute" />
@@ -102,13 +105,13 @@ interface CheckboxProps {
 export function Checkbox({label, note, checked, disabled = false, onChange}: CheckboxProps): ReactElement {
     return (
         <label className="flex cursor-pointer items-start gap-2.5 py-0.5 has-disabled:cursor-not-allowed has-disabled:text-ink-mute">
-            <span className="relative mt-[3px] grid size-4 shrink-0 place-items-center">
+            <span className="relative mt-0.5 grid size-4 shrink-0 place-items-center">
                 <input
                     type="checkbox"
                     checked={checked}
                     disabled={disabled}
                     onChange={event => onChange(event.target.checked)}
-                    className="peer size-4 appearance-none rounded-xs bg-raised inset-ring inset-ring-edge checked:bg-action checked:inset-ring-action"
+                    className="peer size-4 appearance-none rounded-xs bg-field inset-ring inset-ring-edge checked:bg-action checked:inset-ring-action"
                 />
                 <Icon name="check" size={12} className="pointer-events-none absolute hidden text-on-action peer-checked:block" />
             </span>
@@ -117,6 +120,66 @@ export function Checkbox({label, note, checked, disabled = false, onChange}: Che
                 {note !== undefined && <span className="block text-note text-ink-mute">{note}</span>}
             </span>
         </label>
+    );
+}
+
+interface TickProps {
+    readonly label: string;
+    readonly checked: boolean;
+    /** Some of what the box stands for is selected. */
+    readonly partial?: boolean;
+    readonly disabled?: boolean;
+    readonly onChange: (checked: boolean, extend: boolean) => void;
+}
+
+/** A checkbox without visible text, for selecting rows. Shift extends the selection to this row. */
+export function Tick({label, checked, partial = false, disabled = false, onChange}: TickProps): ReactElement {
+    return (
+        <span className="relative grid size-6 place-items-center">
+            <input
+                ref={element => {
+                    if (element !== null) {
+                        element.indeterminate = partial;
+                    }
+                }}
+                type="checkbox"
+                aria-label={label}
+                checked={checked}
+                disabled={disabled}
+                onChange={({nativeEvent, target}) => {
+                    onChange(target.checked, nativeEvent instanceof MouseEvent && nativeEvent.shiftKey);
+                }}
+                className="peer absolute inset-0 size-6 appearance-none rounded-xs"
+            />
+            <span className="pointer-events-none size-4 rounded-xs bg-field inset-ring inset-ring-edge peer-checked:bg-action peer-checked:inset-ring-action peer-indeterminate:bg-action peer-indeterminate:inset-ring-action" />
+            <Icon
+                name={partial ? "dash" : "check"}
+                size={12}
+                className={`pointer-events-none absolute text-on-action ${checked || partial ? "" : "hidden"}`}
+            />
+        </span>
+    );
+}
+
+interface SwitchProps {
+    readonly label: string;
+    readonly checked: boolean;
+    readonly disabled?: boolean;
+    readonly onChange: (checked: boolean) => void;
+}
+
+/** A setting that takes effect as soon as it is switched. A form uses a checkbox instead. */
+export function Switch({label, checked, disabled = false, onChange}: SwitchProps): ReactElement {
+    return (
+        <SwitchPrimitive.Root
+            aria-label={label}
+            checked={checked}
+            disabled={disabled}
+            onCheckedChange={onChange}
+            className="relative h-5 w-9 shrink-0 rounded-full bg-sunk inset-ring inset-ring-edge transition-colors duration-100 disabled:opacity-50 data-[state=checked]:bg-action data-[state=checked]:inset-ring-action"
+        >
+            <SwitchPrimitive.Thumb className="block size-3 translate-x-1 rounded-full bg-ink-mute transition-transform duration-100 data-[state=checked]:translate-x-5 data-[state=checked]:bg-on-action" />
+        </SwitchPrimitive.Root>
     );
 }
 
@@ -142,7 +205,7 @@ export function Choice<Value extends string>({label, value, options, onChange}: 
             {options.map(option => (
                 <label
                     key={option.value}
-                    className="relative flex h-7 cursor-pointer items-center rounded-xs px-2.5 text-note font-medium whitespace-nowrap text-ink-soft hover:text-ink has-checked:bg-raised has-checked:text-ink has-checked:inset-ring has-checked:inset-ring-edge/70 has-focus-visible:outline-2 has-focus-visible:outline-here pointer-coarse:h-9"
+                    className="relative flex h-7 cursor-pointer items-center rounded-xs px-2.5 font-medium whitespace-nowrap text-ink-soft hover:text-ink has-checked:bg-hover has-checked:text-ink has-checked:inset-ring has-checked:inset-ring-line has-focus-visible:outline-2 has-focus-visible:outline-here pointer-coarse:h-9"
                 >
                     <input
                         type="radio"

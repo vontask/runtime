@@ -18,8 +18,11 @@ export const MAX_REQUEST_ID_LENGTH = 200;
 export const MAX_TOKEN_VALUE_LENGTH = 2_048;
 export const MAX_ERROR_MESSAGE_LENGTH = 2_000;
 
-/** The stable design tokens a dashboard sends to an extension. Values are read from the dashboard's root element. */
-export const THEME_TOKEN_NAMES = [
+/**
+ * The design tokens that every version of the SDK knows. The list never grows, because the first versions discard a
+ * theme that holds any other name. New tokens belong in `LATER_TOKEN_NAMES`.
+ */
+export const FIRST_TOKEN_NAMES = [
     "azure",
     "mark",
     "action",
@@ -59,6 +62,12 @@ export const THEME_TOKEN_NAMES = [
     "ansi-magenta",
     "ansi-cyan",
 ] as const;
+
+/** The design tokens added since. They travel in a message of their own, which earlier versions of the SDK ignore. */
+export const LATER_TOKEN_NAMES = ["field", "line", "gain-fill"] as const;
+
+/** The stable design tokens a dashboard sends to an extension. Values are read from the dashboard's root element. */
+export const THEME_TOKEN_NAMES = [...FIRST_TOKEN_NAMES, ...LATER_TOKEN_NAMES] as const;
 
 export type ThemeTokenName = (typeof THEME_TOKEN_NAMES)[number];
 
@@ -133,6 +142,13 @@ export interface ThemeMessage extends ThemeState, MessageEnvelope {
     readonly type: "theme";
 }
 
+/** Holds the later tokens of the theme with the same revision, and comes before it. */
+export interface TokensMessage extends MessageEnvelope {
+    readonly type: "theme.tokens";
+    readonly tokens: ThemeTokens;
+    readonly revision: number;
+}
+
 export interface ThemeChangedMessage extends ThemeState, MessageEnvelope {
     readonly type: "theme.changed";
 }
@@ -152,6 +168,7 @@ export interface ErrorMessage extends MessageError, MessageEnvelope {
 export type HostToFrameMessage =
     | ConnectMessage
     | ContextMessage
+    | TokensMessage
     | ThemeMessage
     | ThemeChangedMessage
     | ResponseMessage
@@ -467,6 +484,7 @@ function validError(value: unknown): MessageError | undefined {
     return validErrorFields(record);
 }
 
+/** Keeps the tokens this version knows and leaves out all others, which a newer dashboard may send. */
 function validThemeTokens(value: unknown): ThemeTokens | undefined {
     const record: UnknownRecord | undefined = asRecord(value);
 
@@ -475,15 +493,10 @@ function validThemeTokens(value: unknown): ThemeTokens | undefined {
     }
 
     const tokens: Record<string, string> = {};
-    const entries: readonly (readonly [string, unknown])[] = Object.entries(record);
 
-    if (entries.length > THEME_TOKEN_NAMES.length) {
-        return undefined;
-    }
-
-    for (const [name, token] of entries) {
+    for (const [name, token] of Object.entries(record)) {
         if (!TOKEN_SET.has(name)) {
-            return undefined;
+            continue;
         }
 
         if (typeof token !== "string" || token.length > MAX_TOKEN_VALUE_LENGTH || hasControlCharacters(token)) {
@@ -496,6 +509,10 @@ function validThemeTokens(value: unknown): ThemeTokens | undefined {
     return tokens;
 }
 
+function validRevision(value: unknown): value is number {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
 function validThemePayload(record: UnknownRecord): ThemeState | undefined {
     const mode: unknown = record["mode"];
 
@@ -506,7 +523,7 @@ function validThemePayload(record: UnknownRecord): ThemeState | undefined {
     const tokens: ThemeTokens | undefined = validThemeTokens(record["tokens"]);
     const revision: unknown = record["revision"];
 
-    if (tokens === undefined || typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) {
+    if (tokens === undefined || !validRevision(revision)) {
         return undefined;
     }
 
@@ -641,6 +658,20 @@ function parseHostMessageUnchecked(data: unknown): HostToFrameMessage | undefine
             };
 
             return message;
+        }
+        case "theme.tokens": {
+            if (!hasOnlyKeys(record, ["v", "id", "type", "tokens", "revision"])) {
+                return undefined;
+            }
+
+            const tokens: ThemeTokens | undefined = validThemeTokens(record["tokens"]);
+            const revision: unknown = record["revision"];
+
+            if (tokens === undefined || !validRevision(revision)) {
+                return undefined;
+            }
+
+            return {...base, type, tokens, revision};
         }
         case "theme":
         case "theme.changed": {

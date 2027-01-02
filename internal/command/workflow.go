@@ -92,7 +92,7 @@ func (cli *console) workflowDefinitions() []*cobra.Command {
 			}, nil
 		})
 
-	list.Flags().StringVar(&scope, "scope", "", "only this scope and everything beneath it")
+	list.Flags().StringVar(&scope, "scope", "", "only this application, group, or workspace and everything beneath it")
 	list.Flags().StringVar(&enabledText, "enabled", "", "true or false")
 
 	get := shown(cli, "get <workflow-id>", "Show a workflow definition.", 1, workflowView,
@@ -135,7 +135,7 @@ func (cli *console) workflowDefinitions() []*cobra.Command {
 			return api.CreateWorkflow(ctx, space, &client.CreateWorkflowParams{IdempotencyKey: &token}, body)
 		})
 
-	create.Flags().StringVar(&scope, "scope", ".", "scope that owns the workflow: workspace, group, or application")
+	create.Flags().StringVar(&scope, "scope", ".", "application, group, or workspace that owns the workflow")
 	create.Flags().StringVarP(&file, "file", "f", "", "definition in JSON or YAML, - for standard input")
 	create.Flags().StringVar(&key, "idempotency-key", "", "repeat safely across invocations")
 

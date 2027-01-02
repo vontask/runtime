@@ -38,7 +38,7 @@ export function CrashList({instance}: {readonly instance: Schema<"Instance">}): 
                     permission to read its console.
                 </p>
             )}
-            <ol className="border-t border-edge">
+            <ol className="border-t border-rule">
                 {data.items.map(crash => <CrashItem key={crash.id} crash={crash} readable={readable} />)}
             </ol>
         </>
@@ -57,7 +57,7 @@ function CrashItem({crash, readable}: ItemProps): ReactElement {
         <li className="border-b border-rule py-2.5">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
                 <span className="font-medium">{describeExit(crash)}</span>
-                <span className="font-mono text-note text-ink-soft">code {exitCode}</span>
+                <span className="text-note text-ink-soft">exit code {exitCode}</span>
                 <Status tone={restarted ? "settled" : "failed"}>{restarted ? "Restarted" : "Left stopped"}</Status>
                 <span className="text-ink-mute sm:ml-auto"><Moment at={at} /></span>
             </div>

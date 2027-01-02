@@ -1,11 +1,12 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {useParams} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {api, unwrap, type Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
+import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {formatExact} from "@/ui/moment";
@@ -31,7 +32,7 @@ type Run = Schema<"UpdateRun">;
 type Action = "pause" | "resume" | "cancel";
 
 export function RunPage(): ReactElement {
-    const {slug, principal} = useWorkspace();
+    const {principal} = useWorkspace();
     const {runId = ""} = useParams({strict: false});
     const administrator: boolean = principal.user?.administrator === true;
     const {data, error, refetch} = useQuery({...runQuery(runId), enabled: administrator});
@@ -59,11 +60,7 @@ export function RunPage(): ReactElement {
     return (
         <Page
             title={`Update to ${data.toVersion}`}
-            trail={(
-                <Link to="/$workspace/settings/$section" params={{workspace: slug, section: "updates"}}>
-                    Updates
-                </Link>
-            )}
+            crumbs={[]}
             summary="Managed applications keep running while Runtime is updated."
         >
             <ReloadOffer replaced={wasReplacedSince(data, performance.timeOrigin)} />
@@ -110,7 +107,7 @@ function Progress({run}: {readonly run: Run}): ReactElement {
             )}
             {run.remedy !== undefined && <div className="mt-4"><Remedy remedy={run.remedy} /></div>}
             {server !== undefined && (
-                <Section title="Control plane">
+                <Section title="Runtime server">
                     <Status tone={RESULT_STATES[server.state].tone}>{RESULT_STATES[server.state].text}</Status>
                     {server.state === "restored" && (
                         <p className="text-ink-soft">The update failed. The previous version is running.</p>
@@ -128,6 +125,7 @@ function Progress({run}: {readonly run: Run}): ReactElement {
 function Controls({run}: {readonly run: Run}): ReactElement | null {
     const client = useQueryClient();
     const [retrying, setRetrying] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
     const controls = runControls(run.state);
 
     const change = useMutation({
@@ -143,7 +141,10 @@ function Controls({run}: {readonly run: Run}): ReactElement | null {
                     return unwrap(api.POST("/updates/runs/{runId}/cancel", {params}));
             }
         },
-        onSuccess: result => client.setQueryData(runQuery(run.id).queryKey, result),
+        onSuccess: result => {
+            setCancelling(false);
+            client.setQueryData(runQuery(run.id).queryKey, result);
+        },
         onSettled: () => client.invalidateQueries({queryKey: ["updates"]}),
     });
 
@@ -162,17 +163,34 @@ function Controls({run}: {readonly run: Run}): ReactElement | null {
                 {controls.pause && (
                     <Button busy={change.isPending} onClick={() => change.mutate("pause")}>Pause</Button>
                 )}
-                <Button tone="danger" busy={change.isPending} onClick={() => change.mutate("cancel")}>
+                <Button tone="danger" busy={change.isPending} onClick={() => setCancelling(true)}>
                     Cancel update
                 </Button>
                 {controls.resume && run.agents.failed + run.agents.restored > 0 && (
-                    <Checkbox label="Try failed agents again" checked={retrying} onChange={setRetrying} />
+                    <Checkbox label="Try failed machines again" checked={retrying} onChange={setRetrying} />
                 )}
             </div>
             <p className="text-note text-ink-mute">
                 Pausing or cancelling lets replacements that have begun finish. Updated components keep the new version.
             </p>
-            <Refusal error={change.error} />
+            {!cancelling && <Refusal error={change.error} />}
+            {cancelling && (
+                <Dialog open title={`Cancel the update to ${run.toVersion}?`} onClose={() => setCancelling(false)}>
+                    <Form
+                        action="Cancel the update"
+                        dismissal="Keep updating"
+                        tone="danger"
+                        busy={change.isPending}
+                        error={change.error}
+                        onSubmit={() => change.mutate("cancel")}
+                        onCancel={() => setCancelling(false)}
+                    >
+                        <p>
+                            Replacements that have begun still finish. Components already updated keep the new version.
+                        </p>
+                    </Form>
+                </Dialog>
+            )}
         </div>
     );
 }
@@ -192,16 +210,16 @@ function Agents({runId, live, counts}: AgentsProps): ReactElement | null {
 
     return (
         <Section
-            title="Agents"
+            title="Machines"
             note={`${counts.succeeded} updated, ${counts.running} updating, ${counts.pending} waiting, `
                 + `${counts.failed + counts.restored} failed, ${counts.skipped} skipped, of ${counts.total}.`}
         >
             {data === undefined && error !== null && !isReplacing(error) && (
-                <Failure error={error} subject="the agent results" retry={refetch} />
+                <Failure error={error} subject="the machine results" retry={refetch} />
             )}
             {data === undefined && error === null && <Pending rows={3} />}
             {data !== undefined && (
-                <Ledger label="Agent results" columns={["Agent", "Result", "Detail"]}>
+                <Ledger label="Machine results" columns={["Machine", "Result", "Detail"]}>
                     {data.map(result => (
                         <tr key={result.agentId}>
                             <Cell><span className="font-medium">{result.name ?? result.agentId}</span></Cell>
@@ -229,7 +247,7 @@ function Steps({runId, live}: {readonly runId: string; readonly live: boolean}):
     const {data, error, refetch} = useQuery(stepsQuery(runId, live));
 
     return (
-        <Section title="Steps" note="As the updaters recorded them, including while the control plane was not running.">
+        <Section title="Steps" note="Recorded by each updater, including while the server was restarting.">
             {data === undefined && error !== null && !isReplacing(error) && (
                 <Failure error={error} subject="the steps" retry={refetch} />
             )}
@@ -241,7 +259,7 @@ function Steps({runId, live}: {readonly runId: string; readonly live: boolean}):
                         <li key={step.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-rule py-2">
                             <span className="text-note text-ink-mute">{formatExact(step.at)}</span>
                             <span className="font-medium">
-                                {step.component === "server" ? "Control plane" : "Agent"}: {STAGES[step.stage]}
+                                {step.component === "server" ? "Runtime server" : "Machine"}: {STAGES[step.stage]}
                             </span>
                             <Status tone={step.outcome === "failed" ? "failed" : "settled"}>
                                 {titled(step.outcome)}

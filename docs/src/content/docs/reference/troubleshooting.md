@@ -94,10 +94,10 @@ The applications on it continue to run. Only changes have to wait. Look at the l
 If the log shows no errors, look for a firewall between the two. The agent only opens connections to the server, and
 never the reverse.
 
-### A new agent does not enrol
+### A new machine cannot be added
 
 `enrolment_invalid` means that the token has expired, has been used, or was copied incompletely. Create another one, as
-[Add a machine](/docs/runtime/getting-started/add-a-machine) describes. An agent that has already enrolled no longer
+[Add a machine](/docs/runtime/getting-started/add-a-machine) describes. An agent that has already joined no longer
 needs the token.
 
 ## Publishing
@@ -122,7 +122,7 @@ Read what has changed, start a new draft, and apply your change again.
 
 ### `approval_required`
 
-A policy demands that others review the change. Submit the draft as a proposal, as
+A policy demands that others review the change. Submit the draft as a change request, as
 [Approvals](/docs/runtime/security/approvals) explains.
 
 ### The change is published, but the application still behaves as before
@@ -146,7 +146,7 @@ changes. `runtime release list --app storefront/web --env production` shows whic
 | Too little memory or processor | Lower what the workload [reserves](/docs/runtime/applications/limits), or add a machine. What counts is the reservation and not the actual use |
 | The port is taken | Another instance has the same fixed port. Use an automatic one, or another machine |
 | A label is missing | Correct the labels of the target or of the agent |
-| The machine is cordoned | `runtime agent update <agent> --uncordon` allows new instances again |
+| The machine takes no new instances | `runtime agent update <agent> --uncordon` allows new instances again |
 | The provider is missing or unavailable | The agent does not offer this provider, or Docker does not answer on the machine |
 
 ## Deployments that fail
@@ -197,7 +197,7 @@ somebody starts it or deploys again.
 ### A file that I edited is back to its old content
 
 The file belongs to a release, and each deployment restores it. Change it in the configuration. Alternatively, let
-[Loop](/docs/runtime/loop) take over changes that are made in the running application.
+[Live changes](/docs/runtime/loop) take over changes that are made in the running application.
 
 ### Data is missing after scaling
 

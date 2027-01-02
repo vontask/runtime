@@ -6,12 +6,12 @@ import {api, settle, type Schema} from "@/api/client";
 import {restoresQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
+import {explainCode} from "./backup-codes";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Textarea} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {formatExact, Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
 
 type Restore = Schema<"BackupRestore">;
 
@@ -51,7 +51,8 @@ export function RestoreSection({names, onError}: SectionProps): ReactElement {
     }
 
     return (
-        <Section title="Restores" note={SECTION_NOTE}>
+        <>
+            <p className="mb-3 max-w-2xl text-ink-mute">{SECTION_NOTE}</p>
             {restores.error !== null && (
                 <Failure error={restores.error} subject="restores" retry={restores.refetch} />
             )}
@@ -74,7 +75,7 @@ export function RestoreSection({names, onError}: SectionProps): ReactElement {
                                 <Cell label="State">
                                     <span className="font-medium">{restore.state}</span>
                                     {restore.code !== undefined && (
-                                        <span className="block text-note text-ink-mute">{restore.code}</span>
+                                        <span className="block text-note text-ink-mute">{explainCode(restore.code)}</span>
                                     )}
                                 </Cell>
                                 <Cell label="Replaced data"><KeptData restore={restore} /></Cell>
@@ -125,7 +126,7 @@ export function RestoreSection({names, onError}: SectionProps): ReactElement {
                     onClose={() => setDeleting(undefined)}
                 />
             )}
-        </Section>
+        </>
     );
 }
 

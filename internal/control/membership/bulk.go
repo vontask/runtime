@@ -81,12 +81,13 @@ func planBulk(change generated.AccessBulkChange) (bulkPlan, error) {
 	}
 
 	if len(adds)+len(updates)+len(removes) == 0 {
-		return plan, fault.Invalid("Name at least one grant to add, update, or remove.")
+		return plan, fault.Invalid("Name at least one access entry to add, update, or remove.")
 	}
 
 	for _, block := range adds {
 		if len(block.Subjects) == 0 || len(block.Targets) == 0 {
-			return plan, fault.Invalid("Each added grant needs at least one subject and one target.")
+			return plan, fault.Invalid("Each added access entry needs at least one person or token and one " +
+				"application, group, workspace, or instance.")
 		}
 
 		for _, subject := range block.Subjects {
@@ -101,20 +102,20 @@ func planBulk(change generated.AccessBulkChange) (bulkPlan, error) {
 
 		for _, target := range block.Targets {
 			if (target.ScopeID == nil) == (target.InstanceID == nil) {
-				return plan, fault.Invalid("Each target needs exactly one of scopeId and instanceId.")
+				return plan, fault.Invalid("Each access entry needs exactly one of scopeId and instanceId.")
 			}
 
 			if target.InstanceID != nil {
 				if block.EnvironmentID != nil {
-					return plan, fault.Invalid("An instance grant cannot be limited to an environment.")
+					return plan, fault.Invalid("Access on an instance cannot be limited to an environment.")
 				}
 
 				if block.Included != nil && *block.Included != generated.IncludedNone {
-					return plan, fault.Invalid("Only a grant on a scope can include members.")
+					return plan, fault.Invalid("Only access on an application, group, or workspace can include members.")
 				}
 
 				if block.Members != nil {
-					return plan, fault.Invalid("Only a grant on a group can choose included members.")
+					return plan, fault.Invalid("Only access on a group can choose included members.")
 				}
 			}
 
@@ -154,11 +155,11 @@ func planBulk(change generated.AccessBulkChange) (bulkPlan, error) {
 
 	for _, item := range updates {
 		if item.GrantID == uuid.Nil {
-			return plan, fault.Invalid("Each updated grant needs a grantId.")
+			return plan, fault.Invalid("Each updated access entry needs a grantId.")
 		}
 
 		if updated[item.GrantID] {
-			return plan, fault.Invalid("Name each updated grant once.")
+			return plan, fault.Invalid("Name each updated access entry once.")
 		}
 
 		updated[item.GrantID] = true
@@ -169,15 +170,15 @@ func planBulk(change generated.AccessBulkChange) (bulkPlan, error) {
 
 	for _, item := range removes {
 		if item.GrantID == uuid.Nil {
-			return plan, fault.Invalid("Each removed grant needs a grantId.")
+			return plan, fault.Invalid("Each removed access entry needs a grantId.")
 		}
 
 		if removed[item.GrantID] {
-			return plan, fault.Invalid("Name each removed grant once.")
+			return plan, fault.Invalid("Name each removed access entry once.")
 		}
 
 		if updated[item.GrantID] {
-			return plan, fault.Invalid("A grant cannot be both updated and removed in one request.")
+			return plan, fault.Invalid("The same access entry cannot be both updated and removed in one request.")
 		}
 
 		removed[item.GrantID] = true

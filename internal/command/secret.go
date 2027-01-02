@@ -289,7 +289,7 @@ Applications whose configuration names an older version are listed and skipped.`
 	reveal.Flags().IntVar(&version, "version", 0, "version number (default latest)")
 
 	for _, cmd := range []*cobra.Command{list, get, create, history, add, uses, referring, release, reveal} {
-		cmd.Flags().StringVar(&scope, "scope", "", "scope that holds the secret")
+		cmd.Flags().StringVar(&scope, "scope", "", "application, group, or workspace that holds the secret")
 	}
 
 	return group("secret", "Manage secrets.", list, get, create, history, add, uses, referring, release, reveal)

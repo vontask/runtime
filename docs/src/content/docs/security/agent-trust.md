@@ -11,7 +11,7 @@ helps to know to which, before you add a machine that belongs to somebody else.
 
 ## How an agent proves who it is
 
-An agent joins with an enrolment token, which works once and expires after an hour by default. The agent creates its own
+An agent joins with a setup token, which works once and expires after an hour by default. The agent creates its own
 credential on the machine and sends the server only a fingerprint. Somebody who finds the token afterwards can do
 nothing with it. If it is stolen before use, the thief can join a machine to your workspace, so treat it like a password
 and revoke one that you no longer need with `runtime enrolment revoke`.
@@ -41,7 +41,7 @@ runtime agent revoke machine-2
 
 This ends its access at once and leaves the applications running, which are under the intruder's control like the rest
 of the machine. Disconnect the machine at the network, and then replace every secret that it held. Their names are in
-`runtime secret usage`, which lists the applications that use each one. Set the machine up from scratch before you enrol
+`runtime secret usage`, which lists the applications that use each one. Set the machine up from scratch before you add
 it again.
 
 ## If the server is compromised

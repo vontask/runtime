@@ -442,7 +442,7 @@ func (tree *Tree) admit(names ...string) error {
 
 		if managed {
 			return refuse(CodeManaged,
-				"The active release owns %q. Change it through a draft, or allow drift for this change.", name)
+				"The active release owns %q. Change it through a draft, or allow this change to differ from the configuration.", name)
 		}
 	}
 

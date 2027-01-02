@@ -7,6 +7,7 @@ import {holdsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
+import {DateField} from "@/ui/date-field";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
 import {Moment} from "@/ui/moment";
@@ -64,7 +65,7 @@ export function HoldList({target, holds}: ListProps): ReactElement {
     }
 
     if (holds.length === 0) {
-        return <p className="py-2 text-ink-mute">No administrative hold applies.</p>;
+        return <p className="py-2 text-ink-mute">No hold applies.</p>;
     }
 
     return (
@@ -80,7 +81,7 @@ export function HoldList({target, holds}: ListProps): ReactElement {
                             {hold.author.name} applied it <Moment at={hold.createdAt} />
                             {hold.expiresAt !== undefined && <> and it expires <Moment at={hold.expiresAt} /></>}
                             {hold.scopeId !== undefined && (
-                                <>; from {findScope(hold.scopeId)?.scope.name ?? "a scope"}</>
+                                <>; from {findScope(hold.scopeId)?.scope.name ?? "a group that you cannot see"}</>
                             )}
                             {hold.instanceId !== undefined && <>; on this instance</>}
                         </p>
@@ -110,7 +111,7 @@ interface DialogProps {
     readonly onClose: () => void;
 }
 
-/** Applies a hold to one instance or one scope, and lists the holds that already apply here. */
+/** Applies a hold to one instance, or to everything in a group or application, and lists the holds already here. */
 export function HoldDialog({target, activeHolds, onClose}: DialogProps): ReactElement {
     const {id} = useWorkspace();
     const [reason, setReason] = useState("");
@@ -145,7 +146,7 @@ export function HoldDialog({target, activeHolds, onClose}: DialogProps): ReactEl
     });
 
     return (
-        <Dialog open title={`Administrative hold for ${target.name}`} onClose={onClose}>
+        <Dialog open title={`Hold ${target.name}`} onClose={onClose}>
             <Form
                 action="Apply hold"
                 tone="danger"
@@ -156,8 +157,11 @@ export function HoldDialog({target, activeHolds, onClose}: DialogProps): ReactEl
                 onCancel={onClose}
             >
                 <Callout tone="warning">
-                    The instance stops and stays stopped. Starts, restarts, deployments, console and file sessions,
-                    backups, and workflow actions are refused until the hold is released. Its files and data stay.
+                    {target.kind === "instance"
+                        ? "The instance stops and stays stopped."
+                        : `Every instance of ${target.name} stops and stays stopped, including ones added later.`}
+                    {" "}Starts, deployments, backups, workflows, the console, and the file manager are refused until
+                    the hold is released. Files and data stay.
                 </Callout>
                 {activeHolds.length > 0 && (
                     <div>
@@ -167,13 +171,11 @@ export function HoldDialog({target, activeHolds, onClose}: DialogProps): ReactEl
                         <HoldList target={target} holds={activeHolds} />
                     </div>
                 )}
-                <Field
-                    label="Reason"
-                    error={reason.trim() === "" ? "Explain why this hold is applied." : undefined}
-                >
+                <Field label="Reason" hint="Everyone who can see the instances can read it.">
                     {links => (
                         <Input
                             {...links}
+                            autoFocus
                             value={reason}
                             maxLength={500}
                             onChange={event => setReason(event.target.value)}
@@ -182,12 +184,7 @@ export function HoldDialog({target, activeHolds, onClose}: DialogProps): ReactEl
                 </Field>
                 <Field label="Expires (optional)" error={expiryValid ? undefined : "Choose a valid time."}>
                     {links => (
-                        <Input
-                            {...links}
-                            type="datetime-local"
-                            value={expires}
-                            onChange={event => setExpires(event.target.value)}
-                        />
+                        <DateField {...links} mode="moment" optional value={expires} onChange={setExpires} />
                     )}
                 </Field>
             </Form>
@@ -219,7 +216,7 @@ export function HoldSection({instance}: {readonly instance: Instance}): ReactEle
 
     return (
         <Section
-            title="Administrative hold"
+            title="Hold"
             note={"A hold keeps this instance stopped and refuses actions that would start or change it, "
                 + "while keeping its data."}
             actions={allowed
@@ -234,138 +231,46 @@ export function HoldSection({instance}: {readonly instance: Instance}): ReactEle
     );
 }
 
-/** The scope page control for holding a workspace root, group, or application. */
-interface ScopeHoldProps {
+interface ScopeProps {
     readonly scopeId: string;
     readonly name: string;
 }
 
-export function ScopeHoldButton({scopeId, name}: ScopeHoldProps): ReactElement | null {
-    const {id, can} = useWorkspace();
-    const [opened, setOpened] = useState(false);
-    const allowed: boolean = can("instance.control", {scopeId: scopeId});
+/** The hold dialog of an application, a group, or the whole workspace. It opens once the present holds are known. */
+export function ScopeHoldDialog({scopeId, name, onClose}: ScopeProps & {readonly onClose: () => void}): ReactElement {
+    const {id} = useWorkspace();
+    const {data, error, refetch} = useQuery(holdsQuery(id, {scopeId, active: true}));
 
-    const holds = useQuery({
-        ...holdsQuery(id, {scopeId, active: true}),
-        enabled: allowed,
-    });
-
-    if (!allowed) {
-        return null;
+    if (data === undefined) {
+        return (
+            <Dialog open title={`Hold ${name}`} onClose={onClose}>
+                <div className="px-5 pb-5">
+                    {error === null
+                        ? <Pending rows={3} />
+                        : <Failure error={error} subject="its holds" retry={refetch} />}
+                </div>
+            </Dialog>
+        );
     }
 
-    const active: boolean = holds.data !== undefined && holds.data.length > 0;
-
-    return (
-        <>
-            <Button
-                icon="hold"
-                tone={active ? "danger" : "plain"}
-                onClick={() => setOpened(true)}
-            >
-                {active ? "Scope holds" : "Hold scope"}
-            </Button>
-            {opened && (
-                <Dialog open title={`Administrative hold for ${name}`} onClose={() => setOpened(false)}>
-                    {holds.error !== null && (
-                        <div className="px-5 pb-4">
-                            <Failure error={holds.error} subject="holds on this scope" retry={holds.refetch} />
-                        </div>
-                    )}
-                    {holds.data === undefined && holds.error === null && (
-                        <div className="px-5 pb-4"><Pending rows={2} /></div>
-                    )}
-                    {holds.data !== undefined && (
-                        <div className="px-5 pb-5">
-                            <p className="mb-1 text-ink-soft">
-                                A hold on this scope applies to every instance it contains, including instances added
-                                later.
-                            </p>
-                            <HoldList target={{kind: "scope", id: scopeId, name}} holds={holds.data} />
-                        </div>
-                    )}
-                    <ScopeHoldForm scopeId={scopeId} name={name} onDone={() => setOpened(false)} />
-                </Dialog>
-            )}
-        </>
-    );
+    return <HoldDialog target={{kind: "scope", id: scopeId, name}} activeHolds={data} onClose={onClose} />;
 }
 
-function ScopeHoldForm({
-    scopeId,
-    name,
-    onDone,
-}: {
-    readonly scopeId: string;
-    readonly name: string;
-    readonly onDone: () => void;
-}): ReactElement {
-    const {id} = useWorkspace();
-    const [reason, setReason] = useState("");
-    const [expires, setExpires] = useState("");
-    const client = useQueryClient();
-    const announce = useToast();
-    const expiry: number = expires === "" ? Number.NaN : Date.parse(expires);
-    const expiryValid: boolean = expires === "" || !Number.isNaN(expiry);
+/** The holds of an application or a group, on its own pages. Absent when there are none. */
+export function HoldNotice({scopeId, name}: ScopeProps): ReactElement | null {
+    const {id, can} = useWorkspace();
 
-    const apply = useMutation({
-        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/holds", {
-            params: {path: {workspaceId: id}},
-            body: {
-                scopeId,
-                reason: reason.trim(),
-                ...(expires === "" ? {} : {expiresAt: new Date(expires).toISOString()}),
-            },
-        })),
-        onSuccess: () => {
-            announce(`Hold applied to ${name}`);
-            onDone();
-        },
-        onSettled: () => Promise.all([
-            client.invalidateQueries({queryKey: [id, "instance"]}),
-            client.invalidateQueries({queryKey: [id, "hold"]}),
-        ]),
+    const {data = []} = useQuery({
+        ...holdsQuery(id, {scopeId, active: true}),
+        enabled: can("instance.control", {scopeId}),
     });
 
-    return (
-        <div className="border-t border-rule px-5 pt-4 pb-5">
-            <p className="mb-3 font-medium">Apply a hold to this scope</p>
-            <div className="grid gap-3">
-                <Field label="Reason" error={reason.trim() === "" ? "A reason is required." : undefined}>
-                    {links => (
-                        <Input
-                            {...links}
-                            value={reason}
-                            maxLength={500}
-                            onChange={event => setReason(event.target.value)}
-                        />
-                    )}
-                </Field>
-                <Field label="Expires (optional)" error={expiryValid ? undefined : "Choose a valid time."}>
-                    {links => (
-                        <Input
-                            {...links}
-                            type="datetime-local"
-                            value={expires}
-                            onChange={event => setExpires(event.target.value)}
-                        />
-                    )}
-                </Field>
-                {apply.error !== null && apply.error !== undefined && (
-                    <p role="alert" className="text-fail">{apply.error.message}</p>
-                )}
-                <div className="flex justify-end gap-2">
-                    <Button tone="quiet" onClick={onDone}>Cancel</Button>
-                    <Button
-                        tone="danger"
-                        busy={apply.isPending}
-                        disabled={reason.trim() === "" || !expiryValid}
-                        onClick={() => apply.mutate()}
-                    >
-                        Apply hold
-                    </Button>
-                </div>
-            </div>
-        </div>
-    );
+    return data.length === 0
+        ? null
+        : (
+            <section aria-label={`Holds on ${name}`} className="mt-3">
+                <p className="mb-1.5 text-ink-soft">Every instance of {name} stays stopped until every hold is released.</p>
+                <HoldList target={{kind: "scope", id: scopeId, name}} holds={data} />
+            </section>
+        );
 }

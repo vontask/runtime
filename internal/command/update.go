@@ -75,7 +75,7 @@ var updateAgents = view[client.UpdateAgent]{
 }
 
 var updatePlans = view[client.UpdatePlan]{
-	titles: []string{"FROM", "TO", "CONTROL PLANE", "AGENTS", "BATCHES", "MIGRATIONS", "BLOCKERS", "DIGEST"},
+	titles: []string{"FROM", "TO", "RUNTIME SERVER", "AGENTS", "BATCHES", "MIGRATIONS", "BLOCKERS", "DIGEST"},
 	row: func(item client.UpdatePlan) []string {
 		return []string{
 			item.FromVersion, item.ToVersion, fmt.Sprint(item.ServerChanges), number(item.Agents), number(item.Batches),
@@ -181,7 +181,7 @@ func (cli *console) updates() *cobra.Command {
 			return api.GetUpdateRelease(ctx, arguments[0])
 		})
 
-	return group("update", "Update the control plane and its agents. Needs an installation administrator.",
+	return group("update", "Update the Runtime server and its agents. Needs an installation administrator.",
 		status, check, cli.listReleases(), release, cli.listStandings(), cli.previewUpdate(), cli.startUpdate(),
 		cli.updateHistory(),
 		cli.decideUpdate("pause <run>", "Begin no further replacement in a run.",
@@ -276,7 +276,7 @@ func (wish *wish) bind(cmd *cobra.Command) {
 	flags := cmd.Flags()
 
 	flags.StringVar(&wish.version, "version", "", "version to install (default the available one)")
-	flags.StringVar(&wish.selection, "only", "", "server, or agents to bring agents to the version of the control plane")
+	flags.StringVar(&wish.selection, "only", "", "server, or agents, to bring agents to the server's version")
 	flags.StringVar(&wish.snapshot, "snapshot", "", "automatic (default), or external when you have taken a backup")
 	flags.StringSliceVar(&wish.agents, "agent", nil, "only these agents, by ID")
 	flags.BoolVar(&wish.workspace, "only-workspace", false, "only agents of the selected workspace")
@@ -378,7 +378,7 @@ func (cli *console) startUpdate() *cobra.Command {
 	var digest, reason, key string
 	var confirmed, windowed, wait bool
 
-	cmd := leaf("start", "Update the control plane, its agents, or both.", 0, func(ctx context.Context, _ []string) error {
+	cmd := leaf("start", "Update the Runtime server, its agents, or both.", 0, func(ctx context.Context, _ []string) error {
 		api, body, err := cli.devise(ctx, &wanted)
 
 		if err != nil {
@@ -401,7 +401,7 @@ func (cli *console) startUpdate() *cobra.Command {
 			}
 
 			cli.note(
-				"Update from %s to %s: the control plane %s, agents to update: %d, database migrations: %d.",
+				"Update from %s to %s: the Runtime server %s, agents to update: %d, database migrations: %d.",
 				plan.value.FromVersion, plan.value.ToVersion, server, plan.value.Agents, plan.value.PendingMigrations,
 			)
 

@@ -3,7 +3,7 @@ import type {ReactElement} from "react";
 
 import {Button} from "./button";
 
-async function writeClipboard(text: string): Promise<void> {
+export async function writeClipboard(text: string): Promise<void> {
     if (window.isSecureContext) {
         await navigator.clipboard.writeText(text);
 

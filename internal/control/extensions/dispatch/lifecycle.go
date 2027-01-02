@@ -46,7 +46,7 @@ func (service *Service) Lifecycle(ctx context.Context, workspace uuid.UUID, id u
 	}
 
 	service.logger.WarnContext(
-		ctx, "Extension lifecycle call failed.", "activation", act.ID, "event", event, "error", err,
+		ctx, "Plugin lifecycle call failed.", "activation", act.ID, "event", event, "error", err,
 	)
 
 	return err

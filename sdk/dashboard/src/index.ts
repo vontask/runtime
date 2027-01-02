@@ -30,6 +30,7 @@ import type {
     ResponseMessage,
     ThemeState,
     ToastLevel,
+    TokensMessage,
 } from "./protocol.ts";
 
 export type {
@@ -271,6 +272,7 @@ export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> 
         let port: MessagePort | undefined;
         let context: ExtensionContext | undefined;
         let themeState: ThemeState | undefined;
+        let laterTokens: TokensMessage | undefined;
         let closed = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         let frameRequest: number | undefined;
@@ -457,12 +459,19 @@ export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> 
 
                     break;
                 }
+                case "theme.tokens": {
+                    laterTokens = message;
+
+                    break;
+                }
                 case "theme":
                 case "theme.changed": {
                     const next: ThemeState | undefined = readTheme(message);
 
                     if (next !== undefined) {
-                        handleTheme(next);
+                        const added = laterTokens?.revision === next.revision ? laterTokens.tokens : {};
+
+                        handleTheme({...next, tokens: {...next.tokens, ...added}});
                     }
 
                     break;

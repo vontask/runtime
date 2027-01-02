@@ -273,7 +273,7 @@ func (handler *Handler) RunLoops(ctx context.Context) {
 		}
 
 		if err := handler.ReconcileTargets(ctx); err != nil && ctx.Err() == nil {
-			slog.ErrorContext(ctx, "Targets could not be reconciled.", "error", err)
+			slog.ErrorContext(ctx, "Deployment targets could not be reconciled.", "error", err)
 		}
 
 		if err := handler.AdvanceMigrations(ctx); err != nil && ctx.Err() == nil {

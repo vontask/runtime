@@ -17,7 +17,7 @@ then activated in a workspace by someone who may manage that workspace.
 
 ## Install a package
 
-Open **Settings**, then **Extensions**, then **Packages**, and choose **Install package**. Choose a `.vrpkg` archive or
+Open **Settings**, then **Extension packages**, and choose **Install package**. Choose a `.vrpkg` archive or
 drop it on the dialog. Runtime inspects the archive before installing anything and shows:
 
 - the package name, identity, kind, version, publisher, and description;
@@ -58,7 +58,7 @@ Trusting a key lets packages for that publisher install and update without the u
 not grant a plugin any permission.
 
 To trust a key, ask the publisher for the public key and confirm its fingerprint through a separate channel. Open
-**Settings**, **Extensions**, then **Publisher keys**, choose **Trust a key**, and enter the publisher, an optional
+**Settings**, **Extension packages**, then **Publisher keys**, choose **Trust a key**, and enter the publisher, an optional
 label, and the public key in PKIX PEM or base64 form. In the command line:
 
 ```cli
@@ -93,7 +93,7 @@ runtime extension install acme-server-status-1.2.0.vrpkg --confirm-unsigned
 ```
 
 An installation administrator can instead require signatures for the whole installation. Open **Settings**,
-**Extensions**, **Settings** and switch on **Require signed packages**, or change the same setting through the API:
+**Extension packages**, **Settings** and switch on **Require signed packages**, or change the same setting through the API:
 
 ```api
 PUT /api/v1/extensions/state
@@ -113,9 +113,9 @@ audit log. Packages that were installed before a key was revoked keep working.
 
 Activation belongs to one workspace and one scope inside it, which may be the workspace root, a group, an application,
 or an instance's place in the hierarchy. Installation-wide package and theme management is available in the dashboard
-under **Settings**, **Extensions**. Activations are managed under **Plugins** in the workspace navigation.
+under **Settings**, **Extension packages**. Activations are managed under **Settings**, **Plugins**.
 
-In the dashboard, open **Plugins** in the workspace navigation. The page lists **Activated plugins**, and for a person
+In the dashboard, open **Settings**, then **Plugins**. The page lists **Activated plugins**, and for a person
 who may manage the workspace root it also lists **Available plugins**, the installed plugins that are ready to
 activate. Choose **Activate** beside a compatible plugin; the button is unavailable for a plugin marked **Incompatible
 with this server**. In the **Activate <name>** dialog, choose a **Scope** from the scopes you may manage. The hint
@@ -249,7 +249,7 @@ values, and installation administration is never available to a plugin.
 Through the dashboard, the API, or the command line, review the requests of an activation and approve, reject, or
 withdraw each one.
 
-In the dashboard, choose **Manage** beside a plugin under **Plugins**, or follow a link to its activation page. Under
+In the dashboard, choose **Manage** beside a plugin under **Settings**, **Plugins**, or follow a link to its activation page. Under
 **Permissions and requests**, each pending request shows its kind (**Permission**, **Outbound host**, **Event**,
 **Schedule**, or **Storage**), the version it was requested for, a title such as **Connect to status.example.com**, and
 an explanation. Choose **Approve** or **Reject** beside a request. When more than one request is waiting and you may

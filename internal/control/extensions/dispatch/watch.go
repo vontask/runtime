@@ -16,7 +16,7 @@ const notificationChannel = "runtime_extensions"
 func (service *Service) watch(ctx context.Context) {
 	for ctx.Err() == nil {
 		if err := service.listen(ctx); err != nil && ctx.Err() == nil {
-			service.logger.WarnContext(ctx, "Extension change notifications were interrupted.", "error", err)
+			service.logger.WarnContext(ctx, "Plugin change notifications were interrupted.", "error", err)
 		}
 
 		if ctx.Err() != nil {
@@ -69,7 +69,7 @@ func (service *Service) handleNotification(ctx context.Context, payload string) 
 	case payload == "settings":
 		enabled, err := service.effectiveEnabled(changed, service.pool)
 		if err != nil {
-			service.logger.WarnContext(changed, "Extension setting change could not be read.", "error", err)
+			service.logger.WarnContext(changed, "Plugin and theme setting change could not be read.", "error", err)
 
 			return
 		}

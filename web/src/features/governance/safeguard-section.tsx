@@ -18,8 +18,8 @@ const RESPONSES: Readonly<Record<Response, string>> = {
 };
 
 const CONSEQUENCES: Readonly<Partial<Record<Response, string>>> = {
-    quarantine: "The agent cuts the instance off from the network by itself, even without a connection to Runtime.",
-    shutdown: "The agent stops the instance by itself, even without a connection to Runtime.",
+    quarantine: "The machine cuts the instance off from the network by itself, even without a connection to Runtime.",
+    shutdown: "The machine stops the instance by itself, even without a connection to Runtime.",
 };
 
 /** Limits that suit most applications as they are, so they come last. */
@@ -42,7 +42,7 @@ export function SafeguardSection({draft, problems, place, onChange}: FormProps):
                     </SettingRow>
                     <SettingRow
                         title="Files that never settle"
-                        note="At this rate, Loop only publishes the latest content at longer intervals."
+                        note="At this rate, only the latest content is published, at longer intervals."
                     >
                         <div className="flex flex-wrap gap-x-6 gap-y-3">
                             <AmountField
@@ -70,7 +70,7 @@ export function SafeguardSection({draft, problems, place, onChange}: FormProps):
                     </SettingRow>
                     <SettingRow
                         title="Sudden loss of files"
-                        note="Loop suspends itself once an instance has reached both limits."
+                        note="Live changes pause for the application once an instance has reached both limits."
                     >
                         <div className="flex flex-wrap gap-x-6 gap-y-3">
                             <AmountField
@@ -92,8 +92,8 @@ export function SafeguardSection({draft, problems, place, onChange}: FormProps):
                 </>
             )}
             <SettingRow
-                title="Agents without a connection"
-                note="An agent keeps applying the policy that it received last, for a limited time."
+                title="Machines without a connection"
+                note="A machine keeps applying the policy that it received last, for a limited time."
             >
                 <AmountField
                     label="At most"

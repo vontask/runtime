@@ -286,7 +286,7 @@ func Resolve(input Input) (Result, []Violation) {
 			resolver.report(Violation{
 				Code:    CodeInput,
 				Path:    layer.ScopePath,
-				Message: "Layers must follow the target's scopes, with general entries before environment entries.",
+				Message: "Entries must follow the deployment target's workspace, groups, and applications, with general entries before environment entries.",
 			})
 
 			continue
@@ -350,7 +350,7 @@ func (resolver *resolver) apply(layer Layer) {
 		}
 
 		if len(entry.Include) > 0 && len(entry.Exclude) > 0 {
-			fail(CodeEntry, "An entry cannot both include and exclude scopes.")
+			fail(CodeEntry, "An entry cannot both include and exclude applications and groups.")
 
 			continue
 		}
@@ -368,7 +368,7 @@ func (resolver *resolver) apply(layer Layer) {
 		key := deriveEntryKey(entry)
 
 		if claimed[key] {
-			fail(CodeDuplicate, "Another entry in the same layer already defines this path.")
+			fail(CodeDuplicate, "Another entry for the same application, group, or workspace and environment already defines this path.")
 
 			continue
 		}
@@ -520,7 +520,7 @@ func (resolver *resolver) modify(entry Entry, origin Origin) (string, string) {
 	target, ok := resolver.files[entry.Path]
 
 	if !ok {
-		return CodeBase, "No inherited file exists for this patch."
+		return CodeBase, "No inherited file exists for this override."
 	}
 
 	if target.failed {
@@ -530,7 +530,7 @@ func (resolver *resolver) modify(entry Entry, origin Origin) (string, string) {
 	if target.asset != nil {
 		target.failed = true
 
-		return CodeAsset, "The inherited file is an asset, which cannot be patched."
+		return CodeAsset, "The inherited file is an asset, which cannot be overridden."
 	}
 
 	// A patch that brings references makes a template of the file. Its other text must stay what it was.
@@ -557,7 +557,7 @@ func (resolver *resolver) modify(entry Entry, origin Origin) (string, string) {
 		return string(failure.Code), describePatchFailure(failure)
 	}
 
-	return CodeEntry, "The patch cannot be applied."
+	return CodeEntry, "The override cannot be applied."
 }
 
 func applyEntryPatch(entry Entry, base []byte) ([]byte, error) {
@@ -577,7 +577,7 @@ func applyEntryPatch(entry Entry, base []byte) ([]byte, error) {
 }
 
 func describePatchFailure(failure *patch.Error) string {
-	message := "The patch cannot be applied"
+	message := "The override cannot be applied"
 
 	if failure.Path != "" {
 		message += " at " + failure.Path

@@ -252,7 +252,7 @@ function AddDialog({chain, onClose}: AddProps): ReactElement {
                 {governed && (
                     <Callout tone="warning">
                         A policy requires approval before records go somewhere new. Add the destination switched off,
-                        then submit a proposal to switch it on.
+                        then submit a change request to switch it on.
                     </Callout>
                 )}
                 <Field label="Name">

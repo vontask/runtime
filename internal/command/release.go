@@ -215,7 +215,7 @@ func (cli *console) targets() *cobra.Command {
 	var replicas, unavailable int
 	var labels map[string]string
 
-	list := listed(cli, "list", "List targets.", 0, targets, func(ctx context.Context, _ []string) (pager, error) {
+	list := listed(cli, "list", "List deployment targets.", 0, targets, func(ctx context.Context, _ []string) (pager, error) {
 		api, space, err := cli.scoped(ctx)
 
 		if err != nil {
@@ -240,7 +240,7 @@ func (cli *console) targets() *cobra.Command {
 	list.Flags().StringVar(&app, "app", "", "only this application")
 	list.Flags().StringVar(&env, "env", "", "only this environment")
 
-	get := shown(cli, "get <application>", "Show a target.", 1, targets,
+	get := shown(cli, "get <application>", "Show a deployment target.", 1, targets,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -290,7 +290,7 @@ func (cli *console) targets() *cobra.Command {
 		case !errors.As(err, &fault) || fault.status != http.StatusNotFound:
 			return nil, err
 		case count == nil || !cmd.Flags().Changed("provider"):
-			return nil, usage("A new target needs --replicas and --provider.")
+			return nil, usage("A new deployment target needs --replicas and --provider.")
 		}
 
 		if count != nil {
@@ -314,15 +314,15 @@ func (cli *console) targets() *cobra.Command {
 
 	var set *cobra.Command
 
-	set = shown(cli, "set <application>", "Create or change a target.", 1, targets,
+	set = shown(cli, "set <application>", "Create or change a deployment target.", 1, targets,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			return replace(ctx, set, arguments[0], changed(set, "replicas", &replicas))
 		})
 
 	set.Flags().StringVar(&env, "env", "", "environment")
 	set.Flags().IntVar(&replicas, "replicas", 0, "number of instances")
-	set.Flags().StringVar(&provider, "provider", "", "provider, such as docker")
-	set.Flags().StringToStringVar(&labels, "label", nil, "labels an agent must have, replacing the current ones")
+	set.Flags().StringVar(&provider, "provider", "", "what instances run with, such as docker")
+	set.Flags().StringToStringVar(&labels, "label", nil, "labels a machine must have, replacing the current ones")
 	set.Flags().IntVar(&unavailable, "max-unavailable", 1, "instances a rollout may update at once")
 
 	var scale *cobra.Command

@@ -18,10 +18,10 @@ function describeImpact(item: Schema<"PreviewItem">): string {
         ...(changedFiles > 0 ? [`${changedFiles} changed`] : []),
         ...(removedFiles > 0 ? [`${removedFiles} removed`] : []),
         ...(changedVariables > 0 ? [changedVariables === 1 ? "1 variable" : `${changedVariables} variables`] : []),
-        ...(workloadChanged ? ["how it runs"] : []),
+        ...(workloadChanged ? ["container and resources"] : []),
     ];
 
-    return parts.length === 0 ? "No effective change" : parts.join(", ");
+    return parts.length === 0 ? "No difference in the result" : parts.join(", ");
 }
 
 /** What a comparison is about: a draft that is not published, or a move that has not happened. */
@@ -97,7 +97,7 @@ function DifferenceEntry({name, status, children}: EntryProps): ReactElement {
     return (
         <div>
             <h3 className="mb-1.5 flex items-baseline gap-3">
-                <span className="font-mono text-code font-semibold break-all">{name}</span>
+                <span className="font-medium break-all">{name}</span>
                 <span className={`text-note ${colour}`}>{label}</span>
             </h3>
             {children}
@@ -163,9 +163,9 @@ function Difference({source, request}: DifferenceProps): ReactElement {
                 </DifferenceEntry>
             ))}
             {workloadChanged && (
-                <DifferenceEntry name="How it runs" status="changed">
+                <DifferenceEntry name="Container and resources" status="changed">
                     <CodeView
-                        label="Changes to how it runs"
+                        label="Changes to the container and resources"
                         path="workload.json"
                         value={JSON.stringify(afterWorkload ?? {}, null, 2)}
                         original={JSON.stringify(beforeWorkload ?? {}, null, 2)}

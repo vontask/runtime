@@ -63,7 +63,7 @@ func (handler *Handler) TakeVolume(
 	}
 
 	if body.SourceInstanceID == instanceID {
-		httpapi.Fail(w, r, fault.Invalid("An instance cannot take over its own volume."))
+		httpapi.Fail(w, r, fault.Invalid("An instance cannot use data from its own volume."))
 
 		return
 	}
@@ -494,7 +494,7 @@ func (handler *Handler) checkReceiver(
 	}
 
 	if !(provider{Capabilities: found.capabilities}).offers(protocol.CapabilityTakeover) {
-		return fault.Unprocessable("provider_unsupported", "The instance's agent cannot take over volumes.")
+		return fault.Unprocessable("provider_unsupported", "The instance's agent cannot use data from removed instances.")
 	}
 
 	if found.running {
@@ -548,7 +548,7 @@ func checkSource(ctx context.Context, tx pgx.Tx, source uuid.UUID, agent uuid.UU
 
 	if kept.agent != agent {
 		return fault.Conflict(
-			"data_elsewhere", "Another agent keeps the volume. Only an instance on that agent can take it over.",
+			"data_elsewhere", "Another machine keeps the volume. Only an instance on that machine can use it.",
 		)
 	}
 

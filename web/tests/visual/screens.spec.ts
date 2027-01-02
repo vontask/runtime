@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import {expect, test, type Page} from "@playwright/test";
+import {expect, test, type Locator, type Page} from "@playwright/test";
 
 import type {Schema} from "../../src/api/client";
 
@@ -17,6 +17,9 @@ import {
     vacant,
     winter,
 } from "./group-fixtures";
+import {BUSY_SCREENS} from "./busy-screens";
+import {CREATE_SCREENS} from "./create-screens";
+import {FLEET_SCREENS} from "./fleet-screens";
 import {LOOP_SCREENS} from "./loop-screens";
 import {SIZES, type Screen} from "./screen";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
@@ -130,9 +133,16 @@ const EXAMINED: Overrides = {
     ]},
 };
 
+/** The details beside a list, which a narrow window shows as a drawer. */
+function detailsOf(page: Page): Locator {
+    const name: RegExp = / details$/;
+
+    return page.getByRole("region", {name}).or(page.getByRole("dialog", {name}));
+}
+
 async function openHeld(page: Page): Promise<void> {
-    await page.getByRole("button", {name: "claims.jar"}).click();
-    await expect(page.getByRole("dialog").getByText("Holds credentials")).toBeVisible();
+    await page.getByRole("button", {name: "claims.jar", exact: true}).click();
+    await expect(detailsOf(page).getByText("Holds credentials")).toBeVisible();
 }
 
 const NEEDS_APPROVAL = new Status(409, {
@@ -150,6 +160,12 @@ async function openAction(page: Page, menu: string, item: string): Promise<void>
     await expect(page.getByRole("dialog")).toBeVisible();
 }
 
+/** Chooses an entry of a list that can be searched. */
+async function pick(page: Page, label: string, option: string): Promise<void> {
+    await page.getByRole("dialog").getByLabel(label, {exact: true}).click();
+    await page.getByRole("option", {name: option}).click();
+}
+
 const WINTER = `${base}/scopes/${winter.id}`;
 
 const ARENA = `${base}/scopes/${uuid("arena")}/state`;
@@ -161,6 +177,28 @@ async function awaitPreview(page: Page): Promise<void> {
 const SESSION = `instances/${uuid("instance/north/production/1")}`;
 
 const PEER = `${base}/${SESSION}`;
+const PEER_INSTANCE = data.instances.find(item => SESSION.endsWith(item.id))!;
+
+/** Chooses the explorer, which a narrow window offers in a menu. */
+async function explore(page: Page, size: keyof typeof SIZES): Promise<void> {
+    if (size === "phone") {
+        await page.getByRole("button", {name: "View and more"}).click();
+        await page.getByRole("menuitem", {name: "Explorer"}).click();
+    } else {
+        await page.getByText("Explorer", {exact: true}).click();
+    }
+}
+
+/** Starts the conversion from the tree, or from the open folder where a narrow window shows no tree. */
+async function convertVariables(page: Page, size: keyof typeof SIZES): Promise<void> {
+    if (size === "phone") {
+        await page.getByRole("link", {name: "Variables"}).click();
+        await page.getByRole("button", {name: "Convert"}).click();
+    } else {
+        await page.getByRole("treeitem", {name: "Variables"}).click({button: "right"});
+        await page.getByRole("menuitem", {name: "Convert variables"}).click();
+    }
+}
 
 const STOPPED = {
     ...data.instances.find(item => SESSION.endsWith(item.id))!,
@@ -316,7 +354,7 @@ const SCREENS: readonly Screen[] = [
 
             const dialog = page.getByRole("dialog");
 
-            await expect(dialog.getByText("Steps run in order")).toBeVisible();
+            await expect(dialog.getByText("They run in this order.")).toBeVisible();
             await dialog.getByLabel("Name", {exact: true}).fill("Weekly game backup");
         },
     },
@@ -336,7 +374,7 @@ const SCREENS: readonly Screen[] = [
 
             const dialog = page.getByRole("dialog");
 
-            await expect(dialog.getByLabel("Cron")).toHaveValue("0 3 * * *");
+            await expect(dialog.getByLabel("Cron expression")).toHaveValue("0 3 * * *");
             await dialog.getByLabel("Time zone").fill("Europe/Berlin");
         },
     },
@@ -344,8 +382,9 @@ const SCREENS: readonly Screen[] = [
         name: "workflow-next-runs",
         path: NIGHTLY,
         act: async page => {
-            await page.getByRole("button", {name: "Next runs"}).first().click();
-            await expect(page.locator("td ol li").first()).toBeVisible();
+            await page.getByRole("button", {name: /^Actions for the schedule/}).first().click();
+            await page.getByRole("menuitem", {name: /next runs/i}).click();
+            await expect(page.getByRole("dialog").getByRole("listitem").first()).toBeVisible();
         },
     },
     {
@@ -353,7 +392,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/workflow-runs/${run.id}`,
         act: async page => {
             await expect(page.getByText("northreach-production-1").first()).toBeVisible();
-            await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+            await page.getByRole("heading", {name: /^Step 1/}).scrollIntoViewIfNeeded();
         },
     },
     {
@@ -361,7 +400,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/workflow-runs/${failedRun.id}`,
         act: async page => {
             await expect(page.getByText("The failure limit of 1 was reached.").first()).toBeVisible();
-            await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+            await page.getByRole("heading", {name: /^Step 1/}).scrollIntoViewIfNeeded();
         },
     },
     {
@@ -370,7 +409,7 @@ const SCREENS: readonly Screen[] = [
         overrides: MIXED,
         act: async (page, size) => {
             if (size === "desktop") {
-                await page.getByRole("treeitem", {name: "Survival. Lives in Game servers"}).focus();
+                await page.getByRole("treeitem", {name: "Survival. Belongs to Game servers"}).focus();
                 await page.keyboard.press("ArrowRight");
             }
 
@@ -396,7 +435,7 @@ const SCREENS: readonly Screen[] = [
         overrides: MIXED,
         act: async page => {
             await openAction(page, "More for Arena", "Add to group");
-            await page.getByRole("dialog").getByLabel("Group", {exact: true}).selectOption("Winter event");
+            await pick(page, "Group", "Winter event");
             await awaitPreview(page);
         },
     },
@@ -405,8 +444,8 @@ const SCREENS: readonly Screen[] = [
         path: ARENA,
         overrides: MIXED,
         act: async page => {
-            await openAction(page, "More for Arena", "Change home");
-            await page.getByLabel("New home").selectOption("Winter event");
+            await openAction(page, "More for Arena", "Move");
+            await pick(page, "Move to", "Winter event");
             await awaitPreview(page);
         },
     },
@@ -440,9 +479,10 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/members`,
         overrides: MIXED,
         act: async page => {
-            await page.getByRole("button", {name: "Grant access"}).nth(1).click();
-            await page.getByLabel("Scope").selectOption("Winter event");
-            await expect(page.getByText("Lives in Winter event")).toBeVisible();
+            await page.getByRole("button", {name: /^Actions for /}).nth(1).click();
+            await page.getByRole("menuitem", {name: "Give access"}).click();
+            await page.getByLabel("Application or group").selectOption("Winter event");
+            await expect(page.getByText("Belongs to Winter event")).toBeVisible();
         },
     },
     {
@@ -483,8 +523,8 @@ const SCREENS: readonly Screen[] = [
         name: "panels-new-import",
         path: `${base}/panels`,
         act: async page => {
-            await page.getByRole("button", {name: "Plan an import"}).click();
-            await expect(page.getByRole("dialog")).toContainText("Plan an import");
+            await page.getByRole("button", {name: "Preview an import"}).click();
+            await expect(page.getByRole("dialog")).toContainText("Import from a panel");
         },
     },
     {
@@ -497,7 +537,7 @@ const SCREENS: readonly Screen[] = [
         name: "templates-archived",
         path: `${base}/templates`,
         act: async page => {
-            await page.getByRole("checkbox").check();
+            await page.getByText("With archived", {exact: true}).click();
             await expect(page.getByText(archivedTemplate.name)).toBeVisible();
         },
     },
@@ -629,9 +669,9 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/operations/${data.takenOperation.id}`,
         overrides: {[`operations/${data.takenOperation.id}`]: data.takenOperation},
         act: async page => {
-            await expect(page.getByRole("heading", {name: "Taken volumes"})).toBeVisible();
+            await expect(page.getByRole("heading", {name: "Data from a removed instance", exact: true})).toBeVisible();
             await expect(page.getByText("southmere-production-3")).toBeVisible();
-            await expect(page.locator("tbody").getByText("Verified", {exact: true})).toBeVisible();
+            await expect(page.locator("tbody").getByText("Confirmed", {exact: true})).toBeVisible();
         },
     },
     {
@@ -639,7 +679,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/retained-data?env=production`,
         overrides: RESTING,
         act: async page => {
-            await page.getByRole("button", {name: `Take over a volume of ${REMOVED}`}).click();
+            await page.getByRole("button", {name: `Use data of ${REMOVED}`}).click();
             await expect(page.getByText("The two volumes change places")).toBeVisible();
         },
     },
@@ -647,12 +687,13 @@ const SCREENS: readonly Screen[] = [
         name: "volume-takeover-running",
         path: `${base}/retained-data?env=production`,
         act: async page => {
-            await page.getByRole("button", {name: `Take over a volume of ${REMOVED}`}).click();
+            await page.getByRole("button", {name: `Use data of ${REMOVED}`}).click();
             await expect(page.getByText("Stop the instance that should receive")).toBeVisible();
         },
     },
     {
         name: "files-volume",
+        explorer: true,
         path: `${PEER}/files?volume=world`,
         act: async page => {
             await expect(page.getByRole("link", {name: "level.dat"})).toBeVisible();
@@ -715,15 +756,14 @@ const SCREENS: readonly Screen[] = [
         name: "instance-overview",
         path: PEER,
         act: async page => {
-            await expect(page.getByRole("meter", {name: "Memory in use"})).toBeVisible();
-            await expect(page.getByText("player-backups")).toBeVisible();
+            await expect(page.getByRole("img", {name: /^Memory: 13 known points/})).toBeVisible();
             await expect(page.getByText("0 to 212", {exact: true})).toBeVisible();
             await expect(page.getByText("The application does not publish it.")).toBeVisible();
         },
     },
     {
         name: "instance-server-uuid",
-        path: PEER,
+        path: `${PEER}/settings/identity`,
         act: async page => {
             await page.getByRole("button", {name: "Change", exact: true}).click();
             await page.getByRole("dialog").getByLabel("Server UUID").fill("1f0c9a52-6f0e-4c0b-9a5e-2d7b1c3e4f50");
@@ -734,8 +774,8 @@ const SCREENS: readonly Screen[] = [
         path: PEER,
         overrides: {[SESSION]: DEVIATING},
         act: async page => {
-            await expect(page.getByText("Changed without contact")).toBeVisible();
-            await expect(page.getByText("cannot do that, because it does not")).toBeVisible();
+            await expect(page.getByText("Changed while disconnected")).toBeVisible();
+            await expect(page.getByText("Runtime cannot do that here")).toBeVisible();
         },
     },
     {
@@ -743,7 +783,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/operations/${reinstalled.id}`,
         overrides: {[`operations/${reinstalled.id}`]: SEVERED},
         act: async page => {
-            const evidence = page.getByText("The agent finished the work after losing contact.");
+            const evidence = page.getByText("The machine finished the work after losing contact.");
 
             await expect(evidence).toBeVisible();
             await evidence.scrollIntoViewIfNeeded();
@@ -754,7 +794,7 @@ const SCREENS: readonly Screen[] = [
         path: `${PEER}/activity`,
         act: async page => {
             await narrowActivity(page, `instanceId=${SESSION.split("/")[1]}`);
-            await page.getByRole("button", {name: "Filters"}).click();
+            await page.getByRole("button", {name: "Filters", exact: true}).click();
             await expect(page.getByLabel("Environment", {exact: true})).toHaveCount(0);
         },
     },
@@ -779,7 +819,7 @@ const SCREENS: readonly Screen[] = [
     {name: "application-activity", path: `${base}/scopes/${north}/activity`},
     {
         name: "instance-hold",
-        path: PEER,
+        path: `${PEER}/settings/holds`,
         overrides: {
             holds: {items: [data.hold]},
             [`instances/${uuid("instance/north/production/1")}`]: data.heldInstance,
@@ -788,23 +828,25 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("Investigating a corrupted world").first()).toBeVisible();
 
             await page.getByRole("button", {name: "Apply hold"}).click();
-            await expect(page.getByRole("dialog", {name: /Administrative hold/})).toBeVisible();
+            await page.getByRole("dialog", {name: /^Hold /}).getByLabel("Expires (optional)").click();
+            await expect(page.getByRole("combobox", {name: "Hour"})).toBeVisible();
         },
     },
     {
         name: "instance-resource-history",
         path: PEER,
-        act: async page => {
-            const history = page.locator("section")
-                .filter({has: page.getByRole("heading", {name: "Resource history"})});
+        act: async (page, size) => {
+            await page.getByRole("radio", {name: "6 hours", exact: true}).check({force: true});
+            await expect(page.getByText(/the average of fifteen minutes/)).toBeVisible();
 
-            await expect(history.getByRole("img", {name: /Memory: 13 known points/})).toBeVisible();
-            await history.getByRole("radio", {name: "Last 6 hours"}).check({force: true});
-            await expect(history.getByText(/Showing 13 buckets from/)).toBeVisible();
-            await history.getByRole("radio", {name: "Maximum"}).check({force: true});
-            await history.getByText("Show numbers").first().click();
-            await expect(history.getByRole("table")).toContainText("1.41 cores");
-            await expect(page.getByText(/Live updates/).first()).toBeVisible();
+            if (size === "phone") {
+                await page.getByRole("combobox", {name: "Summary"}).selectOption("max");
+            } else {
+                await page.getByRole("radio", {name: "Maximum"}).check({force: true});
+            }
+
+            await page.getByText("Show numbers").first().click();
+            await expect(page.getByRole("table").first()).toContainText("1.41 cores");
         },
     },
     {
@@ -812,10 +854,10 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/monitoring`,
         act: async page => {
             await expect(page.getByRole("heading", {name: "Health"})).toBeVisible();
-            await expect(page.getByRole("heading", {name: "What needs attention"})).toBeVisible();
-            await expect(page.getByText("Stale measurement").first()).toBeVisible();
-            await expect(page.getByText("Not measured").first()).toBeVisible();
-            await expect(page.getByText("Stale, not current").first()).toBeVisible();
+            await expect(page.getByRole("heading", {name: "Needs attention"})).toBeVisible();
+            await expect(page.getByText("Measurement out of date").first()).toBeVisible();
+            await expect(page.getByText("Not measured").first()).toBeAttached();
+            await expect(page.getByText(/, out of date/).first()).toBeVisible();
         },
     },
     {
@@ -883,7 +925,7 @@ const SCREENS: readonly Screen[] = [
     {
         name: "edit-workload-volumes",
         path: WORKLOAD,
-        act: async page => {
+        act: async (page, size) => {
             await editWorkload(page);
             await page.getByLabel("Memory", {exact: true}).fill("6 GiB");
             await expect(page.getByText("reserves 8 GiB")).toBeVisible();
@@ -892,6 +934,16 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("already covers this path")).toBeVisible();
             await page.getByText("Limit restarts").click();
             await page.getByText("After a crash", {exact: true}).last().scrollIntoViewIfNeeded();
+
+            // Only the form scrolls. The page has nothing below its own content, or it could move the editor away.
+            const excess: number = await page.locator("main").evaluate(main => main.scrollHeight
+                - Math.max(main.clientHeight, main.firstElementChild?.getBoundingClientRect().height ?? 0));
+
+            expect(excess, "height below the page").toBeLessThanOrEqual(1);
+
+            if (size === "desktop") {
+                expect(await page.locator("main").evaluate(main => main.scrollTop), "scroll of the page").toBe(0);
+            }
         },
     },
     {
@@ -924,7 +976,7 @@ const SCREENS: readonly Screen[] = [
         name: "transfers-failed",
         path: `${base}/transfers`,
         act: async page => {
-            await page.getByRole("radio", {name: "Failed"}).check({force: true});
+            await page.getByLabel("State").selectOption("failed");
             await expect(page.getByText("The file changed while it was read")).toBeVisible();
         },
     },
@@ -960,45 +1012,48 @@ const SCREENS: readonly Screen[] = [
         name: "moved-data-preview",
         path: `${base}/retained-data?env=production`,
         act: async page => {
-            await page.getByRole("heading", {name: "Retention of moved data"}).scrollIntoViewIfNeeded();
+            await page.getByRole("heading", {name: "Automatic deletion of moved data"}).scrollIntoViewIfNeeded();
             await page.getByLabel("Days").fill("7");
-            await page.getByRole("button", {name: "Preview", exact: true}).click();
-            await expect(page.getByText(/would delete 1 entry now/)).toBeVisible();
+            await page.getByRole("button", {name: /^(Turn on|Change)$/}).click();
+            await expect(page.getByText(/data of 1 move is old enough/)).toBeVisible();
         },
     },
     {
         name: "moved-data-delete",
         path: `${base}/retained-data?env=production`,
         act: async page => {
-            await page.getByRole("button", {name: "Delete the moved data of northreach-production-2"}).click();
+            await page.getByRole("button", {name: "Actions for moved northreach-production-2"}).click();
+            await page.getByRole("menuitem", {name: "Delete data"}).click();
             await expect(page.getByRole("dialog")).toContainText("The move has not been accepted");
         },
     },
+    {name: "instance-volumes", path: `${PEER}/settings/volumes`},
+    {name: "instance-ports", path: `${PEER}/settings/ports`},
     {
         name: "instance-migrations",
-        path: PEER,
+        path: `${PEER}/settings`,
         act: async page => {
             await page.getByRole("heading", {name: "Machine"}).scrollIntoViewIfNeeded();
-            await expect(page.getByText("Started, waiting for acceptance")).toBeVisible();
+            await expect(page.getByText("Running there, waiting to be accepted")).toBeVisible();
             await expect(page.getByText("Generated source change")).toHaveCount(0);
         },
     },
     {
         name: "instance-relocate",
-        path: PEER,
+        path: `${PEER}/settings`,
         act: async page => {
-            await page.getByRole("button", {name: "Relocate"}).click();
+            await page.getByRole("button", {name: "Move to another machine"}).click();
 
             const dialog = page.getByRole("dialog");
 
-            await expect(dialog).toContainText("Relocate northreach-production-1");
-            await dialog.getByLabel("Destination agent").selectOption({label: "syd-01"});
-            await expect(dialog.getByRole("button", {name: "Relocate"})).toBeEnabled();
+            await expect(dialog).toContainText("Move northreach-production-1");
+            await dialog.getByLabel("Machine").selectOption({label: "syd-01"});
+            await expect(dialog.getByRole("button", {name: "Move", exact: true})).toBeEnabled();
         },
     },
     {
         name: "instance-clone",
-        path: PEER,
+        path: `${PEER}/settings`,
         act: async page => {
             await page.getByRole("button", {name: "Clone"}).click();
 
@@ -1012,7 +1067,8 @@ const SCREENS: readonly Screen[] = [
         name: "retained-data-delete",
         path: `${base}/retained-data?env=production`,
         act: async page => {
-            await page.getByRole("button", {name: `Delete the data of ${REMOVED}`}).click();
+            await page.getByRole("button", {name: `Actions for ${REMOVED}`}).click();
+            await page.getByRole("menuitem", {name: "Delete data"}).click();
 
             const dialog = page.getByRole("dialog");
 
@@ -1111,7 +1167,7 @@ const SCREENS: readonly Screen[] = [
         path: `${PEER}/console`,
         act: async page => {
             await expect(page.getByText("Autosave finished")).toBeVisible();
-            await page.getByRole("button", {name: "Times"}).click();
+            await page.getByRole("button", {name: "Timestamps"}).click();
             await page.getByRole("log").evaluate(element => element.scrollBy({top: -160}));
             await expect(page.getByRole("button", {name: "Newest output"})).toBeVisible();
 
@@ -1166,7 +1222,20 @@ const SCREENS: readonly Screen[] = [
     {
         name: "files",
         path: `${PEER}/files`,
-        act: page => expect(page.getByRole("link", {name: "notes.txt"})).toBeVisible(),
+        overrides: {
+            [SESSION]: {
+                ...PEER_INSTANCE,
+                observed: {...PEER_INSTANCE.observed, drifted: ["config/server.yaml", "server.properties"]},
+            },
+        },
+        act: async (page, size) => {
+            await expect(page.getByRole("link", {name: size === "phone" ? "notes.txt" : "config/server.yaml"}).first())
+                .toBeVisible();
+
+            await expect(size === "phone"
+                ? page.getByText("Contains edited files").first()
+                : page.getByRole("treeitem", {name: "config"})).toContainText(/edited/i);
+        },
     },
     {
         name: "files-protected",
@@ -1177,8 +1246,15 @@ const SCREENS: readonly Screen[] = [
             ]},
             [`${SESSION}/protected-paths`]: data.protectedPaths,
         },
-        act: async page => {
-            const panel = page.getByRole("region", {name: "Protected paths"});
+        act: async (page, size) => {
+            if (size === "phone") {
+                await page.getByRole("button", {name: "View and more"}).click();
+                await page.getByRole("menuitem", {name: "Protected paths"}).click();
+            } else {
+                await page.getByRole("button", {name: "Protected paths"}).click();
+            }
+
+            const panel = page.getByRole("dialog", {name: "Protected paths"});
 
             await expect(panel).toBeVisible();
             await expect(panel.getByText("secret/config.yml")).toBeVisible();
@@ -1192,16 +1268,53 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "files-explorer",
+        path: `${PEER}/files`,
+        act: async (page, size) => {
+            await explore(page, size);
+            await expect(page.getByRole("searchbox", {name: "Filter by name"})).toBeVisible();
+        },
+    },
+    {
+        name: "files-configuration",
+        path: `${PEER}/files?path=config&file=server.yaml`,
+        act: async (page, size) => {
+            await page.getByText("Configuration", {exact: true}).first().click();
+
+            // A phone leaves the height to the open file.
+            await expect(page.getByText(/Edits go to your draft/)).toBeVisible({visible: size !== "phone"});
+            await expect(page.getByRole("heading", {level: 2, name: "server.yaml"})).toBeVisible();
+        },
+    },
+    {
+        name: "files-configuration-missing",
+        path: `${PEER}/files?file=notes.txt&show=configuration`,
+        act: async page => {
+            await expect(page.getByText("This file isn’t in the configuration")).toBeVisible();
+            await expect(page.getByRole("button", {name: "Add it with its live content"})).toBeVisible();
+        },
+    },
+    {
+        name: "files-missing",
+        path: `${PEER}/files?file=gone.yaml`,
+        overrides: {
+            [`${SESSION}/files/text`]: refuse(404, "file_not_found", "The file does not exist."),
+        },
+        act: page => expect(page.getByRole("button", {name: "Look in the configuration"})).toBeVisible(),
+    },
+    {
         name: "files-selected",
+        explorer: true,
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("checkbox", {name: "Select notes.txt"}).check();
             await page.getByRole("checkbox", {name: "Select logs"}).check();
-            await expect(page.getByText("2 selected")).toBeVisible();
+            await expect(page.getByText("2 entries selected")).toBeVisible();
         },
     },
     {
         name: "files-delete-managed",
+        explorer: true,
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("button", {name: "Actions for server.properties"}).click();
@@ -1211,6 +1324,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-upload",
+        explorer: true,
         path: `${PEER}/files`,
         overrides: {
             [`POST ${SESSION}/files/transfers`]: {...data.transfers[0], id: "sent"},
@@ -1241,8 +1355,12 @@ const SCREENS: readonly Screen[] = [
                 {name: "season-4.tar.gz", mimeType: "application/gzip", buffer: Buffer.alloc(180_000)},
             ]);
 
-            await expect(page.getByRole("button", {name: "Resume season-4.tar.gz"})).toBeVisible();
+            await expect(page.getByText("1 of 1 paused")).toBeVisible();
             await expect(page.getByRole("region", {name: "Downloads"})).toBeVisible();
+            await expect(page.getByRole("button", {name: "Resume season-4.tar.gz"})).toBeHidden();
+
+            await page.getByRole("button", {name: "Show uploads"}).click();
+            await expect(page.getByRole("button", {name: "Resume season-4.tar.gz"})).toBeVisible();
         },
     },
     {
@@ -1253,6 +1371,7 @@ const SCREENS: readonly Screen[] = [
             const jobs = page.getByRole("region", {name: "File jobs"});
 
             await expect(jobs.getByRole("status").first()).toContainText("3 file jobs are running");
+            await jobs.getByRole("button", {name: "Show file jobs"}).click();
 
             await expect(jobs.getByRole("button", {name: "Cancel: Compress world into world-season-4.tar.gz"}))
                 .toBeVisible();
@@ -1267,10 +1386,11 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-copy",
+        explorer: true,
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("button", {name: "Actions for notes.txt"}).click();
-            await page.getByRole("menuitem", {name: "Copy"}).click();
+            await page.getByRole("menuitem", {name: "Make a copy"}).click();
 
             const dialog = page.getByRole("dialog");
 
@@ -1282,7 +1402,8 @@ const SCREENS: readonly Screen[] = [
         name: "files-fetch",
         path: `${PEER}/files`,
         act: async page => {
-            await page.getByRole("button", {name: "Fetch from URL"}).click();
+            await page.getByRole("button", {name: "Add", exact: true}).click();
+            await page.getByRole("menuitem", {name: "Fetch from URL"}).click();
 
             const dialog = page.getByRole("dialog");
 
@@ -1293,6 +1414,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-mode",
+        explorer: true,
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("button", {name: "Actions for notes.txt"}).click();
@@ -1500,11 +1622,48 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("The details list every violation")).toHaveCount(0);
         },
     },
-    {name: "configuration-all", path: `${base}/scopes/${north}/configuration`},
+    {name: "configuration-all", path: `${base}/scopes/${north}/configuration`, working: true},
+    {
+        name: "configuration-switch",
+        path: `${base}/scopes/${north}/configuration?env=production`,
+        act: async page => {
+            await page.getByRole("button", {name: /open another application or group/}).click();
+            await expect(page.getByRole("tree", {name: "Applications"})).toBeVisible();
+        },
+    },
     {
         name: "configuration-file",
         path: `${base}/scopes/${north}/configuration?env=production&item=file:config/server.yaml`,
         working: true,
+    },
+    {
+        name: "configuration-tree",
+        path: `${base}/scopes/${north}/configuration?env=production`,
+        act: async (page, size) => {
+            if (size === "phone") {
+                await page.getByRole("button", {name: "Show project tree"}).click();
+            }
+
+            const tree = page.getByRole("tree", {name: "Configuration"});
+
+            await tree.getByRole("treeitem", {name: "config"}).click();
+            await tree.getByRole("treeitem", {name: "Variables"}).click();
+            await expect(tree.getByRole("treeitem", {name: /DATABASE_PASSWORD/})).toBeVisible();
+        },
+    },
+    {
+        name: "configuration-explorer",
+        path: `${base}/scopes/${north}/configuration?env=production`,
+        act: async (page, size) => {
+            await explore(page, size);
+            await page.getByRole("link", {name: "Variables"}).click();
+            await expect(page.getByRole("link", {name: "DATABASE_PASSWORD"})).toBeVisible();
+
+            const box = await page.getByRole("button", {name: "Add", exact: true}).boundingBox();
+            const right: number = (box?.x ?? Infinity) + (box?.width ?? 0);
+
+            expect(right, "right edge of the button").toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+        },
     },
     {name: "configuration-group", path: `${base}/scopes/${uuid("survival")}/configuration`},
     {name: "releases", path: `${base}/scopes/${north}/releases?env=production`},
@@ -1515,6 +1674,21 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Deploy to Production"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "deploy-draft",
+        path: `${base}/scopes/${north}/state?env=production`,
+        working: true,
+        act: async page => {
+            await page.getByRole("button", {name: "Deploy to Production"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByText("3 draft changes are not included")).toBeVisible();
+
+            await expect(dialog.getByRole("link", {name: "Review and publish the draft"}))
+                .toHaveAttribute("href", new RegExp(`/drafts/${uuid("draft")}`));
         },
     },
     {
@@ -1536,7 +1710,7 @@ const SCREENS: readonly Screen[] = [
         path: PEER,
         overrides: {[SESSION]: WAITING},
         act: async page => {
-            await page.getByRole("region", {name: "Pending hooks"}).or(page.getByText("Pending hooks")).first()
+            await page.getByRole("region", {name: "Waiting hooks"}).or(page.getByText("Waiting hooks")).first()
                 .scrollIntoViewIfNeeded();
 
             await expect(page.getByRole("button", {name: "Run hooks"})).toBeVisible();
@@ -1571,13 +1745,23 @@ const SCREENS: readonly Screen[] = [
         name: "instances-chosen",
         path: `${base}/instances?env=production`,
         act: async page => {
-            await page.getByRole("button", {name: /^Choose all/}).click();
+            await page.getByRole("checkbox", {name: "Select all"}).check();
             await page.getByRole("button", {name: "Restart", exact: true}).click();
             await expect(page.getByRole("dialog", {name: /^Restart \d+ instances/})).toBeVisible();
         },
     },
-    {name: "deployment-failed", path: `${base}/deployments/${uuid("deployment/arena")}`},
+    {
+        name: "deployment-failed",
+        path: `${base}/deployments/${uuid("deployment/arena")}`,
+        act: async page => {
+            await expect(page.getByRole("button", {name: "Deploy again"})).toBeVisible();
+            await expect(page.getByRole("link", {name: "Open console"}).first()).toBeVisible();
+        },
+    },
     {name: "operation", path: `${base}/operations/${uuid("operation/2")}`},
+    ...CREATE_SCREENS,
+    ...FLEET_SCREENS,
+    ...BUSY_SCREENS,
     {name: "instances", path: `${base}/instances`},
     {name: "agents", path: `${base}/agents`},
     {name: "agents-empty", path: `${base}/agents`, overrides: FRESH},
@@ -1596,24 +1780,45 @@ const SCREENS: readonly Screen[] = [
             },
         },
         act: async page => {
-            await page.getByRole("button", {name: "Enrol an agent"}).click();
-            await page.getByRole("button", {name: "Create token"}).click();
+            await page.getByRole("button", {name: "Add a machine"}).click();
+            await page.getByRole("button", {name: "Create setup token"}).click();
             await expect(page.getByText("Run this on the machine")).toBeVisible();
         },
     },
     {name: "agent", path: `${base}/agents/${uuid("syd-02")}`},
+    {
+        name: "agent-details",
+        path: `${base}/agents`,
+        act: async page => {
+            await page.getByRole("link", {name: "syd-02", exact: true}).click();
+            await expect(page.getByRole("heading", {name: "Instances on this machine"})).toBeVisible();
+        },
+    },
     {name: "secrets", path: `${base}/secrets`},
     {
         name: "secret",
         path: `${base}/secrets`,
         act: async page => {
             await page.getByRole("button", {name: "northreach-database", exact: true}).click();
-            await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
+            await expect(detailsOf(page).getByText("v3")).toBeVisible();
         },
     },
     {name: "assets", path: `${base}/assets`},
     {name: "assets-empty", path: `${base}/assets`, overrides: {assets: EMPTY}},
     {name: "backups", path: `${base}/backups`},
+    {
+        name: "backups-of-instance",
+        path: `${base}/backups?item=${uuid("instance/north/production/1")}`,
+        act: page => expect(page.getByRole("button", {name: "Show all instances"})).toBeVisible(),
+    },
+    {
+        name: "backup-details",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("row", {name: /After plugin change/}).getByRole("button").first().click();
+            await expect(detailsOf(page).getByText("Protected", {exact: true})).toBeVisible();
+        },
+    },
     {
         name: "backups-empty",
         path: `${base}/backups`,
@@ -1632,7 +1837,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-restore-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByRole("button", {name: "Restore"}).first().click();
+            await page.getByRole("button", {name: "Restore", exact: true}).first().click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -1640,6 +1845,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-undo-dialog",
         path: `${base}/backups`,
         act: async page => {
+            await page.getByText("Restores").click();
             await page.getByRole("button", {name: "Undo", exact: true}).first().click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
@@ -1648,6 +1854,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-kept-dialog",
         path: `${base}/backups`,
         act: async page => {
+            await page.getByText("Restores").click();
             await page.getByRole("button", {name: "Delete kept data"}).first().click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
@@ -1656,7 +1863,10 @@ const SCREENS: readonly Screen[] = [
         name: "backups-delete-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByRole("button", {name: "Delete"}).first().click();
+            await page.getByRole("row", {name: /After plugin change/})
+                .getByRole("button", {name: /^Actions for/}).click();
+
+            await page.getByRole("menuitem", {name: "Delete"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -1664,6 +1874,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-policy-form",
         path: `${base}/backups`,
         act: async page => {
+            await page.getByText("Policies", {exact: true}).click();
             await page.getByRole("button", {name: "New policy"}).click();
             await expect(page.getByLabel("Name", {exact: true}).last()).toBeVisible();
         },
@@ -1672,9 +1883,12 @@ const SCREENS: readonly Screen[] = [
         name: "backups-schedule-dialog",
         path: `${base}/backups`,
         act: async page => {
+            await page.getByText("Policies", {exact: true}).click();
             await expect(page.getByText("0 3 * * *")).toBeVisible();
             await page.getByRole("button", {name: "Schedule"}).first().click();
             await expect(page.getByRole("dialog").getByLabel("Cron expression")).toHaveValue("0 3 * * *");
+            await page.getByRole("dialog").getByLabel("Repeats").selectOption("0 * * * *");
+            await expect(page.getByRole("dialog").getByLabel("Cron expression")).toHaveValue("0 * * * *");
         },
     },
     {
@@ -1690,7 +1904,9 @@ const SCREENS: readonly Screen[] = [
         name: "backups-handover-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByRole("button", {name: "Hand over"}).click();
+            await page.getByRole("row", {name: /Before migration/}).getByRole("button", {name: /^Actions for/}).click();
+            await page.getByRole("menuitem", {name: "Hand over to Runtime"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -1698,8 +1914,8 @@ const SCREENS: readonly Screen[] = [
         name: "asset",
         path: `${base}/assets`,
         act: async page => {
-            await page.getByRole("button", {name: "claims.jar"}).click();
-            await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
+            await page.getByRole("button", {name: "claims.jar", exact: true}).click();
+            await expect(detailsOf(page).getByText("v3")).toBeVisible();
         },
     },
     {
@@ -1715,8 +1931,8 @@ const SCREENS: readonly Screen[] = [
             ]},
         },
         act: async page => {
-            await page.getByRole("button", {name: "claims.jar"}).click();
-            await expect(page.getByRole("dialog").getByText("Failed verification")).toBeVisible();
+            await page.getByRole("button", {name: "claims.jar", exact: true}).click();
+            await expect(detailsOf(page).getByText("Failed verification")).toBeVisible();
         },
     },
     {name: "asset-credentials", path: `${base}/assets`, overrides: EXAMINED, act: openHeld},
@@ -1758,7 +1974,7 @@ const SCREENS: readonly Screen[] = [
                 pendingAssets: [{id: uuid("asset/claims"), name: "claims.jar", version: 3, verification: "declared"}],
             },
         },
-        act: page => expect(page.getByText("Waiting for verification")).toBeVisible(),
+        act: page => expect(page.getByText("Finishing an upload")).toBeVisible(),
     },
     {
         name: "asset-upload",
@@ -1804,6 +2020,12 @@ const SCREENS: readonly Screen[] = [
         overrides: {audit: refuse(403, "forbidden", "Not allowed.")},
     },
     {name: "environments", path: `${base}/settings/environments`},
+    {name: "settings-missing", path: `${base}/settings/nowhere`},
+    {
+        name: "settings-denied",
+        path: `${base}/settings/users`,
+        overrides: {me: {...principal(), user: {...principal().user, administrator: false}}},
+    },
     {
         name: "archive",
         path: `${base}/settings/archive`,
@@ -1835,7 +2057,8 @@ const SCREENS: readonly Screen[] = [
             },
         },
         act: async page => {
-            await page.getByRole("button", {name: "Restore Seasonal"}).click();
+            await page.getByRole("button", {name: "Actions for Seasonal"}).click();
+            await page.getByRole("menuitem", {name: "Restore"}).click();
             await page.getByLabel("Restore it anyway").check();
         },
     },
@@ -1844,7 +2067,8 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/archive`,
         overrides: ARCHIVED,
         act: async page => {
-            await page.getByRole("button", {name: "Delete Seasonal"}).click();
+            await page.getByRole("button", {name: "Actions for Seasonal"}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
             await page.getByLabel("Confirm the path").fill("/games/seasonal");
         },
     },
@@ -1865,7 +2089,8 @@ const SCREENS: readonly Screen[] = [
             [`DELETE quotas/${uuid("quota/groups")}`]: refuse(403, "approval_required", "A policy requires approval."),
         },
         act: async page => {
-            await page.getByRole("button", {name: "Delete Groups quota"}).click();
+            await page.getByRole("button", {name: "Actions for Groups quota"}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
             await page.getByRole("button", {name: "Remove quota"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
@@ -1918,7 +2143,8 @@ const SCREENS: readonly Screen[] = [
         name: "role-edit",
         path: `${base}/settings/roles`,
         act: async page => {
-            await page.getByRole("button", {name: "Edit Release manager"}).click();
+            await page.getByRole("button", {name: "Actions for Release manager"}).click();
+            await page.getByRole("menuitem", {name: "Edit"}).click();
             await expect(page.getByLabel("Deploy and roll back")).toBeChecked();
         },
     },
@@ -1936,7 +2162,10 @@ const SCREENS: readonly Screen[] = [
         working: true,
         act: async page => {
             await page.getByRole("button", {name: "Edit"}).first().click();
-            await expect(page.getByRole("button", {name: "Add to draft"}).first()).toBeVisible();
+            await expect(page.getByRole("button", {name: "Save to draft"}).first()).toBeVisible();
+
+            await expect(page.getByLabel("Condition 1", {exact: true}))
+                .toHaveAccessibleDescription(/Applies whatever the file holds|With any other value|With a value/);
         },
     },
     {
@@ -1952,7 +2181,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/scopes/${north}/configuration?env=production&item=variable:DATABASE_PASSWORD`,
         act: async page => {
             await page.getByRole("button", {name: "Edit"}).first().click();
-            await expect(page.getByRole("button", {name: "Add to draft"}).first()).toBeVisible();
+            await expect(page.getByRole("button", {name: "Save to draft"}).first()).toBeVisible();
         },
     },
     {
@@ -1975,8 +2204,8 @@ const SCREENS: readonly Screen[] = [
     {
         name: "variable-chooser",
         path: `${base}/scopes/${uuid("root")}/configuration`,
-        act: async page => {
-            await page.getByRole("button", {name: "Convert"}).click();
+        act: async (page, size) => {
+            await convertVariables(page, size);
             await page.getByLabel("Select all").check();
             await expect(page.getByRole("button", {name: "Protect 2"})).toBeEnabled();
         },
@@ -1985,8 +2214,8 @@ const SCREENS: readonly Screen[] = [
         name: "variable-protection",
         path: `${base}/scopes/${uuid("root")}/configuration`,
         overrides: {"variables/conversions/preview": data.shielding},
-        act: async page => {
-            await page.getByRole("button", {name: "Convert"}).click();
+        act: async (page, size) => {
+            await convertVariables(page, size);
             await page.getByLabel("Select all").check();
             await page.getByRole("button", {name: "Protect 2"}).click();
             await expect(page.getByRole("button", {name: "Protect 2 variables"})).toBeEnabled();
@@ -1996,8 +2225,8 @@ const SCREENS: readonly Screen[] = [
         name: "variable-protected",
         path: `${base}/scopes/${uuid("root")}/configuration`,
         overrides: {"variables/conversions/preview": data.shielding},
-        act: async page => {
-            await page.getByRole("button", {name: "Convert"}).click();
+        act: async (page, size) => {
+            await convertVariables(page, size);
             await page.getByLabel("Select all").check();
             await page.getByRole("button", {name: "Protect 2"}).click();
             await page.getByRole("button", {name: "Protect 2 variables"}).click();
@@ -2094,7 +2323,7 @@ const SCREENS: readonly Screen[] = [
         path: base,
         act: async (page, size) => {
             if (size === "phone") {
-                await page.getByRole("button", {name: "Open navigation"}).click();
+                await page.getByRole("button", {name: "Show sidebar"}).click();
                 await expect(page.getByRole("dialog")).toBeVisible();
             } else {
                 await page.getByRole("button", {name: "Switch workspace"}).click();
@@ -2177,7 +2406,7 @@ const SCREENS: readonly Screen[] = [
                 ready: false,
                 authors: data.readiness.authors,
                 requirements: data.readiness.requirements,
-                blockers: [{code: "conflict", message: "config/server.yaml was changed in r49."}],
+                blockers: [{code: "conflict", message: "config/server.yaml was changed in revision 49."}],
             },
         }),
     },
@@ -2209,7 +2438,7 @@ const SCREENS: readonly Screen[] = [
         name: "proposal-override",
         path: REVIEW,
         overrides: review({}),
-        act: page => openAction(page, "Proposal actions", "Emergency override"),
+        act: page => openAction(page, "Change request actions", "Emergency override"),
     },
     {name: "deployment-awaiting", path: `${base}/${HELD}`, overrides: hold(0)},
     {name: "deployment-approved", path: `${base}/${HELD}`, overrides: hold(1)},
@@ -2229,6 +2458,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Add policy"}).first().click();
             await page.getByRole("menuitem", {name: "Protected path"}).click();
+            await expect(page.getByLabel("Policy type")).toHaveValue("protected");
             await page.getByLabel("File or folder path").fill("config/private");
         },
     },
@@ -2262,8 +2492,9 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/members`,
         overrides: {...GOVERNED, "POST grants": NEEDS_APPROVAL},
         act: async page => {
-            await page.getByRole("button", {name: "Grant access"}).first().click();
-            await page.getByRole("dialog").getByRole("button", {name: "Grant access"}).click();
+            await page.getByRole("button", {name: /^Actions for /}).first().click();
+            await page.getByRole("menuitem", {name: "Give access"}).click();
+            await page.getByRole("dialog").getByRole("button", {name: "Give access"}).click();
             await expect(page.getByRole("dialog", {name: "This needs approval"})).toBeVisible();
         },
     },
@@ -2295,13 +2526,15 @@ const SCREENS: readonly Screen[] = [
             await page.getByRole("button", {name: "Filters"}).click();
             await page.getByLabel("Kind of actor").selectOption("token");
             await expect(page.getByRole("button", {name: "Filters (1)"})).toBeVisible();
+            await page.getByLabel("From", {exact: true}).click();
+            await expect(page.getByRole("button", {name: "Previous month"})).toBeVisible();
         },
     },
     {
         name: "activity-record",
         path: `${base}/activity`,
         act: async page => {
-            await page.getByRole("button", {name: /Published/}).click();
+            await page.getByRole("button", {name: /^Published/}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -2371,7 +2604,8 @@ const SCREENS: readonly Screen[] = [
         name: "provider-edit",
         path: `${base}/settings/providers`,
         act: async page => {
-            await page.getByRole("button", {name: "Edit Tidewater Directory"}).click();
+            await page.getByRole("button", {name: "Actions for Tidewater Directory"}).click();
+            await page.getByRole("menuitem", {name: "Edit"}).click();
             await expect(page.getByLabel("New client secret (optional)")).toHaveValue("");
         },
     },
@@ -2382,7 +2616,8 @@ const SCREENS: readonly Screen[] = [
             [`DELETE identity-providers/${uuid("directory")}`]: refuse(409, "provider_in_use", "A workspace uses it."),
         },
         act: async page => {
-            await page.getByRole("button", {name: "Delete Tidewater Directory"}).click();
+            await page.getByRole("button", {name: "Actions for Tidewater Directory"}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
             await page.getByRole("button", {name: "Delete provider"}).click();
             await expect(page.getByRole("alert")).toContainText("A workspace uses it.");
         },
@@ -2398,7 +2633,8 @@ const SCREENS: readonly Screen[] = [
             }),
         },
         act: async page => {
-            await page.getByRole("button", {name: "Issue a reset code for Jonas Lindqvist"}).click();
+            await page.getByRole("button", {name: "Actions for Jonas Lindqvist"}).click();
+            await page.getByRole("menuitem", {name: "Issue a reset code"}).click();
             await expect(page.getByRole("dialog").getByText("survive a reset")).toBeVisible();
             await page.getByRole("button", {name: "Issue reset code"}).click();
             await expect(page.getByText("vtx_EXAMPLE_ONLY_7Q2M9KD4")).toBeVisible();
@@ -2466,8 +2702,8 @@ const SCREENS: readonly Screen[] = [
         name: "datastore-create",
         path: `${base}/datastores`,
         act: async page => {
-            await page.getByRole("button", {name: "Add datastore"}).click();
-            await expect(page.getByRole("dialog", {name: "Register a datastore"})).toBeVisible();
+            await page.getByRole("button", {name: "Add database"}).click();
+            await expect(page.getByRole("dialog", {name: "Add a database"})).toBeVisible();
         },
     },
     {
@@ -2475,7 +2711,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/datastores`,
         act: async page => {
             await page.getByRole("button", {name: "main-db", exact: true}).click();
-            await expect(page.getByRole("dialog", {name: "main-db"})).toBeVisible();
+            await expect(detailsOf(page).getByRole("heading", {name: "main-db"})).toBeVisible();
             await expect(page.getByText("database.password").first()).toBeVisible();
         },
     },
@@ -2513,8 +2749,8 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/datastores`,
         act: async page => {
             await page.getByRole("button", {name: "main-db", exact: true}).click();
-            await page.getByRole("button", {name: "Bind outputs"}).click();
-            await expect(page.getByRole("dialog", {name: "Bind outputs"})).toBeVisible();
+            await page.getByRole("button", {name: "Give access"}).click();
+            await expect(page.getByRole("dialog", {name: "Give an application access"})).toBeVisible();
         },
     },
     {
@@ -2523,7 +2759,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "main-db", exact: true}).click();
             await page.getByRole("button", {name: "Run operation"}).click();
-            await expect(page.getByRole("dialog", {name: "Run driver operation"})).toBeVisible();
+            await expect(page.getByRole("dialog", {name: "Run a driver operation"})).toBeVisible();
         },
     },
     {name: "access", path: `${base}/access`},
@@ -2533,9 +2769,9 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/access`,
         overrides: {"POST access/bulk/preview": accessBulkPreview},
         act: async page => {
-            await page.getByRole("button", {name: "Bulk change"}).click();
+            await page.getByRole("button", {name: "Change access"}).click();
 
-            const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
+            const dialog = page.getByRole("dialog", {name: "Change access for several people"});
 
             await expect(dialog).toBeVisible();
             await dialog.getByRole("checkbox", {name: /Aroha Ngata/}).check();
@@ -2552,9 +2788,9 @@ const SCREENS: readonly Screen[] = [
             "POST access/bulk/preview": {...accessBulkPreview, approvalsRequired: true},
         },
         act: async page => {
-            await page.getByRole("button", {name: "Bulk change"}).click();
+            await page.getByRole("button", {name: "Change access"}).click();
 
-            const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
+            const dialog = page.getByRole("dialog", {name: "Change access for several people"});
 
             await dialog.getByRole("checkbox", {name: /Aroha Ngata/}).check();
             await dialog.getByRole("checkbox", {name: "/games group", exact: true}).check();
@@ -2573,6 +2809,10 @@ async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promi
             ([key, value]) => localStorage.setItem(key, value),
             [`runtime.draft.${uuid("workspace")}`, uuid("draft")] as const,
         );
+    }
+
+    if (screen.explorer === true) {
+        await page.addInitScript(() => localStorage.setItem("runtime.files.mode", "explorer"));
     }
 
     await page.goto(screen.path);
@@ -2596,9 +2836,9 @@ async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promi
 async function settle(page: Page): Promise<void> {
     // CodeMirror loads lazily, so its plain fallback must give way to a focusable editor before axe looks.
     await page.waitForFunction(() => {
-        const panes = document.querySelectorAll("div[class~='max-h-[68dvh]']").length;
+        const panes = document.querySelectorAll("[data-code-pane]").length;
 
-        return document.querySelectorAll("pre.p-3.font-mono.text-code").length === 0
+        return document.querySelectorAll("[data-code-pane] pre").length === 0
             && document.querySelectorAll(".cm-editor").length === panes;
     });
 

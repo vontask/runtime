@@ -7,6 +7,7 @@ import {beforeEach, describe, expect, it, vi} from "vitest";
 import type {Schema} from "@/api/client";
 import type {ProposalSubject} from "@/features/governance/propose-dialog";
 import {MirrorPanel} from "@/features/mirror/mirror-panel";
+import {Page} from "@/ui/page";
 import {ToastProvider} from "@/ui/toast";
 
 // The client captures both when it is imported. Node's Request also refuses relative addresses.
@@ -93,9 +94,18 @@ async function serve(request: Request): Promise<Response> {
 async function open(button: string): Promise<HTMLElement> {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
 
-    render(<QueryClientProvider client={client}><ToastProvider><MirrorPanel /></ToastProvider></QueryClientProvider>);
+    render(
+        <QueryClientProvider client={client}>
+            <ToastProvider><Page title="Git mirror"><MirrorPanel /></Page></ToastProvider>
+        </QueryClientProvider>,
+    );
 
-    await userEvent.click(await screen.findByRole("button", {name: button}));
+    if (["Change", "Delete", "Disable"].includes(button)) {
+        await userEvent.click(await screen.findByRole("button", {name: "Mirror actions"}));
+        await userEvent.click(await screen.findByRole("menuitem", {name: button}));
+    } else {
+        await userEvent.click(await screen.findByRole("button", {name: button}));
+    }
 
     return screen.findByRole("dialog");
 }

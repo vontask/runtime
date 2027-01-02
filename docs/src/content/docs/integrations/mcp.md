@@ -66,7 +66,7 @@ Two settings work together:
   the token itself could do.
 
 Without `--read-only`, the assistant can also edit and publish drafts, deploy, roll back, restart or hold instances, and
-decide on proposals, as far as the token allows. For tasks without a tool of their own, it can look up
+decide on change requests, as far as the token allows. For tasks without a tool of their own, it can look up
 [operations of the API](/docs/runtime/reference/api) and call them. That includes console commands, changes to files of a
 running instance, and the management of members, permissions, and policies. Consider these points before you grant it
 more than `viewer`:
@@ -94,7 +94,7 @@ new secret, a registry password, or the key of a panel yourself.
 
 Some tasks are deliberately left to people, whatever the token permits:
 
-- creating API tokens and the tokens with which machines enrol
+- creating API tokens and the tokens with which machines are added
 - signing in, passwords, second factors, SSH keys, and identity providers
 - uploading and downloading files
 - emergency overrides of approvals

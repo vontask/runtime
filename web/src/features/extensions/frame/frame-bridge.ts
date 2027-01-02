@@ -1,4 +1,5 @@
 import {
+    LATER_TOKEN_NAMES,
     MAX_MESSAGES_PER_SECOND,
     MAX_REQUESTS_PER_MINUTE,
     PROTOCOL_VERSION,
@@ -20,6 +21,7 @@ import type {
     ThemeState,
     ThemeChangedMessage,
     ToastLevel,
+    TokensMessage,
 } from "../../../../../sdk/dashboard/src/protocol";
 
 import type {FrameRequest, FrameRequestHandler, FrameReply} from "./frame-request";
@@ -299,14 +301,7 @@ export class FrameBridge {
         this.sendPort(contextMessage);
 
         if (this.latestTheme !== undefined) {
-            this.sendPort({
-                v: PROTOCOL_VERSION,
-                id: createMessageId(),
-                type: "theme",
-                mode: this.latestTheme.mode,
-                tokens: {...this.latestTheme.tokens},
-                revision: this.latestTheme.revision,
-            });
+            this.sendTheme("theme", this.latestTheme);
         }
 
         this.options.onReady();
@@ -319,19 +314,37 @@ export class FrameBridge {
             return;
         }
 
-        const message: ThemeChangedMessage = {
-            v: PROTOCOL_VERSION,
-            id: createMessageId(),
-            type: "theme.changed",
-            mode: theme.mode,
-            tokens: {...theme.tokens},
-            revision: theme.revision,
-        };
-
-        this.sendPort(message);
+        this.sendTheme("theme.changed", theme);
     }
 
-    private sendPort(message: ContextMessage | ThemeMessage | ThemeChangedMessage | ResponseMessage): void {
+    /**
+     * Sends the later tokens before the theme they belong to. An earlier SDK discards a whole theme that holds a name
+     * it does not know, but ignores a message of a type it does not know.
+     */
+    private sendTheme(type: "theme" | "theme.changed", {mode, tokens, revision}: ThemeState): void {
+        const first: Record<string, string> = {...tokens};
+        const later: Record<string, string> = {};
+
+        for (const name of LATER_TOKEN_NAMES) {
+            const value: string | undefined = tokens[name];
+
+            if (value !== undefined) {
+                later[name] = value;
+            }
+
+            delete first[name];
+        }
+
+        if (Object.keys(later).length > 0) {
+            this.sendPort({v: PROTOCOL_VERSION, id: createMessageId(), type: "theme.tokens", tokens: later, revision});
+        }
+
+        this.sendPort({v: PROTOCOL_VERSION, id: createMessageId(), type, mode, tokens: first, revision});
+    }
+
+    private sendPort(
+        message: ContextMessage | TokensMessage | ThemeMessage | ThemeChangedMessage | ResponseMessage,
+    ): void {
         if (!this.active || this.port === undefined) {
             return;
         }

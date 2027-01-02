@@ -276,7 +276,7 @@ func parseChange(body generated.ChangePut) (record, []byte, error) {
 	}
 
 	if body.Template != nil && (change.deleted || change.kind != generated.EntryKindPatch) {
-		return record{}, nil, fault.Invalid("Only a patch has the template property. A file has its own.")
+		return record{}, nil, fault.Invalid("Only an override has the template property. A file has its own.")
 	}
 
 	if change.deleted {
@@ -429,10 +429,10 @@ func explainPatch(err error) error {
 		return fmt.Errorf("check patch: %w", err)
 	}
 
-	message := "The patch cannot be used: " + failure.Reason + "."
+	message := "The override cannot be used: " + failure.Reason + "."
 
 	if failure.Path != "" {
-		message = "The patch cannot be used at " + failure.Path + ": " + failure.Reason + "."
+		message = "The override cannot be used at " + failure.Path + ": " + failure.Reason + "."
 	}
 
 	return fault.Unprocessable(string(failure.Code), message)
@@ -529,7 +529,7 @@ func admitChange(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change rec
 		}
 
 		if !holds {
-			return fault.Unprocessable("nothing_to_delete", "No published entry has this scope, environment, and path.")
+			return fault.Unprocessable("nothing_to_delete", "No published entry has this application, group, or workspace, environment, and path.")
 		}
 
 		return nil
@@ -550,7 +550,8 @@ func admitChange(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change rec
 	}
 
 	if !holds {
-		return fault.Unprocessable("invalid_selector", "Every selected scope must be the entry's scope or beneath it.")
+		return fault.Unprocessable("invalid_selector", "Every selected application or group must be the one that "+
+			"holds the entry, or beneath it.")
 	}
 
 	if err := checkTemplates(ctx, tx, workspace, []record{change}); err != nil {
@@ -587,7 +588,7 @@ func checkSecrets(ctx context.Context, source database.Source, workspace uuid.UU
 	if slices.Contains(usable, false) {
 		return fault.Unprocessable(
 			"secret_unavailable",
-			"A referenced secret or version does not exist, belongs to another scope or environment, or is not "+
+			"A referenced secret or version does not exist, belongs to another application, group, or workspace or to another environment, or is not "+
 				"available to you.",
 		)
 	}

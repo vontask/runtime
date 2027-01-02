@@ -177,7 +177,7 @@ func (handler *Handler) addSecret(
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return generated.Secret{}, fault.Conflict(
-			"secret_exists", "This scope and environment already have a secret with that name.",
+			"secret_exists", "A secret with that name already exists in this application, group, or workspace and environment.",
 		)
 	}
 

@@ -33,7 +33,7 @@ test("creates, renames, archives, and restores an environment", async ({ada}) =>
     await expect(archived).toBeVisible();
 
     await capture(ada, "environments");
-    await archived.getByRole("button", {name: "Restore"}).click();
+    await openMenu(ada, "Actions for Dry dock", "Restore");
 
     await expect(ada.getByRole("table", {name: "Environments", exact: true})).toContainText("Dry dock");
     await expect(archived).toBeHidden();
@@ -46,6 +46,7 @@ test("creates, renames, archives, and restores an environment", async ({ada}) =>
 test("creates, renames, and moves a group and an application", async ({ada}) => {
     const dialog = ada.getByRole("dialog");
 
+    await ada.goto("/tidewater/applications");
     await openMenu(ada, "Add to the workspace", "New group");
     await dialog.getByLabel("Name").fill("Kiosks");
     await dialog.getByRole("button", {name: "Create group"}).click();
@@ -68,8 +69,9 @@ test("creates, renames, and moves a group and an application", async ({ada}) => 
 
     await expect(ada.getByRole("heading", {name: "Signage", level: 1})).toBeVisible();
 
-    await openMenu(ada, "More for Signage", /^Change home/);
-    await dialog.getByLabel("New home").selectOption("storefront");
+    await openMenu(ada, "More for Signage", /^Move/);
+    await dialog.getByLabel("Move to").click();
+    await ada.getByRole("option", {name: /^storefront/}).click();
 
     await expect(dialog.getByText("Settings change.")).toBeVisible();
     await expect(dialog.getByRole("heading", {name: "Affected applications"})).toBeVisible();
@@ -77,11 +79,12 @@ test("creates, renames, and moves a group and an application", async ({ada}) => 
     await expect(dialog.getByRole("alert")).toBeHidden();
 
     await capture(ada, "move-scope");
-    await dialog.getByRole("button", {name: "Change home"}).click();
+    await dialog.getByRole("button", {name: "Move", exact: true}).click();
 
     await expect(ada.getByRole("heading", {name: "Signage", level: 1})).toBeVisible();
 
-    await expect(ada.getByRole("navigation", {name: "Path"}).getByRole("link", {name: "storefront"})).toBeVisible();
+    await expect(ada.getByRole("navigation", {name: "Breadcrumbs"}).getByRole("link", {name: "storefront"}))
+        .toBeVisible();
 });
 
 test("adds members, and grants and withdraws their access", async ({ada, page}) => {
@@ -97,40 +100,41 @@ test("adds members, and grants and withdraws their access", async ({ada, page}) 
         await dialog.getByLabel("Initial password").fill(password);
         await dialog.getByRole("button", {name: "Add member"}).click();
 
-        await expect(dialog.getByText(`Grant access to ${name}`)).toBeVisible();
+        await expect(dialog.getByText(`Give access to ${name}`)).toBeVisible();
     }
 
     await addMember("Ben", readSetting("LIVE_REVIEWER_EMAIL"), readSetting("LIVE_REVIEWER_PASSWORD"));
     await dialog.getByLabel("Role").selectOption("Operator");
 
     await capture(ada, "grant-access");
-    await dialog.getByRole("button", {name: "Grant access"}).click();
+    await dialog.getByRole("button", {name: "Give access"}).click();
 
-    const ben = ada.getByRole("listitem").filter({hasText: readSetting("LIVE_REVIEWER_EMAIL")});
+    const ben = ada.getByRole("row").filter({hasText: readSetting("LIVE_REVIEWER_EMAIL")});
 
     await expect(ben).toContainText("Operator");
 
-    await ben.getByRole("button", {name: "Grant access"}).click();
+    await openMenu(ada, "Actions for Ben", "Give access");
     await dialog.getByLabel("Role").selectOption("Auditor");
-    await dialog.getByLabel("Scope").selectOption("storefront");
+    await dialog.getByLabel("Application or group").selectOption("storefront");
     await dialog.getByLabel("Environment").selectOption("Harbour trial");
-    await dialog.getByRole("button", {name: "Grant access"}).click();
+    await dialog.getByRole("button", {name: "Give access"}).click();
 
     await expect(ben).toContainText("Auditoron storefront, Harbour trial only");
 
-    await ben.getByRole("button", {name: "Remove the Auditor grant"}).click();
+    await openMenu(ada, "Actions for Ben", /^Remove Auditor/);
+    await dialog.getByRole("button", {name: "Remove access"}).click();
 
     await expect(ben).not.toContainText("Auditor");
 
     await addMember("Cat", "cat@example.com", readSetting("LIVE_REVIEWER_PASSWORD"));
     await dialog.getByRole("button", {name: "Cancel"}).click();
 
-    const cat = ada.getByRole("listitem").filter({hasText: "cat@example.com"});
+    const cat = ada.getByRole("row").filter({hasText: "cat@example.com"});
 
-    await expect(cat).toContainText("No access until someone grants it");
+    await expect(cat).toContainText("No access yet");
 
     await capture(ada, "members");
-    await cat.getByRole("button", {name: "Remove Cat"}).click();
+    await openMenu(ada, "Actions for Cat", "Remove from workspace");
     await dialog.getByRole("button", {name: "Remove"}).click();
 
     await expect(dialog).toBeHidden();
@@ -161,20 +165,19 @@ test("issues a token that works only with its grant and until it is revoked", as
 
     expect((await request.get(scopes, {headers})).status()).not.toBe(200);
 
-    await dialog.getByRole("button", {name: "Grant access"}).click();
+    await dialog.getByRole("button", {name: "Give access"}).click();
     await dialog.getByLabel("Role").selectOption("Viewer");
-    await dialog.getByRole("button", {name: "Grant access"}).click();
+    await dialog.getByRole("button", {name: "Give access"}).click();
 
-    // The notification about the token is a list item as well.
-    const token = ada.getByRole("main").getByRole("listitem").filter({hasText: "Release pipeline"});
+    const token = ada.getByRole("main").getByRole("row").filter({hasText: "Release pipeline"});
 
-    await expect(token).toContainText("acts for Ada");
+    await expect(token).toContainText("Acts for Ada");
     await expect(token.getByText("Viewer")).toBeVisible();
 
     expect((await request.get(scopes, {headers})).status()).toBe(200);
 
     await capture(ada, "tokens");
-    await token.getByRole("button", {name: "Revoke"}).click();
+    await openMenu(ada, "Actions for Release pipeline", "Revoke");
     await dialog.getByRole("button", {name: "Revoke"}).click();
 
     // An open dialog hides the page behind it, so the row is not yet gone while one is shown.
@@ -184,7 +187,7 @@ test("issues a token that works only with its grant and until it is revoked", as
     expect((await request.get(scopes, {headers})).status()).toBe(401);
 });
 
-test("restarts an instance, and renames, cordons, and enrols agents", async ({ada}) => {
+test("restarts an instance, and renames, pauses, and adds machines", async ({ada}) => {
     const dialog = ada.getByRole("dialog");
 
     await ada.goto("/tidewater/instances");
@@ -196,29 +199,39 @@ test("restarts an instance, and renames, cordons, and enrols agents", async ({ad
 
     await ada.goto("/tidewater/agents");
     await ada.getByRole("link", {name: "harbour-1"}).click();
-    await openMenu(ada, "Agent actions", "Rename");
+    await openMenu(ada, "Machine actions", "Rename");
     await dialog.getByLabel("Name").fill("harbour-one");
     await dialog.getByRole("button", {name: "Rename"}).click();
 
     await expect(ada.getByRole("heading", {name: "harbour-one"})).toBeVisible();
 
-    await ada.getByRole("button", {name: "Cordon", exact: true}).click();
-    await ada.getByRole("button", {name: "Uncordon"}).click();
+    await openMenu(ada, "Machine actions", "Pause new instances");
 
-    await expect(ada.getByRole("button", {name: "Cordon", exact: true})).toBeVisible();
+    // The filter of the list offers the same words, so they count only in the details and in the row.
+    const details = ada.getByRole("region", {name: "Machine details"});
+    const machine = ada.getByRole("table", {name: "Machines"}).getByRole("row", {name: /harbour-one/});
+
+    await expect(details.getByText("No new instances").first()).toBeVisible();
+    await expect(machine).toContainText("No new instances");
+
+    await openMenu(ada, "Machine actions", "Resume new instances");
+
+    await expect(details.getByText("No new instances")).toHaveCount(0);
+    await expect(machine).not.toContainText("No new instances");
 
     await ada.goto("/tidewater/agents");
-    await ada.getByRole("button", {name: "Enrol an agent"}).click();
-    await dialog.getByLabel("Agent name").fill("harbour-2");
-    await dialog.getByRole("button", {name: "Create token"}).click();
+    await ada.getByRole("button", {name: "Add a machine"}).click();
+    await dialog.getByLabel("Machine name").fill("harbour-2");
+    await dialog.getByRole("button", {name: "Create setup token"}).click();
 
     await expect(dialog.getByText("RUNTIME_ENROLMENT_TOKEN")).toBeVisible();
 
     await dialog.getByRole("button", {name: "Done"}).click();
 
-    const enrolment = ada.getByRole("table", {name: "Unused enrolment tokens"}).getByRole("row", {name: /harbour-2/});
+    const enrolment = ada.getByRole("table", {name: "Unused setup tokens"}).getByRole("row", {name: /harbour-2/});
 
-    await enrolment.getByRole("button", {name: "Withdraw"}).click();
+    await openMenu(ada, "Actions for harbour-2", "Withdraw");
+    await dialog.getByRole("button", {name: "Withdraw"}).click();
 
     await expect(enrolment).toBeHidden();
 });
@@ -241,7 +254,7 @@ test("asks for approval only once policies exist", async ({ada}) => {
 
     await ada.getByRole("button", {name: "Add policy"}).click();
     await ada.getByRole("menuitem", {name: /^Approval/}).click();
-    await dialog.getByText("Deploying", {exact: true}).click();
+    await dialog.getByLabel("Policy type").selectOption("Deploying");
     await dialog.getByLabel("Environment").selectOption("Harbour trial");
 
     await capture(ada, "add-policy");

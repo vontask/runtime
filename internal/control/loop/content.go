@@ -276,7 +276,7 @@ func (layer layer) amend(present text, wanted text, whole bool) (*generated.Chan
 		)
 
 		if err == nil && len(conflicts) > 0 {
-			err = &patch.Error{Code: patch.CodeConflict, Path: conflicts[0], Reason: "another layer decides this value"}
+			err = &patch.Error{Code: patch.CodeConflict, Path: conflicts[0], Reason: "another entry in the configuration decides this value"}
 		}
 
 		return fileEntry(place, text{
@@ -295,7 +295,7 @@ func (layer layer) amend(present text, wanted text, whole bool) (*generated.Chan
 	}
 
 	if wanted.executable != present.executable || wanted.template != present.template {
-		return nil, &patch.Error{Code: patch.CodeDocument, Reason: "a patch cannot change the properties of a file"}
+		return nil, &patch.Error{Code: patch.CodeDocument, Reason: "an override cannot change the properties of a file"}
 	}
 
 	var existing patch.Patch

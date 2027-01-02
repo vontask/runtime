@@ -169,7 +169,7 @@ func (agent *Agent) oversee(ctx context.Context, name string, provider Overseer)
 			delay.reset()
 		}
 
-		agent.logger.Warn("Following a provider's events failed and will be retried.", "error", err)
+		agent.logger.Warn("Following events from what an instance runs with failed and will be retried.", "error", err)
 
 		if !pause(ctx, agent.clock, delay.next()) {
 			return

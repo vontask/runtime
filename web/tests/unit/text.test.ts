@@ -5,7 +5,7 @@ import {readDestination} from "@/features/identity/entry";
 
 it("describes audit actions, including ones added later", () => {
     expect(describeAudit({action: "secret.rotated", details: {name: "db", version: 3}}))
-        .toEqual({title: "Rotated secret", subject: "db v3"});
+        .toEqual({title: "Rotated secret", subject: "db", detail: "v3"});
 
     expect(describeAudit({action: "session.deleted"}).title).toBe("Signed out");
     expect(describeAudit({action: "asset.pinned"})).toEqual({title: "Pinned asset", subject: undefined});

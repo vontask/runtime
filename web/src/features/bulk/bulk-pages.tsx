@@ -6,12 +6,12 @@ import type {ReactElement} from "react";
 import {api, createKey, unwrap, type Schema} from "@/api/client";
 import {bulkOperationQuery, bulkOperationsQuery, bulkResultsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import {InstanceTabs} from "@/features/fleet/instance-tabs";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
+import {DataTable, type Column} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
-import {Input, Select} from "@/ui/field";
+import {Choice, Select} from "@/ui/field";
 import {Cell, Ledger, More} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
@@ -19,6 +19,7 @@ import {Page} from "@/ui/page";
 import {useSettled} from "@/ui/settled";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {assessOperation, describeSelection, RESULTS, VERBS} from "./bulk-text";
 
@@ -47,49 +48,101 @@ function CountLine({counts}: Pick<Operation, "counts">): ReactElement {
     );
 }
 
+type Filter = "all" | "open" | "failed";
+
+const FILTERS: readonly {readonly value: Filter; readonly label: string}[] = [
+    {value: "all", label: "All"},
+    {value: "open", label: "Unfinished"},
+    {value: "failed", label: "With failures"},
+];
+
+function matchFilter({state, counts}: Operation, filter: Filter): boolean {
+    switch (filter) {
+        case "all":
+            return true;
+        case "open":
+            return state === "running" || state === "paused";
+        case "failed":
+            return counts.failed + counts.refused > 0;
+    }
+}
+
 export function BulksPage(): ReactElement {
     const {id, slug} = useWorkspace();
     const operations = useInfiniteQuery(bulkOperationsQuery(id));
     const items: readonly Operation[] = operations.data?.pages.flatMap(page => page.items) ?? [];
 
+    const [filter, setFilter] = useState<Filter>("all");
+    const shown: readonly Operation[] = items.filter(operation => matchFilter(operation, filter));
+
+    const columns: readonly Column<Operation>[] = [
+        {
+            key: "action",
+            label: "Action",
+            sort: nameOperation,
+            render: operation => (
+                <Link
+                    to="/$workspace/bulk-operations/$bulkId"
+                    params={{workspace: slug, bulkId: operation.id}}
+                    search={previous => ({env: previous.env})}
+                    className="font-medium decoration-edge underline-offset-3 hover:underline"
+                >
+                    {nameOperation(operation)}
+                </Link>
+            ),
+        },
+        {
+            key: "state",
+            label: "State",
+            sort: operation => assessOperation(operation).label,
+            render: operation => {
+                const {tone, label} = assessOperation(operation);
+
+                return <Status tone={tone}>{label}</Status>;
+            },
+        },
+        {key: "progress", label: "Progress", render: ({counts}) => <CountLine counts={counts} />},
+        {key: "where", label: "Where", render: ({selection}) => describeSelection(selection)},
+        {key: "author", label: "Started by", sort: ({author}) => author.name, render: ({author}) => author.name},
+        {
+            key: "started",
+            label: "Started",
+            sort: ({createdAt}) => createdAt,
+            render: ({createdAt}) => <Moment at={createdAt} />,
+        },
+    ];
+
     return (
-        <Page title="Instances" tabs={<InstanceTabs current="bulk" />}>
+        <Page title="Bulk actions">
             {operations.error !== null && (
-                <Failure error={operations.error} subject="bulk operations" retry={operations.refetch} />
+                <Failure error={operations.error} subject="the bulk actions" retry={operations.refetch} />
             )}
             {operations.isPending && <Pending />}
             {operations.isSuccess && items.length === 0 && (
-                <Empty title="No bulk operations yet">
+                <Empty title="No bulk actions yet">
                     Choose several instances to start, stop, or restart them together. Their progress then appears here.
                 </Empty>
             )}
             {items.length > 0 && (
-                <Ledger label="Bulk operations" columns={["Operation", "Where", "State", "Progress", "Started"]}>
-                    {items.map(operation => {
-                        const {tone, label} = assessOperation(operation);
-
-                        return (
-                            <tr key={operation.id}>
-                                <Cell>
-                                    <Link
-                                        to="/$workspace/bulk-operations/$bulkId"
-                                        params={{workspace: slug, bulkId: operation.id}}
-                                        search={previous => ({env: previous.env})}
-                                        className="font-medium decoration-edge underline-offset-3 hover:underline"
-                                    >
-                                        {nameOperation(operation)}
-                                    </Link>
-                                </Cell>
-                                <Cell label="Where">{describeSelection(operation.selection)}</Cell>
-                                <Cell label="State"><Status tone={tone}>{label}</Status></Cell>
-                                <Cell label="Progress"><CountLine counts={operation.counts} /></Cell>
-                                <Cell label="Started">
-                                    <Moment at={operation.createdAt} /> by {operation.author.name}
-                                </Cell>
-                            </tr>
-                        );
-                    })}
-                </Ledger>
+                <Toolbar label="Filters">
+                    <Choice label="Show" value={filter} options={FILTERS} onChange={setFilter} />
+                </Toolbar>
+            )}
+            {items.length > 0 && shown.length === 0 && (
+                <Empty
+                    title="No bulk action matches"
+                    action={<Button onClick={() => setFilter("all")}>Clear filters</Button>}
+                />
+            )}
+            {shown.length > 0 && (
+                <DataTable
+                    label="Bulk actions"
+                    rows={shown}
+                    identify={({id: bulkId}) => bulkId}
+                    describe={nameOperation}
+                    order="-started"
+                    columns={columns}
+                />
             )}
             <More query={operations} />
         </Page>
@@ -104,7 +157,7 @@ export function BulkPage(): ReactElement {
     if (error !== null && data === undefined) {
         return (
             <div className="px-4 pt-4 sm:px-8">
-                <Failure error={error} subject="this bulk operation" retry={refetch} />
+                <Failure error={error} subject="this bulk action" retry={refetch} />
             </div>
         );
     }
@@ -119,16 +172,7 @@ export function BulkPage(): ReactElement {
     return (
         <Page
             title={nameOperation(data)}
-            trail={(
-                <Link
-                    to="/$workspace/bulk-operations"
-                    params={{workspace: slug}}
-                    search={previous => ({env: previous.env})}
-                    className="hover:text-ink hover:underline"
-                >
-                    Bulk operations
-                </Link>
-            )}
+            crumbs={[]}
             summary={(
                 <>
                     <span role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -147,7 +191,7 @@ export function BulkPage(): ReactElement {
                             search={previous => ({env: previous.env})}
                             className="underline decoration-edge underline-offset-3 hover:text-ink"
                         >
-                            Repeats what failed in an earlier one
+                            Repeats what failed in an earlier bulk action
                         </Link>
                     )}
                 </>
@@ -253,9 +297,15 @@ function ResultList({bulkId}: {readonly bulkId: string}): ReactElement {
 
     return (
         <>
-            <div className="mb-3 flex flex-wrap gap-2">
+            <Toolbar label="Filters for the results">
+                <SearchField
+                    label="Find an instance by name"
+                    placeholder="Search instances"
+                    value={text}
+                    onChange={setSearchText}
+                />
                 <Select
-                    aria-label="Show"
+                    aria-label="Result"
                     className="w-44!"
                     value={state ?? ""}
                     onChange={event => setResultState((event.target.value || undefined) as ResultState | undefined)}
@@ -263,18 +313,25 @@ function ResultList({bulkId}: {readonly bulkId: string}): ReactElement {
                     <option value="">All results</option>
                     {Object.entries(RESULTS).map(([key, {label}]) => <option key={key} value={key}>{label}</option>)}
                 </Select>
-                <div className="w-64 max-w-full">
-                    <Input
-                        type="search"
-                        aria-label="Find an instance by name"
-                        placeholder="Instance"
-                        value={text}
-                        onChange={event => setSearchText(event.target.value)}
-                    />
-                </div>
-            </div>
+            </Toolbar>
             {items === undefined && <Pending />}
-            {items?.length === 0 && <p className="py-3 text-ink-mute">No instances match.</p>}
+            {items?.length === 0 && (
+                <Empty
+                    title={search === "" && state === undefined ? "No results yet" : "No instance matches"}
+                    action={(search !== "" || state !== undefined) && (
+                        <Button
+                            onClick={() => {
+                                setSearchText("");
+                                setResultState(undefined);
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    )}
+                >
+                    Each instance appears here with what happened to it.
+                </Empty>
+            )}
             {items !== undefined && items.length > 0 && (
                 <Ledger label="Results" columns={["Instance", "Result", "Application", "Environment", ""]}>
                     {items.map(result => (
@@ -284,7 +341,7 @@ function ResultList({bulkId}: {readonly bulkId: string}): ReactElement {
                                     to="/$workspace/instances/$instanceId"
                                     params={{workspace: slug, instanceId: result.instanceId}}
                                     search={previous => ({env: previous.env})}
-                                    className="font-mono text-code font-semibold decoration-edge underline-offset-3 hover:underline"
+                                    className="font-medium decoration-edge underline-offset-3 hover:underline"
                                 >
                                     {result.name}
                                 </Link>

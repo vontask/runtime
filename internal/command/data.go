@@ -464,8 +464,8 @@ func (cli *console) retained() *cobra.Command {
 
 	return group("data", "Inspect, move, clone, and delete what instances left behind.", list, cli.takeover(), remove,
 		cli.hostImports(), moved, migrationsList, migrationGet, move(client.Relocate, "relocate <instance> <agent>",
-			"Move an instance with its data to another agent."),
-		move(client.Clone, "clone <instance> <agent>", "Create a copy of an instance on an agent."),
+			"Move an instance with its data to another machine."),
+		move(client.Clone, "clone <instance> <agent>", "Create a copy of an instance on a machine."),
 		accept, cancel, retention)
 }
 

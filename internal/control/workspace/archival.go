@@ -614,5 +614,5 @@ func refuseInstances(remaining int, message string) error {
 }
 
 func refuseRootArchival() error {
-	return fault.Conflict("root_scope", "The root scope cannot be archived or deleted.")
+	return fault.Conflict("root_scope", "The workspace cannot be archived or deleted.")
 }

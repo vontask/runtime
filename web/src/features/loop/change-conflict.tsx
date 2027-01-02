@@ -40,15 +40,15 @@ function SourceConflict({change}: SectionProps): ReactElement {
         <Section
             title="Both sides changed the same place"
             note={"The configuration was edited after this instance received its release, and so was the running file. "
-                + "Publish the change to use the values of the machine, or restore the file to keep the "
+                + "Publish the edit to use the values of the instance, or undo it there to keep the "
                 + "configured ones."}
         >
-            <Ledger label="Conflicting keys" columns={["Key", "Released", "On the machine"]}>
+            <Ledger label="Conflicting keys" columns={["Key", "Deployed", "On the instance"]}>
                 {detail?.conflicts.map(({path: key}) => (
                     <tr key={key}>
                         <Cell><KeyName name={key} /></Cell>
-                        <Cell label="Released"><ValueMark value={findFormer(operations, key)} /></Cell>
-                        <Cell label="On the machine"><ValueMark strong value={findValue(operations, key)} /></Cell>
+                        <Cell label="Deployed"><ValueMark value={findFormer(operations, key)} /></Cell>
+                        <Cell label="On the instance"><ValueMark strong value={findValue(operations, key)} /></Cell>
                     </tr>
                 ))}
             </Ledger>

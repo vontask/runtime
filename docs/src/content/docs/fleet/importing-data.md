@@ -40,7 +40,7 @@ path, read-only. Remove the setting when you have finished.
 
 ## Prepare the instance
 
-An instance can receive data if it has never started or is on administrative hold. Apply a hold, which also stops it:
+An instance can receive data if it has never started or is on hold. Apply a hold, which also stops it:
 
 ```cli
 runtime hold apply --instance lobby-0 --reason "Importing the old server"

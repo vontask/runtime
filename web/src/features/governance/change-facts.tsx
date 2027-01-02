@@ -37,7 +37,7 @@ function InstanceName({instanceId}: {readonly instanceId: string}): ReactElement
     const {id} = useWorkspace();
     const {data} = useQuery(instanceQuery(id, instanceId));
 
-    return <code className="font-mono text-code">{data?.name ?? instanceId}</code>;
+    return <span>{data?.name ?? instanceId}</span>;
 }
 
 interface QuotaProps {
@@ -59,7 +59,7 @@ function QuotaFacts({subject, action, open, directory}: QuotaProps): ReactElemen
     return (
         <dl className="border-t border-edge">
             <Fact label="Resource">{quotaResourceLabel(resource)}</Fact>
-            <Fact label="Where">{directory.nameScope(scopeId) ?? scopePath ?? "A scope you cannot see"}</Fact>
+            <Fact label="Where">{directory.nameScope(scopeId) ?? scopePath ?? "A place you cannot see"}</Fact>
             <Fact label="Who">{principal}</Fact>
             {currentLimit !== undefined && (
                 <Fact label={open ? "Limit now" : "Limit before"}>{quotaValue(unit, currentLimit)}</Fact>
@@ -142,7 +142,7 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
                     </span>
                 </Fact>
                 <Fact label="Where">
-                    {nameScope(access.scopeId) ?? "A scope you cannot see"}
+                    {nameScope(access.scopeId) ?? "A place you cannot see"}
                     {access.environmentId !== undefined && `, ${environment ?? "one environment"} only`}
                 </Fact>
                 {grantUpdate !== undefined && (
@@ -239,10 +239,10 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
 
         return (
             <dl className="border-t border-edge">
-                <Fact label="Group"><code className="font-mono text-code">{mapping.group}</code></Fact>
+                <Fact label="Group">{mapping.group}</Fact>
                 <Fact label="Role">{labelRole(mapping.role, findRole(mapping.roleId)?.name)}</Fact>
                 <Fact label="Where">
-                    {nameScope(mapping.scopeId) ?? "A scope you cannot see"}
+                    {nameScope(mapping.scopeId) ?? "A place you cannot see"}
                     {mapping.environmentId !== undefined && `, ${environment ?? "one environment"} only`}
                 </Fact>
             </dl>
@@ -254,9 +254,9 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
 
         return (
             <dl className="border-t border-edge">
-                {open && <Fact label="Inside now">{nameContainer(parent) ?? "A scope you cannot see"}</Fact>}
+                {open && <Fact label="Inside now">{nameContainer(parent) ?? "A place you cannot see"}</Fact>}
                 <Fact label={open ? "Would be inside" : "Moved into"}>
-                    {nameContainer(parentId) ?? "A scope you cannot see"}
+                    {nameContainer(parentId) ?? "A place you cannot see"}
                 </Fact>
             </dl>
         );

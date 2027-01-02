@@ -220,11 +220,11 @@ func (host *machine) find(name string) (provider, bool) {
 func (host *machine) admits(name string, labels map[string]string, wanted demand) *reason {
 	switch {
 	case !host.compatible && host.reported != nil:
-		return &reason{generated.CapacityReasonCodeIncompatible, "The agent uses an unsupported protocol version."}
+		return &reason{generated.CapacityReasonCodeIncompatible, "The agent on this machine uses an unsupported protocol version."}
 	case !host.fresh:
-		return &reason{generated.CapacityReasonCodeStale, "The agent has not reported recently."}
+		return &reason{generated.CapacityReasonCodeStale, "The agent on this machine has not reported recently."}
 	case host.cordoned:
-		return &reason{generated.CapacityReasonCodeCordoned, "The agent is cordoned."}
+		return &reason{generated.CapacityReasonCodeCordoned, "The machine takes no new instances."}
 	}
 
 	if problem := host.supports(name, wanted); problem != nil {
@@ -242,7 +242,7 @@ func (host *machine) admits(name string, labels map[string]string, wanted demand
 	offered, _ := host.find(name)
 
 	if offered.Limit != nil && host.held[name] >= *offered.Limit {
-		message := fmt.Sprintf("The %s provider has room for %d instances and all are taken.", name, *offered.Limit)
+		message := fmt.Sprintf("The machine has room for %d instances with %s, and all are taken.", *offered.Limit, name)
 
 		return &reason{generated.CapacityReasonCodeInstanceLimit, message}
 	}
@@ -264,7 +264,7 @@ func (host *machine) admits(name string, labels map[string]string, wanted demand
 func (host *machine) differs(labels map[string]string) *reason {
 	for key, value := range labels {
 		if held, exists := host.labels[key]; !exists || held != value {
-			message := fmt.Sprintf("The agent does not have the label %s=%s.", key, value)
+			message := fmt.Sprintf("The machine does not have the label %s=%s.", key, value)
 
 			return &reason{generated.CapacityReasonCodeLabelMismatch, message}
 		}
@@ -294,17 +294,17 @@ func (host *machine) supports(name string, wanted demand) *reason {
 	offered, exists := host.find(name)
 
 	if !exists {
-		return &reason{generated.CapacityReasonCodeProviderMissing, "The agent has no provider named " + name + "."}
+		return &reason{generated.CapacityReasonCodeProviderMissing, "The machine cannot run instances with " + name + "."}
 	}
 
 	if !offered.Available {
 		return &reason{
-			generated.CapacityReasonCodeProviderUnavailable, "The agent cannot reach its " + name + " provider.",
+			generated.CapacityReasonCodeProviderUnavailable, "The machine cannot use " + name + ".",
 		}
 	}
 
 	if missing := offered.lacks(wanted); missing != "" {
-		message := fmt.Sprintf("The %s provider does not support %s.", name, missing)
+		message := fmt.Sprintf("Running with %s does not support %s.", name, missing)
 
 		return &reason{generated.CapacityReasonCodeCapabilityMissing, message}
 	}

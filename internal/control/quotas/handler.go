@@ -485,7 +485,7 @@ func definitionContent(current generated.Quota) map[string]any {
 }
 
 func duplicateQuota() error {
-	return fault.Conflict("quota_exists", "A quota for this resource already exists at this scope for this principal.")
+	return fault.Conflict("quota_exists", "A quota for this resource already exists at this application, group, or workspace for this principal.")
 }
 
 func lockDefinition(

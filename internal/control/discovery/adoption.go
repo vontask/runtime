@@ -382,7 +382,7 @@ func AbsorbDrafts(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, target co
 		), altered AS (
 			UPDATE discovery_files f SET adoption = e.state,
 				adoption_code = CASE WHEN e.state = 'rejected' THEN 'proposal_rejected' END,
-				adoption_message = CASE WHEN e.state = 'rejected' THEN 'The proposal with this file was rejected.' END,
+				adoption_message = CASE WHEN e.state = 'rejected' THEN 'The change request with this file was rejected.' END,
 				adoption_draft_id = CASE WHEN e.state <> 'waiting' THEN e.draft END
 			FROM ended e WHERE f.id = e.id AND (f.adoption <> e.state OR e.state = 'waiting')
 			RETURNING f.instance_id
@@ -401,7 +401,7 @@ func SuspendAdoptions(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, targe
 				AND f.adoption IN ('waiting', 'proposed') ORDER BY f.id FOR UPDATE OF f
 		), altered AS (
 			UPDATE discovery_files SET adoption = 'held', adoption_code = 'suspended', adoption_draft_id = NULL,
-				adoption_message = 'Loop is suspended for this application and environment.'
+				adoption_message = 'Live changes are suspended for this application and environment.'
 			WHERE id IN (SELECT id FROM chosen) RETURNING instance_id
 		)
 		SELECT DISTINCT instance_id FROM altered ORDER BY instance_id`

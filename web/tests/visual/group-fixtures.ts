@@ -127,6 +127,15 @@ const instances: Schema<"GroupInstance">[] = [
     })),
 ];
 
+/** The only instance of the group's own application. */
+const own: Schema<"Instance"> = {
+    ...data.instances[0]!,
+    id: uuid("instance/lantern/events/1"),
+    name: "lantern-hunt-events-1",
+    applicationId: lantern.id,
+    environmentId: uuid("events"),
+};
+
 export const provenance: Schema<"GroupProvenance"> = {
     reasons: [
         {scope: refer(survival), home: false, included: true, matched: false},
@@ -238,6 +247,10 @@ const single: Schema<"InstanceGrant">[] = [{
 /** Answers for a group with included members, keyed as `serve` expects overrides. */
 export const MIXED: Readonly<Record<string, unknown>> = {
     scopes: {items: mixedScopes},
+    instances: (address: URL) => ({
+        items: [...data.instances, own].filter(item => (["applicationId", "environmentId", "agentId"] as const)
+            .every(key => [null, item[key]].includes(address.searchParams.get(key)))),
+    }),
     [`scopes/${winter.id}/contents`]: winterContents,
     [`scopes/${winter.id}/members`]: {items: members, incomplete: true},
     [`scopes/${winter.id}/instances`]: {items: instances, incomplete: true},

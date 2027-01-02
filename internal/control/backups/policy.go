@@ -273,7 +273,7 @@ func validatePolicy(input PolicyInput) error {
 	}
 
 	if (input.ScopeID == nil) == (input.InstanceID == nil) {
-		return fault.Invalid("Name either a scope or an instance, not both.").Detailed(map[string]any{"field": "scopeId"})
+		return fault.Invalid("Name either an application, group, or workspace, or an instance, not both.").Detailed(map[string]any{"field": "scopeId"})
 	}
 
 	for _, pattern := range input.Exclude {

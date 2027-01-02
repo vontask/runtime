@@ -42,8 +42,8 @@ image fails to load, `BrandMark` and `BrandLogo` fall back to the built-in mark.
 `web/src/features/branding/tokens.ts` derives all accent tokens for both themes from the chosen colours and applies
 them as inline custom properties on the document root, which outranks product defaults in `web/src/styles/index.css`
 and later theme tokens. Tokens are `--azure`, `--mark`, `--action`, `--action-hover`, `--on-action`, `--here`,
-`--here-wash`, and `--ansi-blue`. Buttons either keep white text by darkening a mid-tone accent or switch to a dark
-foreground on a bright one; links and highlights are moved just enough to keep at least 4.5:1 contrast against the
+`--here-wash`, and `--ansi-blue`. Buttons keep the chosen colour under white text where that is
+readable and under near-black text otherwise, as for azure, and darken only the few tones that suit neither; links and highlights are moved just enough to keep at least 4.5:1 contrast against the
 theme surfaces and the subtle wash. The derivation reports when it adjusted the chosen colour so the dashboard can
 say so. Without a custom accent for a theme, no inline tokens are set and the style sheet defaults remain.
 

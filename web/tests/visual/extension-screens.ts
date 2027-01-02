@@ -1,6 +1,7 @@
 import {expect, type Page} from "@playwright/test";
 
 import * as ext from "./extension-fixtures";
+import * as plugin from "./plugin-fixtures";
 import type {Screen} from "./screen";
 import type {Overrides} from "./serve";
 
@@ -22,6 +23,15 @@ async function chooseArchive(page: Page): Promise<void> {
 }
 
 export const EXTENSION_SCREENS: readonly Screen[] = [
+    {
+        name: "plugins",
+        path: `${base}/extensions`,
+        overrides: {
+            "extensions/state": plugin.EXTENSION_STATE_ENABLED,
+            "extensions/activations": plugin.activationPage([plugin.activation()]),
+        },
+        act: page => expect(page.getByRole("heading", {name: "Available plugins"})).toBeVisible(),
+    },
     {
         name: "extensions-packages",
         path: `${extensions}?show=packages`,
@@ -84,7 +94,8 @@ export const EXTENSION_SCREENS: readonly Screen[] = [
         path: `${extensions}?show=packages`,
         overrides: PACKAGES,
         act: async (page: Page): Promise<void> => {
-            await page.getByRole("button", {name: "Remove acme/shared 1.0.0"}).click();
+            await page.getByRole("button", {name: "Actions for acme/shared 1.0.0"}).click();
+            await page.getByRole("menuitem", {name: "Remove version…"}).click();
 
             const dialog = page.getByRole("dialog");
 
@@ -142,9 +153,9 @@ export const EXTENSION_SCREENS: readonly Screen[] = [
         },
         act: async (page: Page): Promise<void> => {
             await expect(page.getByRole("heading", {name: "Theme editor"})).toBeVisible();
-            await expect(page.locator("#light-ground")).toHaveValue("oklch(0.985 0 0)");
-            await expect(page.locator("#dark-ground")).toHaveValue("oklch(0.135 0.003 250)");
-            await expect(page.locator("#dark-sheet")).toHaveValue("oklch(0.157 0.004 250)");
+            await expect(page.locator("#light-ground")).toHaveValue("oklch(0.975 0 0)");
+            await expect(page.locator("#dark-ground")).toHaveValue("oklch(0.115 0.002 250)");
+            await expect(page.locator("#dark-sheet")).toHaveValue("oklch(0.132 0.002 250)");
         },
     },
     {

@@ -95,9 +95,9 @@ func (valve *valve) open() {
 func (agent *Agent) sound(ctx context.Context) error {
 	for _, name := range slices.Sorted(maps.Keys(agent.providers)) {
 		if _, err := agent.observe(ctx, agent.providers[name]); err != nil {
-			agent.logger.Warn("A provider could not be observed.", "provider", name, "error", err)
+			agent.logger.Warn("What an instance runs with could not be observed.", "provider", name, "error", err)
 
-			return errors.New("the provider " + name + " did not answer")
+			return errors.New("what the instance runs with did not answer: " + name)
 		}
 	}
 
@@ -149,9 +149,9 @@ func (agent *Agent) qualify(ctx context.Context, healthy bool) error {
 	}
 
 	if err := agent.publish(ctx); err != nil {
-		agent.logger.Warn("The control plane did not accept a report.", "error", err)
+		agent.logger.Warn("The Runtime server did not accept a report.", "error", err)
 
-		return errors.New("the control plane did not accept a report")
+		return errors.New("the Runtime server did not accept a report")
 	}
 
 	return nil
@@ -253,7 +253,7 @@ func (agent *Agent) confer(ctx context.Context, status update.Status, present bo
 	order, err := agent.client.Confer(ctx, report)
 
 	if err != nil {
-		agent.logger.Debug("The control plane could not be asked about updates.", "error", err)
+		agent.logger.Debug("The Runtime server could not be asked about updates.", "error", err)
 
 		return false
 	}

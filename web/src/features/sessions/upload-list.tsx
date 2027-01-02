@@ -2,6 +2,7 @@ import type {ReactElement} from "react";
 
 import {isCode, type Schema} from "@/api/client";
 import {formatBytes} from "@/features/configuration/layers";
+import {FileStrip} from "@/features/files/file-strip";
 import {ProgressBar} from "@/features/transfers/transfer-parts";
 import {describeProgress} from "@/features/transfers/transfer-text";
 import {Button} from "@/ui/button";
@@ -47,21 +48,22 @@ export function UploadList({instance, access, items, queue}: ListProps): ReactEl
             : paused > 0 ? `${paused} of ${items.length} paused` : "Uploads finished";
 
     return (
-        <section aria-label="Uploads" className="mb-5 rounded-sm bg-sunk px-3 pt-2 pb-1">
-            <div className="flex min-h-7 items-center justify-between gap-3">
-                <p role="status" className="font-medium">{summary}</p>
-                {active + paused < items.length && (
-                    <Button small tone="quiet" onClick={queue.clear}>Clear finished</Button>
-                )}
-            </div>
-            <ul className="max-h-80 divide-y divide-rule overflow-y-auto">
+        <FileStrip
+            label="Uploads"
+            summary={summary}
+            urgent={failed > 0}
+            actions={active + paused < items.length && (
+                <Button small tone="quiet" onClick={queue.clear}>Clear finished</Button>
+            )}
+        >
+            <ul className="divide-y divide-rule">
                 {items.map(item => (
                     <li key={item.key} className="py-2">
                         <UploadRow item={item} queue={queue} instance={instance} access={access} />
                     </li>
                 ))}
             </ul>
-        </section>
+        </FileStrip>
     );
 }
 
@@ -84,7 +86,7 @@ function UploadRow({item, queue, instance, access}: RowProps): ReactElement {
         <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span className="min-w-0 flex-1 basis-40">
-                    <span className="font-mono text-code break-all">{path}</span>
+                    <span className="break-all">{path}</span>
                     {volume !== undefined && (
                         <span className="ml-2 text-note break-all text-ink-mute">in the volume {volume}</span>
                     )}

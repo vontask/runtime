@@ -2,6 +2,7 @@ import {Fragment} from "react";
 import type {ReactElement} from "react";
 
 import type {Schema} from "@/api/client";
+import {CodeNote} from "@/ui/notice";
 import {Glyph} from "@/ui/status";
 
 const KINDS: Readonly<Record<Schema<"HookKind">, string>> = {
@@ -9,6 +10,23 @@ const KINDS: Readonly<Record<Schema<"HookKind">, string>> = {
     http: "HTTP request",
     console: "console line",
 };
+
+/** Why a hook or a procedure failed. The line leaves other codes to the note below it. */
+const REASONS: Readonly<Record<string, string>> = {
+    hook_failed: "because it reported an error",
+    hook_timed_out: "because it took too long",
+    hook_refused: "because the machine does not allow it",
+    hook_interrupted: "because it may already have run and must not run twice",
+    install_failed: "because it reported an error",
+    upgrade_failed: "because it reported an error",
+    procedure_timed_out: "because it took too long",
+};
+
+function explainFailure(code: string | undefined): string {
+    const reason: string | undefined = REASONS[code ?? ""];
+
+    return reason === undefined ? "" : ` ${reason}`;
+}
 
 /** One line about a hook that has finished, or nothing while it runs. */
 export function describeHook(hook: Schema<"HookPassage">): string | undefined {
@@ -20,18 +38,17 @@ export function describeHook(hook: Schema<"HookPassage">): string | undefined {
 
     const span: string = `${(milliseconds / 1000).toLocaleString("en-AU", {maximumFractionDigits: 1})} s`;
     const run: string = hook.try > 1 ? `, run ${hook.try}` : "";
-    const reason: string = code === undefined ? "" : ` with ${code}`;
     const named: string = hook.rule === undefined ? "" : `hook ${hook.rule}, `;
+    const verb: string = state === "succeeded" ? "Succeeded" : "Failed";
 
-    return `${state === "succeeded" ? "Succeeded" : "Failed"} after ${span}${reason} (${named}${KINDS[kind]}${run})`;
+    return `${verb} after ${span}${explainFailure(code)} (${named}${KINDS[kind]}${run})`;
 }
 
 /** One line about a procedure event, naming the procedure and its phase. */
 export function describeProcedure({name, phase, code}: Schema<"ProcedurePassage">): string {
     const state: string = phase === "succeeded" ? "completed" : phase;
-    const reason: string = code === undefined ? "" : ` with ${code}`;
 
-    return `${name} procedure ${state}${reason}`;
+    return `${name} procedure ${state}${explainFailure(code)}`;
 }
 
 const PROCEDURES: ReadonlySet<string> = new Set(["install", "upgrade"]);
@@ -48,6 +65,39 @@ export function holdsOutput(
     }
 
     return PROCEDURES.has(stage) && !REPORTS.test(message);
+}
+
+/** What each stage that an agent reports is for. A newer agent may know others, which appear under their own name. */
+const STAGES: Readonly<Record<string, string>> = {
+    prepare: "Prepare",
+    stage: "Download",
+    provision: "Create instance",
+    takeover: "Take over data",
+    import: "Import data",
+    snapshot: "Back up",
+    drift: "Live changes",
+    settings: "Settings",
+    hook: "Hook",
+    hooks: "Hooks",
+    change: "Change hook",
+    drain: "Drain players",
+    stop: "Stop",
+    promote: "Put in place",
+    install: "Install",
+    upgrade: "Upgrade",
+    start: "Start",
+    ready: "Health check",
+    restore: "Restore data",
+    rollback: "Roll back",
+    remove: "Remove",
+    erase: "Delete data",
+    failed: "Failed",
+};
+
+function nameStage(stage: string): string {
+    const words: string = stage.replaceAll("_", " ");
+
+    return STAGES[stage] ?? `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }
 
 const CLOCK = new Intl.DateTimeFormat("en-AU", {
@@ -73,6 +123,7 @@ export function EventList({events, live}: ListProps): ReactElement {
                 const outcome: string | undefined = hook === undefined ? undefined : describeHook(hook);
                 const reported: string | undefined = procedure === undefined ? undefined : describeProcedure(procedure);
                 const previous = events[index - 1];
+                const code: string | undefined = hook?.code ?? procedure?.code;
                 const output: boolean = holdsOutput(event);
 
                 return (
@@ -81,8 +132,8 @@ export function EventList({events, live}: ListProps): ReactElement {
                             <li className="pt-2 pb-1 text-note font-medium text-ink-mute">Attempt {attempt}</li>
                         )}
                         <li className="flex items-baseline gap-x-4 py-0.5 max-sm:flex-wrap">
-                            <time dateTime={at} className="font-mono text-code text-ink-mute">{CLOCK.format(new Date(at))}</time>
-                            <span className="w-20 shrink-0 truncate font-mono text-code text-ink-soft" title={stage}>{stage}</span>
+                            <time dateTime={at} className="shrink-0 text-ink-mute tabular-nums">{CLOCK.format(new Date(at))}</time>
+                            <span className="w-28 shrink-0 truncate text-ink-soft">{nameStage(stage)}</span>
                             <span className="min-w-0 break-words max-sm:basis-full">
                                 {outcome !== undefined && <span className="block font-medium">{outcome}</span>}
                                 {reported !== undefined && <span className="block font-medium">{reported}</span>}
@@ -95,6 +146,9 @@ export function EventList({events, live}: ListProps): ReactElement {
                                             {message}
                                         </span>
                                     )}
+                                {code !== undefined && (
+                                    <span className="text-ink-mute"><CodeNote code={code} /></span>
+                                )}
                             </span>
                             {live && index === events.length - 1 && (
                                 <span className="self-center"><Glyph tone="moving" /></span>

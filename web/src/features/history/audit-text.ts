@@ -7,15 +7,18 @@ interface AuditText {
     readonly title: string;
     /** The name of what was acted on, when the record carries one. */
     readonly subject: string | undefined;
+    /** The version or target that follows the name. */
+    readonly detail: string | undefined;
 }
 
 const RESOURCES: Readonly<Record<string, string>> = {
     enrolment: "enrolment token",
     token: "API token",
-    grant: "grant",
+    grant: "access",
+    scope: "application or group",
     destination: "audit destination",
     master_key: "master key",
-    discovered_file: "unmanaged file",
+    discovered_file: "file outside the configuration",
     loop_change: "live change",
     import_profile: "import profile",
 };
@@ -29,6 +32,11 @@ const PHRASES: Readonly<Record<string, string>> = {
     "password.imported": "Imported a password for an account",
     "password.converted": "Replaced an imported password hash at sign-in",
     "second_factor.prepared": "Started adding a second factor",
+    "grant.created": "Gave access with the role",
+    "grant.updated": "Changed access with the role",
+    "grant.deleted": "Removed access with the role",
+    "member.created": "Added a member",
+    "member.deleted": "Removed a member",
     "release.rolled_back": "Rolled back to release",
     "instance.commanded": "Sent instance command",
     "instance.data_erased": "Deleted the data of a removed instance",
@@ -44,23 +52,23 @@ const PHRASES: Readonly<Record<string, string>> = {
     "loop.decided": "Decided about a live change",
     "loop.credential_decided": "Decided about a credential in a live change",
     "loop.credential_refused": "Could not carry out a decision about a credential",
-    "loop.suspended": "Suspended Loop",
-    "loop.released": "Ended a suspension of Loop",
+    "loop.suspended": "Paused live changes",
+    "loop.released": "Resumed live changes",
     "loop_change.observed": "Detected a live change",
     "loop_change.pending": "Prepared a live change",
     "loop_change.held": "Put a live change on hold",
     "loop_change.conflict": "Found a live change in conflict",
     "loop_change.suppressed": "Slowed down a file that changes too often",
     "loop_change.superseded": "Replaced a live change with a newer one",
-    "discovered_file.read": "Read an unmanaged file",
-    "inventory.requested": "Asked for a search for unmanaged files",
+    "discovered_file.read": "Read a file outside the configuration",
+    "inventory.requested": "Asked for a search for files outside the configuration",
     "file.copied": "Copied a file or folder",
     "file.mode_changed": "Changed a file mode",
     "file.searched": "Searched files",
     "governance.overridden": "Overrode approval requirements",
     "deployment.held": "Held deployment for approval",
     "target.live_blocked": "Could not apply published configuration",
-    "operation.contradicted": "Found that an agent finished an operation that Runtime had ended",
+    "operation.contradicted": "Found that a machine finished an operation that Runtime had ended",
     "retention.updated": "Changed how long audit records are kept",
     "content_retention.updated": "Changed which releases and revisions keep their assets",
     "audit.exported": "Exported audit records",
@@ -102,7 +110,7 @@ const PHRASES: Readonly<Record<string, string>> = {
     "update.resumed": "Resumed an update of Runtime",
     "update.cancelled": "Cancelled an update of Runtime",
     "update.finished": "Finished an update of Runtime",
-    "agent.update_finished": "Finished updating an agent",
+    "agent.update_finished": "Finished updating the agent on a machine",
 };
 
 /** The end of an update reads by how it ended, which only the details of its record say. */
@@ -113,11 +121,11 @@ const ENDINGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
         cancelled: "Ended a cancelled update of Runtime",
     },
     "agent.update_finished": {
-        succeeded: "Updated an agent",
-        restored: "Could not update an agent, so its previous version was restored",
-        failed: "Could not update an agent",
-        skipped: "Skipped the update of an agent",
-        cancelled: "Cancelled the update of an agent",
+        succeeded: "Updated the agent on a machine",
+        restored: "Could not update the agent on a machine, so its previous version was restored",
+        failed: "Could not update the agent on a machine",
+        skipped: "Skipped the update of the agent on a machine",
+        cancelled: "Cancelled the update of the agent on a machine",
     },
 };
 
@@ -180,8 +188,21 @@ const MIRROR_REASONS: Readonly<Record<string, string>> = {
     mirror_changed: "the mirror has another address now",
     content_withheld: "the repository does not hold the content",
     archived: "the item was archived",
-    datastore_required: "a datastore has to be registered",
+    datastore_required: "a database has to be registered",
     dependency_missing: "something it needs is missing",
+};
+
+/** Common codes whose own words would not explain them. Others read well enough without their underscores. */
+const REASONS: Readonly<Record<string, string>> = {
+    forbidden: "missing permission",
+    unauthenticated: "not signed in",
+    invalid_credentials: "wrong name or password",
+    internal: "unexpected error",
+    internal_error: "unexpected error",
+    not_found: "it no longer exists",
+    validation_failed: "invalid input",
+    version_conflict: "somebody else changed it first",
+    quota_exceeded: "a quota is used up",
 };
 
 const NAMING_KEYS: readonly string[] = ["name", "title", "path", "role", "message"];
@@ -209,7 +230,6 @@ export function describeAudit(
     const target: unknown = details["to"];
 
     const parts: readonly string[] = [
-        ...(typeof naming === "string" ? [naming] : []),
         ...(typeof version === "number" ? [`${resource === "revision" ? "r" : "v"}${version}`] : []),
         ...(isUpdate(action) && typeof target === "string" ? [target] : []),
     ];
@@ -226,7 +246,8 @@ export function describeAudit(
 
     return {
         title: reason === undefined ? title : `${title}: ${reason}`,
-        subject: parts.length === 0 ? undefined : parts.join(" "),
+        subject: typeof naming === "string" ? naming : undefined,
+        detail: parts.length === 0 ? undefined : parts.join(" "),
     };
 }
 
@@ -257,7 +278,11 @@ export function describeOutcome({action, outcome, code, occurrences}: AuditRecor
     const verb: string = outcome === "denied" ? "Refused" : "Failed";
 
     // A code that the title already puts into words would only repeat it.
-    const raw: string = code === undefined || findReason(action, code) !== undefined ? "" : ` (${code})`;
+    const hidden: boolean = code === "failed" || findReason(action, code) !== undefined;
 
-    return `${verb}${raw}${repeats}`;
+    const reason: string = code === undefined || hidden
+        ? ""
+        : `: ${REASONS[code] ?? code.replaceAll("_", " ")}`;
+
+    return `${verb}${reason}${repeats}`;
 }

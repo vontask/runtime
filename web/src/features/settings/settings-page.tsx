@@ -1,6 +1,7 @@
-import {Navigate, useParams} from "@tanstack/react-router";
+import {Link, Navigate, useParams} from "@tanstack/react-router";
 import type {ReactElement} from "react";
 
+import {findTopic, type SettingsTopic} from "@/app/settings-map";
 import {useWorkspace, type Workspace} from "@/app/workspace";
 import {BrandingPanel} from "@/features/branding/branding-panel";
 import {ExtensionsPanel} from "@/features/extensions/extensions-panel";
@@ -9,7 +10,8 @@ import {MirrorPanel} from "@/features/mirror/mirror-panel";
 import {QuotaPage} from "@/features/quotas/quota-page";
 import {RecoveryPanel} from "@/features/recovery/recovery-panel";
 import {UpdatesPanel} from "@/features/updates/updates-panel";
-import {ViewTabs} from "@/ui/view-tabs";
+import {buttonClass} from "@/ui/button";
+import {Empty} from "@/ui/notice";
 import {Page} from "@/ui/page";
 
 import {AccountPanel} from "./account-panel";
@@ -26,48 +28,51 @@ import {RolePanel} from "./role-panel";
 import {TokenPanel} from "./token-panel";
 import {UserPanel} from "./user-panel";
 
-interface Panel {
-    readonly key: string;
-    readonly label: string;
-    readonly view: () => ReactElement | null;
-    readonly allowed: (workspace: Workspace) => boolean;
-}
+type PanelView = () => ReactElement | null;
 
-/** Screens about the installation, which no workspace grant opens. */
-function administers({principal}: Workspace): boolean {
-    return principal.user?.administrator === true;
-}
+/** The content of each page. `app/settings-map.ts` decides its name, its place, and who may open it. */
+const VIEWS: Readonly<Record<string, PanelView>> = {
+    environments: EnvironmentPanel,
+    members: MemberPanel,
+    roles: RolePanel,
+    tokens: TokenPanel,
+    policies: PolicyPanel,
+    quotas: QuotaPage,
+    registries: RegistryPanel,
+    imports: ImportPanel,
+    mirror: MirrorPanel,
+    retention: RetentionPanel,
+    archive: ArchivePanel,
+    workspace: GeneralPanel,
+    branding: BrandingPanel,
+    extensions: ExtensionsPanel,
+    providers: ProviderPanel,
+    users: UserPanel,
+    keys: KeyPanel,
+    recovery: RecoveryPanel,
+    updates: UpdatesPanel,
+    account: AccountPanel,
+};
 
-const PANELS: readonly Panel[] = [
-    {key: "environments", label: "Environments", view: EnvironmentPanel, allowed: () => true},
-    {key: "members", label: "Members", view: MemberPanel, allowed: ({holds}) => holds("access.manage")},
-    {key: "roles", label: "Roles", view: RolePanel, allowed: ({holds}) => holds("access.manage")},
-    {key: "tokens", label: "API tokens", view: TokenPanel, allowed: ({can}) => can("token.manage")},
-    {key: "policies", label: "Policies", view: PolicyPanel, allowed: ({holds}) => holds("config.read")},
-    {key: "quotas", label: "Quotas", view: QuotaPage, allowed: ({holds}) => holds("policy.manage")},
-    {key: "registries", label: "Image registries", view: RegistryPanel, allowed: ({can}) => can("secret.read")},
-    {key: "imports", label: "Import profiles", view: ImportPanel, allowed: ({can}) => can("workspace.manage")},
-    {key: "mirror", label: "Git mirror", view: MirrorPanel, allowed: ({can}) => can("config.read")},
-    {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
-    {key: "archive", label: "Archive", view: ArchivePanel, allowed: ({holds}) => holds("config.read")},
-    {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},
-    {key: "branding", label: "Branding", view: BrandingPanel, allowed: administers},
-    {key: "extensions", label: "Extensions", view: ExtensionsPanel, allowed: administers},
-    {key: "providers", label: "Identity providers", view: ProviderPanel, allowed: administers},
-    {key: "users", label: "User accounts", view: UserPanel, allowed: administers},
-    {key: "keys", label: "Encryption keys", view: KeyPanel, allowed: administers},
-    {key: "recovery", label: "Runtime backups", view: RecoveryPanel, allowed: administers},
-    {key: "updates", label: "Updates", view: UpdatesPanel, allowed: administers},
-    {key: "account", label: "Account", view: AccountPanel, allowed: ({principal}) => principal.kind === "user"},
-];
+/** What a page is for, below its title. */
+const SUMMARIES: Readonly<Record<string, string>> = {
+    environments: "Every deployment goes to exactly one environment.",
+    members: "A role applies to one application or group and everything inside it.",
+    policies: "The closest policy of a kind decides, together with every mandatory one above it.",
+    quotas: "Where several quotas apply, the one with the least room left decides.",
+    registries: "Machines use these to pull images whose names start with the host.",
+    imports: "Anyone who may import here can read what these profiles reach. Runtime never writes to this storage.",
+    providers: "For the whole installation. Workspace access is still given in each workspace.",
+    keys: "Master keys encrypt secrets and sign the audit log. Only their IDs are shown.",
+};
 
 export function SettingsPage(): ReactElement {
     const workspace: Workspace = useWorkspace();
-    const {section} = useParams({strict: false});
-    const panels: readonly Panel[] = PANELS.filter(panel => panel.allowed(workspace));
-    const current: Panel | undefined = panels.find(panel => panel.key === section);
+    const {section = ""} = useParams({strict: false});
+    const topic: SettingsTopic | undefined = findTopic("settings", section);
+    const View: PanelView | undefined = VIEWS[section];
 
-    if (current === undefined) {
+    if (section === "") {
         return (
             <Navigate
                 to="/$workspace/settings/$section"
@@ -78,24 +83,36 @@ export function SettingsPage(): ReactElement {
         );
     }
 
-    const View = current.view;
-
-    return (
-        <Page
-            title="Settings"
-            tabs={(
-                <ViewTabs
-                    label="Settings"
-                    tabs={panels.map(({key, label}) => ({
-                        key,
-                        label,
-                        selected: key === current.key,
-                        link: {to: "/$workspace/settings/$section", params: {workspace: workspace.slug, section: key}},
-                    }))}
-                />
-            )}
+    const onward: ReactElement = (
+        <Link
+            to="/$workspace/settings/$section"
+            params={{workspace: workspace.slug, section: "environments"}}
+            search={previous => ({env: previous.env})}
+            className={buttonClass()}
         >
-            <View />
-        </Page>
+            Open environments
+        </Link>
     );
+
+    if (View === undefined || topic === undefined) {
+        return (
+            <Page title="Page not found">
+                <Empty title="There is no settings page at this address" action={onward}>
+                    Check the address, or choose a page from the settings list.
+                </Empty>
+            </Page>
+        );
+    }
+
+    if (!topic.allowed(workspace)) {
+        return (
+            <Page title={topic.label}>
+                <Empty title={`You don't have access to ${topic.label}`} action={onward}>
+                    Ask a workspace administrator to give you access.
+                </Empty>
+            </Page>
+        );
+    }
+
+    return <Page title={topic.label} summary={SUMMARIES[section]}><View /></Page>;
 }

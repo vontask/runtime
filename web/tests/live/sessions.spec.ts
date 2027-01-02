@@ -4,9 +4,10 @@ import {gunzipSync, gzipSync} from "node:zlib";
 
 import {expect, type Page} from "@playwright/test";
 
-import {capture, readSetting, refusals, test} from "./session";
+import {capture, openMenu, preferExplorer, readSetting, refusals, test} from "./session";
 
 async function openInstance(page: Page, view: "Console" | "Files"): Promise<void> {
+    await preferExplorer(page);
     await page.goto("/tidewater/instances");
     await page.getByRole("table", {name: "Instances"}).getByRole("link", {name: /^web-/}).first().click();
     await page.getByRole("navigation", {name: "Instance", exact: true}).getByRole("link", {name: view}).click();
@@ -54,14 +55,14 @@ test("sends a command, sees what it does, and finds it again", async ({ada}) => 
 
     await expect(ada.getByRole("status").filter({hasText: "Live"})).toBeVisible();
 
-    await ada.getByLabel("Command").fill("lower the gangway");
+    await ada.getByLabel("Command", {exact: true}).fill("lower the gangway");
     await ada.keyboard.press("Enter");
 
     await expect(log.getByText("heard lower the gangway", {exact: true})).toBeVisible();
     await capture(ada, "console");
 
-    await ada.getByLabel("Command").press("ArrowUp");
-    await expect(ada.getByLabel("Command")).toHaveValue("lower the gangway");
+    await ada.getByLabel("Command", {exact: true}).press("ArrowUp");
+    await expect(ada.getByLabel("Command", {exact: true})).toHaveValue("lower the gangway");
 
     await ada.reload();
     await expect(log.getByText("heard lower the gangway", {exact: true})).toBeVisible();
@@ -77,7 +78,7 @@ test("sends a command, sees what it does, and finds it again", async ({ada}) => 
 test("creates and edits a file, and keeps both texts when somebody else was faster", async ({ada}) => {
     await openInstance(ada, "Files");
 
-    await ada.getByRole("button", {name: "New file"}).click();
+    await openMenu(ada, "Add", "New file");
     await ada.getByRole("dialog").getByLabel("Name").fill("notes.txt");
     await ada.getByRole("dialog").getByRole("button", {name: "Create"}).click();
 
@@ -129,6 +130,7 @@ test("uploads a file and explains a managed one", async ({ada}) => {
 
     expect(chart.suggestedFilename()).toBe("chart.bin");
     expect((await readFile(await chart.path())).equals(Buffer.alloc(300_000, 7))).toBe(true);
+    await ada.getByRole("button", {name: "Show downloads"}).click();
     await expect(ada.getByRole("region", {name: "Downloads"}).getByText("chart.bin")).toBeVisible();
 
     await ada.getByRole("button", {name: "Actions for index.txt"}).click();
@@ -195,8 +197,8 @@ test("continues an upload after the page was closed, and downloads a folder", as
     expect(content.includes("cargo.bin")).toBe(true);
     expect(content.length).toBeGreaterThan(cargo.buffer.length);
 
-    await ada.getByRole("link", {name: "Transfers", exact: true}).click();
-    await ada.getByText("Completed", {exact: true}).click();
+    await ada.goto("/tidewater/transfers");
+    await ada.getByRole("combobox", {name: "State"}).selectOption("Completed");
     await expect(ada.getByText("cargo.bin")).toBeVisible();
     await capture(ada, "transfers");
 });
@@ -249,8 +251,7 @@ test("copies a folder in the background, finds the job after a reload, and cance
 
     await ada.reload();
 
-    await ada.getByRole("button", {name: "Actions for hold", exact: true}).click();
-    await ada.getByRole("menuitem", {name: "Copy"}).click();
+    await openMenu(ada, "Actions for hold", "Make a copy");
     await ada.getByRole("dialog").getByLabel("Name").fill("lighter");
     await ada.getByRole("dialog").getByRole("button", {name: "Copy"}).click();
 
@@ -258,13 +259,14 @@ test("copies a folder in the background, finds the job after a reload, and cance
     await expect(ada.getByRole("dialog")).toBeHidden();
     await ada.reload();
     await expect(jobs.getByText("1 file job is running. It goes on when you leave this page.")).toBeVisible();
+    await jobs.getByRole("button", {name: "Show file jobs"}).click();
     await expect(jobs.getByRole("progressbar", {name: "Progress: Copy hold to lighter"})).toBeVisible();
     await expect(jobs.getByText("1 of 301 entries")).toBeVisible();
 
     await jobs.getByRole("button", {name: "Cancel: Copy hold to lighter"}).click();
     await expect(jobs.getByText("Cancelled", {exact: true})).toBeVisible();
     await capture(ada, "file-job");
-    await expect(ada.getByRole("link", {name: "lighter/"})).toBeHidden();
+    await expect(ada.getByRole("link", {name: "lighter", exact: true})).toBeHidden();
     await rm(hold);
 
     // A short job answers in its dialog, and the listing follows.

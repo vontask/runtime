@@ -126,7 +126,7 @@ func (cli *console) exclusion() *cobra.Command {
 	var preview bool
 	var scopes, instances []string
 
-	cmd := leaf("remove <group>", "Remove included members. To take out what lives in the group, use scope move.", 1,
+	cmd := leaf("remove <group>", "Remove members that the group also contains. To take out what lives in the group, use scope move.", 1,
 		func(ctx context.Context, arguments []string) error {
 			if len(scopes) == 0 && len(instances) == 0 {
 				return usage("Name what to remove with --scope or --instance.")
@@ -145,8 +145,8 @@ func (cli *console) exclusion() *cobra.Command {
 			})
 		})
 
-	cmd.Flags().StringSliceVar(&scopes, "scope", nil, "included group or application, repeatable")
-	cmd.Flags().StringSliceVar(&instances, "instance", nil, "included instance, repeatable")
+	cmd.Flags().StringSliceVar(&scopes, "scope", nil, "group or application the group also contains, repeatable")
+	cmd.Flags().StringSliceVar(&instances, "instance", nil, "instance the group also contains, repeatable")
 
 	bindPreview(cmd, &preview)
 
@@ -201,7 +201,7 @@ func (cli *console) ruling() *cobra.Command {
 
 	cmd.Flags().StringSliceVar(&apps, "app", nil, "one of these applications, repeatable")
 	cmd.Flags().StringSliceVar(&envs, "env", nil, "one of these environments, repeatable")
-	cmd.Flags().StringSliceVar(&providers, "provider", nil, "one of these providers, repeatable")
+	cmd.Flags().StringSliceVar(&providers, "provider", nil, "instances that run with one of these, repeatable")
 	cmd.Flags().StringToStringVar(&labels, "label", nil, "labels that an instance must all have")
 	cmd.Flags().BoolVar(&unset, "clear", false, "remove the rule")
 
@@ -215,17 +215,17 @@ func (cli *console) ruling() *cobra.Command {
 
 func bindChoice(cmd *cobra.Command, approved *choice) {
 	cmd.Flags().StringSliceVar(&approved.apps, "approve-app", nil,
-		"cover this new application in grants that would let it wait, repeatable")
+		"cover this new application in access that would let it wait, repeatable")
 	cmd.Flags().StringSliceVar(&approved.instances, "approve-instance", nil,
-		"cover this new instance in grants that would let it wait, repeatable")
+		"cover this new instance in access that would let it wait, repeatable")
 }
 
 func bindPreview(cmd *cobra.Command, preview *bool) {
-	cmd.Flags().BoolVar(preview, "preview", false, "show the instances and grants affected, and change nothing")
+	cmd.Flags().BoolVar(preview, "preview", false, "show the instances and access affected, and change nothing")
 }
 
 func (cli *console) scopeGroups() *cobra.Command {
-	return listed(cli, "groups <scope>", "List the groups that a group or application is also in, besides its home.", 1,
+	return listed(cli, "groups <scope>", "List the groups that a group or application is also in, besides where it lives.", 1,
 		including, func(ctx context.Context, arguments []string) (pager, error) {
 			api, space, found, err := cli.placed(ctx, arguments[0])
 
@@ -244,7 +244,7 @@ func (cli *console) scopeGroups() *cobra.Command {
 func (cli *console) scopeMove() *cobra.Command {
 	var preview bool
 
-	cmd := leaf("move <scope> <home>", "Change the home of a group or application, whose settings it then uses.", 2,
+	cmd := leaf("move <scope> <home>", "Move a group or application to live elsewhere and use the settings there.", 2,
 		func(ctx context.Context, arguments []string) error {
 			api, space, found, err := cli.placed(ctx, arguments[0])
 

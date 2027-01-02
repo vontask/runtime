@@ -16,6 +16,7 @@ import {RevisionPage} from "@/features/drafts/revision-page";
 import {AgentPage} from "@/features/fleet/agent-page";
 import {AgentsPage} from "@/features/fleet/agents-page";
 import {DeploymentPage, DeploymentsPage, OperationPage} from "@/features/fleet/deployment-pages";
+import {CreatePage} from "@/features/fleet/create-page";
 import {InstancesPage} from "@/features/fleet/instances-page";
 import {RetainedPage} from "@/features/fleet/retained-page";
 import {EditorPage} from "@/features/governance/editor-page";
@@ -53,8 +54,10 @@ import {RunPage} from "@/features/updates/run-page";
 import {WorkflowPage, WorkflowRunPage} from "@/features/workflows/workflow-page";
 import {WorkflowsPage} from "@/features/workflows/workflows-page";
 import {buttonClass} from "@/ui/button";
+import {useInteractionGuard} from "@/ui/interaction";
 import {Failure} from "@/ui/notice";
 
+import {ApplicationsPage} from "./applications-page";
 import {Shell} from "./shell";
 import {WorkspaceProvider} from "./workspace";
 
@@ -79,6 +82,15 @@ interface AddressSearch {
     readonly search?: string;
     /** Which of several lists about one subject is open. */
     readonly show?: string;
+    /** Filters of the activity, beside the outcome in `state` and the place in `scope`. Days are calendar days. */
+    readonly person?: string;
+    readonly actor?: string;
+    readonly action?: string;
+    readonly environment?: string;
+    readonly resource?: string;
+    readonly request?: string;
+    readonly from?: string;
+    readonly until?: string;
 }
 
 function readText(value: unknown): string | undefined {
@@ -97,7 +109,10 @@ function readCount(value: unknown): number | undefined {
 }
 
 /** Parameters whose name says all that there is to know about them. */
-const TEXTS = ["env", "item", "path", "file", "volume", "state", "scope", "search", "show"] as const;
+const TEXTS = [
+    "env", "item", "path", "file", "volume", "state", "scope", "search", "show",
+    "person", "actor", "action", "environment", "resource", "request", "from", "until",
+] as const;
 
 function readAddress(parameters: Record<string, unknown>): AddressSearch {
     const number: number | undefined = readCount(parameters["version"]);
@@ -179,7 +194,14 @@ function Crash({error, reset}: ErrorComponentProps): ReactElement {
     );
 }
 
-const root = createRootRoute({component: Outlet, notFoundComponent: () => <Missing />});
+/** Holds every page, including the ones before sign-in. */
+function Root(): ReactElement {
+    useInteractionGuard();
+
+    return <Outlet />;
+}
+
+const root = createRootRoute({component: Root, notFoundComponent: () => <Missing />});
 
 const welcome = createRoute({getParentRoute: () => root, path: "/", component: WelcomePage});
 const setup = createRoute({getParentRoute: () => root, path: "/setup", component: SetupPage});
@@ -212,14 +234,21 @@ const workspace = createRoute({
     validateSearch: readAddress,
 });
 
-/** Pages that differ by environment carry the environment tabs. */
+/** Pages that differ by environment offer a choice of it. */
 const staticData = {environments: true} as const;
+
+/** Pages that stand beside the tree of groups and applications. */
+const TREE_DATA = {environments: true, tree: true} as const;
+
+/** Pages that stand beside the navigation of the settings. */
+const SETTINGS_DATA = {settings: true} as const;
 
 const getParentRoute = () => workspace;
 
 const pages = [
     createRoute({getParentRoute, path: "/", component: OverviewPage, staticData}),
-    createRoute({getParentRoute, path: "/scopes/$scopeId/$view", component: ScopePage, staticData}),
+    createRoute({getParentRoute, path: "/applications", component: ApplicationsPage, staticData: TREE_DATA}),
+    createRoute({getParentRoute, path: "/scopes/$scopeId/$view", component: ScopePage, staticData: TREE_DATA}),
     createRoute({getParentRoute, path: "/changes", component: ChangesPage}),
     createRoute({getParentRoute, path: "/drafts/$draftId", component: DraftPage}),
     createRoute({getParentRoute, path: "/proposals/$proposalId", component: ProposalPage}),
@@ -227,7 +256,7 @@ const pages = [
     createRoute({getParentRoute, path: "/loop", component: LoopPage, staticData}),
     createRoute({getParentRoute, path: "/loop/$view", component: LoopPage, staticData}),
     createRoute({getParentRoute, path: "/loop/changes/$changeId", component: ChangePage}),
-    createRoute({getParentRoute, path: "/policies/$policyId", component: EditorPage}),
+    createRoute({getParentRoute, path: "/policies/$policyId", component: EditorPage, staticData: SETTINGS_DATA}),
     createRoute({getParentRoute, path: "/deployments", component: DeploymentsPage, staticData}),
     createRoute({getParentRoute, path: "/deployments/$deploymentId", component: DeploymentPage}),
     createRoute({getParentRoute, path: "/workflows", component: WorkflowsPage, staticData}),
@@ -237,8 +266,10 @@ const pages = [
     createRoute({getParentRoute, path: "/releases/$releaseId", component: ReleasePage}),
     createRoute({getParentRoute, path: "/instances", component: InstancesPage, staticData}),
     createRoute({getParentRoute, path: "/monitoring", component: MonitoringPage, staticData}),
+    createRoute({getParentRoute, path: "/instances/new", component: CreatePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId", component: InstancePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId/$view", component: InstancePage}),
+    createRoute({getParentRoute, path: "/instances/$instanceId/$view/$section", component: InstancePage}),
     createRoute({getParentRoute, path: "/bulk-operations", component: BulksPage}),
     createRoute({getParentRoute, path: "/bulk-operations/$bulkId", component: BulkPage}),
     createRoute({getParentRoute, path: "/retained-data", component: RetainedPage, staticData}),
@@ -249,9 +280,14 @@ const pages = [
     createRoute({getParentRoute, path: "/assets", component: AssetsPage}),
     createRoute({getParentRoute, path: "/backups", component: BackupsPage}),
     createRoute({getParentRoute, path: "/transfers", component: TransfersPage}),
-    createRoute({getParentRoute, path: "/panels", component: PanelsPage}),
-    createRoute({getParentRoute, path: "/panels/$importId", component: PanelImportPage}),
-    createRoute({getParentRoute, path: "/mirror-recoveries/$recoveryId", component: RecoveryPage}),
+    createRoute({getParentRoute, path: "/panels", component: PanelsPage, staticData: SETTINGS_DATA}),
+    createRoute({getParentRoute, path: "/panels/$importId", component: PanelImportPage, staticData: SETTINGS_DATA}),
+    createRoute({
+        getParentRoute,
+        path: "/mirror-recoveries/$recoveryId",
+        component: RecoveryPage,
+        staticData: SETTINGS_DATA,
+    }),
     createRoute({getParentRoute, path: "/templates", component: ListPage}),
     createRoute({getParentRoute, path: "/templates/new", component: EditPage}),
     createRoute({getParentRoute, path: "/templates/import", component: ImportPage}),
@@ -262,14 +298,19 @@ const pages = [
     createRoute({getParentRoute, path: "/templates/$templateId/apply", component: ApplyPage}),
     createRoute({getParentRoute, path: "/activity", component: ActivityPage}),
     createRoute({getParentRoute, path: "/activity/$view", component: ActivityPage}),
-    createRoute({getParentRoute, path: "/access", component: AccessPage}),
-    createRoute({getParentRoute, path: "/access/$view", component: AccessPage}),
-    createRoute({getParentRoute, path: "/extensions", component: PluginManagementPage}),
-    createRoute({getParentRoute, path: "/extensions/$activationId", component: ActivationDetailPage}),
+    createRoute({getParentRoute, path: "/access", component: AccessPage, staticData: SETTINGS_DATA}),
+    createRoute({getParentRoute, path: "/access/$view", component: AccessPage, staticData: SETTINGS_DATA}),
+    createRoute({getParentRoute, path: "/extensions", component: PluginManagementPage, staticData: SETTINGS_DATA}),
+    createRoute({
+        getParentRoute,
+        path: "/extensions/$activationId",
+        component: ActivationDetailPage,
+        staticData: SETTINGS_DATA,
+    }),
     createRoute({getParentRoute, path: "/plugin-pages/$activationId/$pointId", component: PluginPageRoute}),
-    createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
-    createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
-    createRoute({getParentRoute, path: "/updates/$runId", component: RunPage}),
+    createRoute({getParentRoute, path: "/settings", component: SettingsPage, staticData: SETTINGS_DATA}),
+    createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage, staticData: SETTINGS_DATA}),
+    createRoute({getParentRoute, path: "/updates/$runId", component: RunPage, staticData: SETTINGS_DATA}),
 ] as const;
 
 export const router = createRouter({
@@ -285,5 +326,7 @@ declare module "@tanstack/react-router" {
 
     interface StaticDataRouteOption {
         readonly environments?: boolean;
+        readonly settings?: boolean;
+        readonly tree?: boolean;
     }
 }

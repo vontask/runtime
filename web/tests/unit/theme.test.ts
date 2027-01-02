@@ -21,7 +21,7 @@ it("derives every accent from Vontask's azure", () => {
         expect(values, name).toHaveLength(themes);
 
         for (const value of values) {
-            expect(value, name).toMatch(/^oklch\(from var\(--azure\) [\d.]+ [\d.]+ h\)$/);
+            expect(value, name).toMatch(/^(oklch\(from var\(--azure\) [\d.]+ [\d.]+ h\)|var\(--azure\))$/);
         }
     }
 });

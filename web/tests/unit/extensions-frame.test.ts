@@ -61,7 +61,8 @@ describe("the extension bridge protocol", () => {
 
         expect([...THEME_TOKEN_NAMES].sort()).toEqual(
             [...themed].filter(name => !name.startsWith("text-") && !name.startsWith("font-")
-                && !name.startsWith("radius-") && !name.startsWith("color-") && !name.startsWith("shadow-")
+                && !name.startsWith("radius-") && !name.startsWith("color-") && !name.startsWith("border-color-")
+                && !name.startsWith("shadow-")
                 && name !== "breakpoint-sm" && name !== "breakpoint-md" && name !== "breakpoint-lg"
                 && name !== "breakpoint-xl" && name !== "animate-rise" && name !== "animate-slide"
                 && name !== "animate-turn" && name !== "animate-breathe").sort(),
@@ -136,6 +137,17 @@ describe("host messages accepted by the frame", () => {
         expect(parseHostMessage(envelope("connect"))).toMatchObject({type: "connect"});
     });
 
+    it("leaves out tokens it does not know and keeps the rest of the theme", () => {
+        expect(parseHostMessage(envelope("theme", {
+            mode: "light",
+            tokens: {"ground": "white", "--ground": "red", "invented-later": 12},
+            revision: 1,
+        }))).toMatchObject({type: "theme", tokens: {ground: "white"}});
+
+        expect(parseHostMessage(envelope("theme.tokens", {tokens: {field: "white", unknown: "red"}, revision: 1})))
+            .toEqual(envelope("theme.tokens", {tokens: {field: "white"}, revision: 1}));
+    });
+
     it("rejects malformed host messages and hostile values", () => {
         const cases: readonly unknown[] = [
             null,
@@ -156,9 +168,10 @@ describe("host messages accepted by the frame", () => {
             contextMessage({locale: "en-AU", extra: true}),
             contextMessage({activationId: undefined}),
             envelope("theme", {mode: "contrast", tokens: {}, revision: 1}),
-            envelope("theme", {mode: "light", tokens: {"--ground": "red"}, revision: 1}),
             envelope("theme", {mode: "light", tokens: {ground: 12}, revision: 1}),
             envelope("theme", {mode: "light", tokens: {}, revision: -1}),
+            envelope("theme.tokens", {tokens: {field: 12}, revision: 1}),
+            envelope("theme.tokens", {tokens: {}, revision: "1"}),
             envelope("theme", {mode: "light", tokens: {}, revision: 1, extra: true}),
             envelope("response", {requestId: ID, ok: true}),
             envelope("response", {requestId: "bad", ok: true, result: 1}),

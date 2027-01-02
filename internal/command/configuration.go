@@ -42,7 +42,7 @@ func (cli *console) entries() *cobra.Command {
 
 	var list, get, content *cobra.Command
 
-	list = listed(cli, "list <scope>", "List entries held at a scope.", 1, entries,
+	list = listed(cli, "list <scope>", "List entries held at an application, group, or workspace.", 1, entries,
 		func(ctx context.Context, arguments []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -260,7 +260,7 @@ func (cli *console) revert(parse func(string) (int64, error)) *cobra.Command {
 	flags := cmd.Flags()
 
 	flags.BoolVar(&undo, "undo", false, "take back what this revision wrote, instead of returning to it")
-	flags.StringVar(&scope, "scope", "", "only entries held at this scope or beneath it")
+	flags.StringVar(&scope, "scope", "", "only entries held at this application, group, or workspace or beneath it")
 	flags.StringVar(&env, "env", "", "only entries limited to this environment")
 	flags.StringVar(&title, "title", "", "title of the draft")
 

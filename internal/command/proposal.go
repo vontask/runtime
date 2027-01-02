@@ -241,17 +241,17 @@ func (cli *console) examine(response *http.Response, err error) error {
 func (cli *console) proposals() *cobra.Command {
 	list, history := cli.proposalReads()
 
-	get := cli.proposed("get <proposal-id>", "Show a proposal and what it still needs.",
+	get := cli.proposed("get <proposal-id>", "Show a change request and what it still needs.",
 		func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 			return api.GetProposal(ctx, space, found)
 		})
 
-	publish := cli.proposed("publish <proposal-id>", "Carry out an approved proposal.",
+	publish := cli.proposed("publish <proposal-id>", "Publish an approved change request.",
 		func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 			return api.PublishProposal(ctx, space, found)
 		})
 
-	cancel := cli.proposed("cancel <proposal-id>", "Withdraw a proposal and reopen its draft.",
+	cancel := cli.proposed("cancel <proposal-id>", "Withdraw a change request and reopen its draft.",
 		func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 			return api.CancelProposal(ctx, space, found)
 		})
@@ -265,7 +265,7 @@ func (cli *console) proposalReads() (*cobra.Command, *cobra.Command) {
 	var state, kind string
 	var examine bool
 
-	list := listed(cli, "list", "List proposals, newest first.", 0, proposals,
+	list := listed(cli, "list", "List change requests, newest first.", 0, proposals,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -294,9 +294,9 @@ func (cli *console) proposalReads() (*cobra.Command, *cobra.Command) {
 
 	list.Flags().StringVar(&state, "state", "", "open, published, rejected, or cancelled")
 	list.Flags().StringVar(&kind, "kind", "", "publication or administration")
-	list.Flags().BoolVar(&examine, "readiness", false, "also calculate whether each open proposal is ready")
+	list.Flags().BoolVar(&examine, "readiness", false, "also calculate whether each open change request is ready")
 
-	history := listed(cli, "history <proposal-id>", "List every decision on a proposal.", 1, decisions,
+	history := listed(cli, "history <proposal-id>", "List every decision on a change request.", 1, decisions,
 		func(ctx context.Context, arguments []string) (pager, error) {
 			api, space, found, err := cli.located(ctx, arguments[0])
 
@@ -353,7 +353,7 @@ func (cli *console) request() *cobra.Command {
 	var file, reason string
 	var tickets []string
 
-	cmd := leaf("request", "Propose an administrative change, such as a policy, grant, or audit setting.", 0,
+	cmd := leaf("request", "Open a change request for an administrative change, such as a policy, access, or audit setting.", 0,
 		func(ctx context.Context, _ []string) error {
 			if reason == "" {
 				return usage("--reason is required.")
@@ -374,7 +374,7 @@ func (cli *console) request() *cobra.Command {
 			var change client.ProposalChange
 
 			if err := json.Unmarshal(encoded, &change); err != nil {
-				return usage("The input is not a proposal change.")
+				return usage("The input is not a change request.")
 			}
 
 			api, space, err := cli.scoped(ctx)
@@ -423,7 +423,7 @@ func (cli *console) proposalApprove() *cobra.Command {
 func (cli *console) proposalReject() *cobra.Command {
 	var choice verdict
 
-	cmd := cli.proposed("reject <proposal-id>", "Reject a proposal and reopen its draft.",
+	cmd := cli.proposed("reject <proposal-id>", "Reject a change request and reopen its draft.",
 		func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 			body, err := choice.remark()
 
@@ -442,7 +442,7 @@ func (cli *console) proposalReject() *cobra.Command {
 func (cli *console) proposalComment() *cobra.Command {
 	var choice verdict
 
-	cmd := shown(cli, "comment <proposal-id>", "Comment on a proposal.", 1, decisions,
+	cmd := shown(cli, "comment <proposal-id>", "Comment on a change request.", 1, decisions,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			body, err := choice.remark()
 

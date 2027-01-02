@@ -38,7 +38,7 @@ export function ChangeOutcome({change}: ChangeProps): ReactElement | null {
         ),
         proposalId !== undefined && (
             <Link to="/$workspace/proposals/$proposalId" params={{workspace: slug, proposalId}} className={LINK}>
-                Open the proposal
+                Open the change request
             </Link>
         ),
         revision !== undefined && (
@@ -47,9 +47,9 @@ export function ChangeOutcome({change}: ChangeProps): ReactElement | null {
                 <Link
                     to="/$workspace/revisions/$number"
                     params={{workspace: slug, number: String(revision)}}
-                    className={`${LINK} font-mono text-code`}
+                    className={LINK}
                 >
-                    r{revision}
+                    revision {revision}
                 </Link>
             </>
         ),
@@ -59,8 +59,8 @@ export function ChangeOutcome({change}: ChangeProps): ReactElement | null {
         dueAt !== undefined && state !== "restored" && (
             <>
                 Unless somebody decides before, {action === "restore"
-                    ? "the agent puts the published content back"
-                    : "Loop raises an alert"}{" "}
+                    ? "the published content is put back"
+                    : "an alert is raised"}{" "}
                 <Moment at={dueAt} />
             </>
         ),
@@ -106,8 +106,8 @@ export function WithheldParts({change, onKeep}: WithheldProps): ReactElement {
 function OtherParts({parts}: {readonly parts: readonly Schema<"LoopWithheldPart">[]}): ReactElement {
     return (
         <Section
-            title="What stayed on the machine"
-            note="The agent did not send these parts, so they can neither be read nor published here."
+            title="Parts that were not sent"
+            note="These parts stayed on the machine, so they can neither be read nor published here."
         >
             <ul className="border-t border-edge">
                 {parts.map(({reason, key}) => (

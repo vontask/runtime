@@ -563,7 +563,8 @@ func (engine *Engine) survey(id string, change *transition, before State) ([]Ado
 		}
 
 		if current.kind == link {
-			return nil, fmt.Errorf("%w: %q is an unmanaged symbolic link", ErrObstructed, entry.Path)
+			return nil, fmt.Errorf("%w: %q is a symbolic link that the configuration does not manage "+
+				"", ErrObstructed, entry.Path)
 		}
 
 		adopted = append(adopted, Adoption{
@@ -623,7 +624,7 @@ func (engine *Engine) vacate(target string, retired, parents map[string]bool) er
 			return nil
 		}
 
-		return fmt.Errorf("%w: directory %q contains unmanaged content", ErrObstructed, target)
+		return fmt.Errorf("%w: directory %q contains content outside the configuration", ErrObstructed, target)
 	})
 }
 

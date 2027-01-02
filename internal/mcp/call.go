@@ -60,7 +60,7 @@ var guidance = map[string]string{
 	"conversion_stale":     "A secret changed since the draft was edited. Convert the variable in the draft again.",
 	"approval_not_counted": "Ask a reviewer who did not author this change to approve it.",
 	"group_changed":        "Somebody changed the group. Call preview_group again and use the version it returns.",
-	"access_widened": "An automatic grant would reach the new members, and you may not give that access. Ask somebody " +
+	"access_widened": "Automatic access would reach the new members, and you may not give that access. Ask somebody " +
 		"who manages access there.",
 	"proposal_changed":   "Call inspect_proposal again, review the current content, and use its new digests.",
 	"policy_unavailable": "The policy could not be read, so nothing was changed. Retry later.",
@@ -68,7 +68,7 @@ var guidance = map[string]string{
 		"another route.",
 	"unauthenticated": "Set RUNTIME_TOKEN or select a context with a valid token, then restart the server.",
 	"not_found":       "Use find to list what exists and that you can see.",
-	"target_missing": "Set the replicas and provider with runtime target set or in the dashboard, then deploy " +
+	"target_missing": "Set the number of instances and what they run with using runtime target set or in the dashboard, then deploy " +
 		"again.",
 }
 

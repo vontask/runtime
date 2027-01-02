@@ -47,7 +47,7 @@ func TestAdoptNeedsAnInstanceAndAnIdentity(t *testing.T) {
 	if err := adopt([]string{"-data", t.TempDir()}, false); err == nil || !strings.Contains(err.Error(), "identity") {
 		t.Errorf("err = %v", err)
 	}
-	if err := adopt([]string{"-provider", "vm"}, false); err == nil || !strings.Contains(err.Error(), "unknown provider") {
+	if err := adopt([]string{"-provider", "vm"}, false); err == nil || !strings.Contains(err.Error(), "unknown option") {
 		t.Errorf("err = %v", err)
 	}
 }

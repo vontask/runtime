@@ -77,7 +77,7 @@ code,
 kbd,
 samp,
 pre {
-    font-family: "Commit Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: "Cascadia Mono Variable", "Cascadia Mono", ui-monospace, Consolas, monospace;
     font-size: 0.8125rem;
 }
 

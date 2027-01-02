@@ -1,99 +1,40 @@
 import {defaultKeymap, history, historyKeymap} from "@codemirror/commands";
-import {json} from "@codemirror/lang-json";
-import {yaml} from "@codemirror/lang-yaml";
-import {bracketMatching, HighlightStyle, StreamLanguage, syntaxHighlighting} from "@codemirror/language";
-import {properties} from "@codemirror/legacy-modes/mode/properties";
-import {shell} from "@codemirror/legacy-modes/mode/shell";
-import {toml} from "@codemirror/legacy-modes/mode/toml";
+import {bracketMatching, codeFolding, foldGutter, foldKeymap} from "@codemirror/language";
 import {unifiedMergeView} from "@codemirror/merge";
-import {highlightSelectionMatches, search, searchKeymap} from "@codemirror/search";
-import {EditorState, type Extension} from "@codemirror/state";
+import {highlightSelectionMatches, openSearchPanel, search, searchKeymap} from "@codemirror/search";
+import {EditorState, type Extension, type StateEffect, type Text} from "@codemirror/state";
 import {
     drawSelection,
     EditorView,
     highlightActiveLine,
+    highlightActiveLineGutter,
     highlightSpecialChars,
     keymap,
     lineNumbers,
 } from "@codemirror/view";
-import {tags} from "@lezer/highlight";
 import {useEffect, useRef} from "react";
 import type {ReactElement} from "react";
 
-const SYNTAX = HighlightStyle.define([
-    {
-        tag: [tags.propertyName, tags.definition(tags.propertyName), tags.attributeName],
-        color: "var(--ink)",
-        fontWeight: "600",
-    },
-    {tag: [tags.string, tags.content], color: "var(--ink-soft)"},
-    {tag: [tags.number, tags.bool, tags.null, tags.atom, tags.keyword], color: "var(--here)"},
-    {tag: [tags.comment, tags.meta], color: "var(--ink-mute)", fontStyle: "italic"},
-    {tag: [tags.punctuation, tags.separator, tags.bracket], color: "var(--ink-mute)"},
-    {tag: tags.heading, color: "var(--ink)", fontWeight: "600"},
-    {tag: tags.invalid, color: "var(--fail)"},
-]);
+import {checkSyntax} from "./code-check";
+import {measurePoint, resolvePoint, type CodePosition} from "./code-position";
+import {CODE_THEME, pickLanguage} from "./code-theme";
 
-const THEME: Extension = EditorView.theme({
-    "&": {fontSize: "var(--text-code)", color: "var(--ink)", backgroundColor: "transparent"},
-    "&.cm-focused": {outline: "none"},
-    ".cm-scroller": {fontFamily: "var(--font-mono)", lineHeight: "1.55", overflow: "auto"},
-    ".cm-content": {padding: "10px 0", caretColor: "var(--ink)"},
-    ".cm-line": {padding: "0 14px 0 10px"},
-    ".cm-gutters": {backgroundColor: "transparent", color: "var(--ink-mute)", border: "none", paddingLeft: "6px"},
-    ".cm-activeLine": {backgroundColor: "color-mix(in oklab, var(--hover) 45%, transparent)"},
-    ".cm-cursor": {borderLeftColor: "var(--ink)", borderLeftWidth: "2px"},
-    "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
-        backgroundColor: "var(--here-wash)",
-    },
-    ".cm-selectionMatch": {backgroundColor: "var(--warn-wash)"},
-    ".cm-panels": {backgroundColor: "var(--sunk)", color: "var(--ink)", borderColor: "var(--rule)"},
-    ".cm-textfield": {backgroundColor: "var(--raised)", border: "1px solid var(--edge)", color: "var(--ink)"},
-    ".cm-button": {background: "var(--raised)", border: "1px solid var(--edge)", color: "var(--ink)"},
-    ".cm-changedLine, &.cm-merge-b .cm-changedLine": {backgroundColor: "var(--gain-wash) !important"},
-    ".cm-insertedLine": {backgroundColor: "var(--gain-wash)"},
-    ".cm-changedText, &.cm-merge-b .cm-changedText": {
-        background: "color-mix(in oklab, var(--gain) 26%, transparent) !important",
-    },
-    ".cm-deletedChunk": {backgroundColor: "var(--fail-wash)", color: "var(--ink)", paddingLeft: "10px"},
-    ".cm-deletedChunk .cm-deletedText": {
-        background: "color-mix(in oklab, var(--fail) 22%, transparent) !important",
-    },
-    // The wash behind a changed word is stronger than that of its line, so a syntax colour would lack contrast.
-    ".cm-changedText, .cm-changedText *, .cm-deletedText, .cm-deletedText *": {color: "var(--ink) !important"},
-    ".cm-changeGutter": {width: "3px", paddingLeft: "0"},
-    ".cm-changedLineGutter": {background: "var(--gain) !important"},
-    ".cm-deletedLineGutter": {background: "var(--fail) !important"},
-    ".cm-collapsedLines": {
-        background: "var(--sunk)",
-        color: "var(--ink-mute)",
-        fontFamily: "var(--font-sans)",
-        padding: "4px 14px",
-    },
-});
-
-function pickLanguage(path: string): Extension {
-    switch (path.slice(path.lastIndexOf(".") + 1).toLowerCase()) {
-        case "yaml":
-        case "yml":
-            return yaml();
-        case "json":
-            return json();
-        case "toml":
-            return StreamLanguage.define(toml);
-        case "properties":
-        case "env":
-        case "ini":
-        case "conf":
-            return StreamLanguage.define(properties);
-        case "sh":
-            return StreamLanguage.define(shell);
-        default:
-            return [];
-    }
+/** Keeps somebody's place in a file while another view of it is open. */
+export interface PositionStore {
+    readonly read: () => CodePosition | undefined;
+    readonly write: (position: CodePosition) => void;
 }
 
-interface ViewProps {
+/** What the surrounding page can do with an open editor. */
+export interface CodeHandle {
+    readonly find: () => void;
+    readonly focus: () => void;
+    readonly copy: () => string;
+    readonly replace: (text: string) => void;
+    readonly select: () => void;
+}
+
+export interface EditorProps {
     /** Names the editor for assistive technology. */
     readonly label: string;
     /** Selects the language from its extension. */
@@ -103,68 +44,160 @@ interface ViewProps {
     readonly original?: string | undefined;
     /** Splits lines only at line feeds, so that a text with mixed line endings keeps each of them. */
     readonly exact?: boolean;
+    /** Takes the height of its container instead of growing with the text. */
+    readonly fill?: boolean;
+    /** Restores the selection and the scroll position, and records them while the editor is open. */
+    readonly position?: PositionStore | undefined;
+    /** Receives the actions of the editor once it is ready, and nothing when it closes. */
+    readonly onReady?: ((handle: CodeHandle | undefined) => void) | undefined;
     /** Makes the editor writable. The value is then only the initial text. */
     readonly onChange?: ((value: string) => void) | undefined;
 }
 
+function readPosition(view: EditorView): CodePosition {
+    const {doc, selection} = view.state;
+    const {top: shift, from} = view.lineBlockAtHeight(view.scrollDOM.scrollTop);
+
+    return {
+        anchor: measurePoint(doc, selection.main.anchor),
+        head: measurePoint(doc, selection.main.head),
+        top: doc.lineAt(from).number,
+        shift: Math.max(0, view.scrollDOM.scrollTop - shift),
+    };
+}
+
+function restoreScroll(text: Text, {top, shift}: CodePosition): StateEffect<unknown> | undefined {
+    return top === 1 && shift === 0
+        ? undefined
+        : EditorView.scrollIntoView(resolvePoint(text, {line: top, column: 1}), {y: "start", yMargin: -shift});
+}
+
+function createHandle(view: EditorView): CodeHandle {
+    return {
+        find: () => openSearchPanel(view),
+        focus: () => view.focus(),
+        copy: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),
+        replace: text => {
+            view.dispatch(view.state.replaceSelection(text));
+            view.focus();
+        },
+        select: () => {
+            view.dispatch({selection: {anchor: 0, head: view.state.doc.length}});
+            view.focus();
+        },
+    };
+}
+
 /** Load through `CodeView` in `code.tsx`, which keeps the editor out of the first download. */
-export default function CodeEditor({label, path, value, original, exact = false, onChange}: ViewProps): ReactElement {
+export default function CodeEditor(props: EditorProps): ReactElement {
+    const {label, path, value, original, exact = false, fill = false, position, onReady, onChange} = props;
     const container = useRef<HTMLDivElement>(null);
     const change = useRef(onChange);
+    const places = useRef(position);
+    const ready = useRef(onReady);
     const editable: boolean = onChange !== undefined;
 
     useEffect(() => {
         change.current = onChange;
-    }, [onChange]);
+        places.current = position;
+        ready.current = onReady;
+    }, [onChange, position, onReady]);
 
     useEffect(() => {
         if (container.current === null) {
             return;
         }
 
-        const view = new EditorView({
-            parent: container.current,
-            state: EditorState.create({
-                doc: value,
-                extensions: [
-                    exact ? EditorState.lineSeparator.of("\n") : [],
-                    lineNumbers(),
-                    highlightSpecialChars(),
-                    history(),
-                    drawSelection(),
-                    bracketMatching(),
-                    highlightSelectionMatches(),
-                    search({top: true}),
-                    keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
-                    syntaxHighlighting(SYNTAX),
-                    pickLanguage(path),
-                    THEME,
-                    EditorView.contentAttributes.of({"aria-label": label, tabindex: "0"}),
-                    editable
-                        ? [
-                            highlightActiveLine(),
-                            EditorView.updateListener.of(update => {
-                                if (update.docChanged) {
-                                    change.current?.(update.state.doc.toString());
-                                }
-                            }),
-                        ]
-                        : [EditorState.readOnly.of(true), EditorView.editable.of(false)],
-                    original === undefined
-                        ? []
-                        : unifiedMergeView({
-                            original,
-                            mergeControls: false,
-                            collapseUnchanged: {margin: 3, minSize: 6},
-                        }),
-                ],
+        const writing: Extension = [
+            highlightActiveLine(),
+            highlightActiveLineGutter(),
+            checkSyntax(path),
+            EditorView.updateListener.of(update => {
+                if (update.docChanged) {
+                    change.current?.(update.state.doc.toString());
+                }
             }),
+        ];
+
+        const reading: Extension = [EditorState.readOnly.of(true), EditorView.editable.of(false)];
+
+        let state: EditorState = EditorState.create({
+            doc: value,
+            extensions: [
+                exact ? EditorState.lineSeparator.of("\n") : [],
+                lineNumbers(),
+                codeFolding(),
+                foldGutter(),
+                highlightSpecialChars(),
+                history(),
+                drawSelection(),
+                bracketMatching(),
+                highlightSelectionMatches(),
+                search({top: true}),
+                keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap]),
+                pickLanguage(path),
+                CODE_THEME,
+                fill ? EditorView.theme({"&": {height: "100%"}}) : [],
+                EditorView.contentAttributes.of({"aria-label": label, tabindex: "0"}),
+                EditorView.domEventObservers({focus: (_, view) => view.focus()}),
+                editable ? writing : reading,
+                original === undefined
+                    ? []
+                    : unifiedMergeView({
+                        original,
+                        mergeControls: false,
+                        collapseUnchanged: {margin: 3, minSize: 6},
+                    }),
+            ],
         });
 
-        return () => view.destroy();
+        const stored: CodePosition | undefined = places.current?.read();
+        const scroll = stored === undefined ? undefined : restoreScroll(state.doc, stored);
+
+        if (stored !== undefined) {
+            state = state.update({
+                selection: {
+                    anchor: resolvePoint(state.doc, stored.anchor),
+                    head: resolvePoint(state.doc, stored.head),
+                },
+            }).state;
+        }
+
+        const view = new EditorView({
+            parent: container.current,
+            state,
+            ...(scroll === undefined ? {} : {scrollTo: scroll}),
+        });
+
+        ready.current?.(createHandle(view));
+
+        // The view has no size any more once React removes it, so the scroll position is recorded as it changes.
+        let latest: number | undefined;
+
+        function record(): void {
+            latest ??= requestAnimationFrame(() => {
+                latest = undefined;
+
+                places.current?.write(readPosition(view));
+            });
+        }
+
+        view.scrollDOM.addEventListener("scroll", record, {passive: true});
+        view.dom.addEventListener("keyup", record);
+        view.dom.addEventListener("pointerup", record);
+
+        return () => {
+            if (latest !== undefined) {
+                cancelAnimationFrame(latest);
+            }
+
+            ready.current?.(undefined);
+
+            view.destroy();
+        };
         // A writable editor owns its text after mounting. Callers change `key` to start again.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [path, label, original, exact, editable, editable ? undefined : value]);
+    }, [path, label, original, exact, fill, editable, editable ? undefined : value]);
 
-    return <div ref={container} className="min-w-0" />;
+    return <div ref={container} className={fill ? "h-full min-w-0" : "min-w-0"} />;
 }

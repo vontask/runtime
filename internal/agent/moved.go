@@ -225,7 +225,7 @@ func (task *errand) eraseMoved() error {
 	// An agent that was away during the switch has not set the data aside yet. Reporting success now would leave it
 	// behind for good, so the deletion waits until the next report has fenced the old placement.
 	if present && settled.Placement > 0 && settled.Placement <= request.Placement {
-		return fail(codeUnsettled, errors.New("the former placement has not been set aside yet"))
+		return fail(codeUnsettled, errors.New("the instance has not finished moving from its former machine yet"))
 	}
 
 	if err := task.begin(); err != nil {

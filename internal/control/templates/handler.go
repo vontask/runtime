@@ -514,7 +514,7 @@ func create(
 
 func explain(err error) error {
 	if database.Constraint(err) == "templates_name" {
-		return fault.Conflict("name_taken", "Another template at this scope already has this name.")
+		return fault.Conflict("name_taken", "Another template at this application, group, or workspace already has this name.")
 	}
 
 	return err

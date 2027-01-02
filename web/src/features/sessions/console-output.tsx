@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 
 import type {ConsoleRow} from "./console-buffer";
@@ -63,6 +63,21 @@ function findRow(tops: Float64Array, distance: number): number {
     return Math.max(0, low);
 }
 
+/** The most rows that stay drawn because they are selected. Beyond that, a selection ends where the reader scrolled. */
+const HELD_LIMIT = 3000;
+
+/** The rows in which a selection starts and ends, in the order in which it was made. */
+type HeldRows = readonly [number, number];
+
+function findKey(container: HTMLElement | null, node: Node | null | undefined): number | undefined {
+    const element: Element | null | undefined = node instanceof Element ? node : node?.parentElement;
+    const row: HTMLElement | null | undefined = element?.closest<HTMLElement>("[data-key]");
+
+    return row !== null && row !== undefined && container?.contains(row) === true
+        ? Number(row.dataset["key"])
+        : undefined;
+}
+
 interface OutputProps {
     readonly label: string;
     readonly rows: readonly ConsoleRow[];
@@ -90,6 +105,7 @@ export function ConsoleOutput(props: OutputProps): ReactElement {
     const [frame, setOutputFrame] = useState<Frame>(EMPTY_FRAME);
     const [anchor, setTopAnchor] = useState<Anchor>();
     const [heights, setRowHeights] = useState<ReadonlyMap<number, number>>(new Map());
+    const [held, setHeldRows] = useState<HeldRows>();
 
     const reserved: number = EDGE_WIDTH + (timed || onPick !== undefined ? TIME_CELLS * frame.cell + TIME_GAP : 0);
     const columns: number = Math.max(1, Math.floor((frame.width - reserved) / frame.cell));
@@ -126,8 +142,18 @@ export function ConsoleOutput(props: OutputProps): ReactElement {
         return Math.max(0, Math.min(lowest, head + (tops[index] ?? 0) + offset));
     }, [following, anchor, focus, rows, tops, head, lowest, frame.height]);
 
-    const first: number = Math.max(0, findRow(tops, top - head) - OVERSCAN);
-    const last: number = Math.min(rows.length, findRow(tops, top - head + frame.height) + 1 + OVERSCAN);
+    let first: number = Math.max(0, findRow(tops, top - head) - OVERSCAN);
+    let last: number = Math.min(rows.length, findRow(tops, top - head + frame.height) + 1 + OVERSCAN);
+
+    // A row that is removed takes its part of the selection with it, so selected rows stay while the reader scrolls.
+    for (const key of held ?? []) {
+        const index: number = rows.findIndex(row => row.key === key);
+
+        if (index !== -1 && Math.max(last, index + 1) - Math.min(first, index) <= HELD_LIMIT) {
+            first = Math.min(first, index);
+            last = Math.max(last, index + 1);
+        }
+    }
 
     const [sizes] = useState(() => new ResizeObserver(entries => {
         setRowHeights(previous => {
@@ -221,17 +247,34 @@ export function ConsoleOutput(props: OutputProps): ReactElement {
         }
     }
 
-    /** Moving output cannot be selected, so choosing some of it holds the rest still. */
-    function handleRelease(): void {
+    /** Moving output cannot be selected, so a selection holds the rest still from its first character. */
+    const inspectSelection = useEffectEvent(() => {
         const selection: Selection | null = getSelection();
+        const from: number | undefined = findKey(scroller.current, selection?.anchorNode);
+        const to: number | undefined = findKey(scroller.current, selection?.focusNode);
 
-        const inside: boolean = scroller.current?.contains(selection?.anchorNode ?? null) === true;
+        if (selection === null || selection.isCollapsed || (from === undefined && to === undefined)) {
+            setHeldRows(undefined);
 
-        if (following && inside && selection?.isCollapsed === false) {
+            return;
+        }
+
+        const start: number = from ?? to ?? 0;
+        const end: number = to ?? start;
+
+        setHeldRows(previous => previous?.[0] === start && previous[1] === end ? previous : [start, end]);
+
+        if (following) {
             handleScroll();
             onFollow?.(false);
         }
-    }
+    });
+
+    useEffect(() => {
+        document.addEventListener("selectionchange", inspectSelection);
+
+        return () => document.removeEventListener("selectionchange", inspectSelection);
+    }, []);
 
     return (
         <div
@@ -241,8 +284,7 @@ export function ConsoleOutput(props: OutputProps): ReactElement {
             aria-live="off"
             tabIndex={0}
             onScroll={handleScroll}
-            onPointerUp={handleRelease}
-            className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-sm bg-sunk py-1.5 font-mono text-code inset-ring inset-ring-rule [overflow-anchor:none] focus-visible:-outline-offset-2"
+            className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-sunk py-1.5 font-mono text-code [overflow-anchor:none] focus-visible:-outline-offset-2"
         >
             <span ref={ruler} aria-hidden="true" className="invisible absolute whitespace-pre">{"0".repeat(100)}</span>
             {lead !== undefined && <div className="flex h-11 items-center px-3 font-sans">{lead}</div>}

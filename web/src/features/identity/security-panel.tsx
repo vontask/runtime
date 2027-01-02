@@ -334,6 +334,7 @@ function IdentitySection({security, providers}: IdentityProps): ReactElement | n
     const {identities, fresh} = security;
     const client = useQueryClient();
     const announce = useToast();
+    const [unlinked, setUnlinkedIdentity] = useState<Identity>();
     const linked: ReadonlySet<string> = new Set(identities.map(({providerId}) => providerId));
 
     const departure = useMutation({
@@ -345,7 +346,10 @@ function IdentitySection({security, providers}: IdentityProps): ReactElement | n
         mutationFn: ({id}: Identity) => settle(api.DELETE("/me/identities/{identityId}", {
             params: {path: {identityId: id}},
         })),
-        onSuccess: (_, {providerName}) => announce(`${providerName} unlinked`),
+        onSuccess: (_, {providerName}) => {
+            setUnlinkedIdentity(undefined);
+            announce(`${providerName} unlinked`);
+        },
         onSettled: () => client.invalidateQueries({queryKey: securityQuery.queryKey}),
     });
 
@@ -370,7 +374,7 @@ function IdentitySection({security, providers}: IdentityProps): ReactElement | n
                             tone="quiet"
                             disabled={!fresh || removal.isPending}
                             aria-label={`Unlink ${identity.providerName}`}
-                            onClick={() => removal.mutate(identity)}
+                            onClick={() => setUnlinkedIdentity(identity)}
                         >
                             Unlink
                         </Button>
@@ -390,6 +394,20 @@ function IdentitySection({security, providers}: IdentityProps): ReactElement | n
                     </li>
                 ))}
             </ul>
+            {unlinked !== undefined && removal.error === null && (
+                <Dialog open title={`Unlink ${unlinked.providerName}?`} onClose={() => setUnlinkedIdentity(undefined)}>
+                    <Form
+                        action="Unlink"
+                        tone="danger"
+                        busy={removal.isPending}
+                        error={removal.error}
+                        onSubmit={() => removal.mutate(unlinked)}
+                        onCancel={() => setUnlinkedIdentity(undefined)}
+                    >
+                        <p>You can no longer sign in with it. You can link it again later.</p>
+                    </Form>
+                </Dialog>
+            )}
             <div className="mt-3 max-w-2xl empty:hidden">
                 <Refusal error={departure.error ?? removal.error} />
             </div>

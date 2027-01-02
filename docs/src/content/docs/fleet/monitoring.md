@@ -6,7 +6,7 @@ sidebar:
     order: 50
 ---
 
-Runtime already exports Prometheus metrics for the control plane and agents, and reports CPU, memory, disk, and network
+Runtime already exports Prometheus metrics for the Runtime server and agents, and reports CPU, memory, disk, and network
 use per instance and machine where the provider can measure it. Monitoring for a workspace or group, which would combine
 health and use, compare members, and apply alert policies, is planned and does not work yet. So are custom application
 metrics and email notices for events a person chooses.

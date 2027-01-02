@@ -81,7 +81,7 @@ wrote remain as they are.
 
 Runtime replaces and deletes only files that came from a release. If somebody has edited one of them on the machine, the
 agent makes a copy before it replaces the file. What happens to such edits in general is the subject of
-[Loop](/docs/runtime/loop).
+[Live changes](/docs/runtime/loop).
 
 ## The machine or the agent fails
 

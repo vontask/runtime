@@ -679,7 +679,7 @@ func checkPlace(
 
 	if !above || (place.EnvironmentID != nil && !equalPointers(place.EnvironmentID, limit)) {
 		return fault.Unprocessable(
-			"invalid_place", "Choose the application or a scope above it, and either its environment or all of them.",
+			"invalid_place", "Choose the application or a group or workspace above it, and either its environment or all of them.",
 		)
 	}
 

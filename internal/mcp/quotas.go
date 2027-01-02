@@ -17,7 +17,7 @@ var quotaResources = []string{
 
 type quotaListInput struct {
 	Workspace     string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
-	Scope         string `json:"scope,omitempty" jsonschema:"only quotas at this scope path or ID"`
+	Scope         string `json:"scope,omitempty" jsonschema:"only quotas at this application, group, or workspace path or ID"`
 	PrincipalKind string `json:"principalKind,omitempty" jsonschema:"only quotas for this principal kind: user or token"`
 	PrincipalID   string `json:"principalId,omitempty" jsonschema:"only quotas for this user or token ID"`
 	Resource      string `json:"resource,omitempty" jsonschema:"only quotas for this resource"`
@@ -27,7 +27,7 @@ type quotaListInput struct {
 
 type quotaPreviewInput struct {
 	Workspace     string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
-	Scope         string `json:"scope,omitempty" jsonschema:"scope path or ID; absent means the workspace root"`
+	Scope         string `json:"scope,omitempty" jsonschema:"application, group, or workspace path or ID; absent means the workspace root"`
 	PrincipalKind string `json:"principalKind,omitempty" jsonschema:"limit as this principal kind: user or token"`
 	PrincipalID   string `json:"principalId,omitempty" jsonschema:"limit as this user or token ID"`
 }
@@ -36,7 +36,7 @@ type quotaManageInput struct {
 	Action        string `json:"action" jsonschema:"set, update, or delete"`
 	Workspace     string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 	Quota         string `json:"quota,omitempty" jsonschema:"quota ID for update or delete"`
-	Scope         string `json:"scope,omitempty" jsonschema:"scope path or ID that holds the quota, for set"`
+	Scope         string `json:"scope,omitempty" jsonschema:"application, group, or workspace path or ID that holds the quota, for set"`
 	PrincipalKind string `json:"principalKind,omitempty" jsonschema:"limit only this principal kind: user or token"`
 	PrincipalID   string `json:"principalId,omitempty" jsonschema:"limit only this user or token ID"`
 	Resource      string `json:"resource,omitempty" jsonschema:"resource to limit, for set"`
@@ -45,26 +45,26 @@ type quotaManageInput struct {
 
 func (link *bridge) quotas() {
 	register(link, "read_quotas",
-		"List delegated quotas, newest first, optionally filtered by scope, principal, or resource. Only quotas "+
-			"at scopes where your credential holds policy.manage are shown.",
+		"List delegated quotas, newest first, optionally filtered by application, group, or workspace, principal, or resource. Only quotas "+
+			"where your credential holds policy.manage are shown.",
 		reads, choices[quotaListInput](map[string][]string{
 			"principalKind": {"user", "token"},
 			"resource":      quotaResources,
 		}), bounded(link, link.listQuotas))
 
 	register(link, "preview_quotas",
-		"Show effective delegated limits, current use, and remaining room for a scope and principal, defaulting "+
-			"to the workspace root and caller. Limits at scopes where you lack policy.manage are omitted and still "+
+		"Show the resulting delegated limits, current use, and remaining room for an application, group, or workspace and principal, defaulting "+
+			"to the whole workspace and the caller. Limits where you lack policy.manage are omitted and still "+
 			"enforce.",
 		reads, choices[quotaPreviewInput](map[string][]string{
 			"principalKind": {"user", "token"},
 		}), bounded(link, link.previewQuotas))
 
 	register(link, "manage_quotas",
-		"Create a quota at a scope for everyone or one principal, change its limit, or remove it. The server "+
-			"requires policy.manage at the quota's scope and records each change in the audit log. Only manage "+
+		"Create a quota at an application, group, or workspace for everyone or one principal, change its limit, or remove it. The server "+
+			"requires policy.manage at the quota's application, group, or workspace and records each change in the audit log. Only manage "+
 			"quotas when the user asked you to. An administration policy can require approval for every one of "+
-			"these changes, which is then made through a proposal.",
+			"these changes, which is then made through a change request.",
 		replaces, choices[quotaManageInput](map[string][]string{
 			"action":        {"set", "update", "delete"},
 			"principalKind": {"user", "token"},
@@ -81,8 +81,8 @@ func explainQuota(err error) error {
 	var refused *refusal
 
 	if errors.As(err, &refused) && refused.Code == "approval_required" {
-		refused.Next = "An administration policy requires approval. Do not retry directly. Ask the person to propose " +
-			"the change in the dashboard or with runtime proposal request, using the action quota.create, " +
+		refused.Next = "An administration policy requires approval. Do not retry directly. Ask the person to open " +
+			"a change request in the dashboard or with runtime proposal request, using the action quota.create, " +
 			"quota.update, or quota.delete. Reviewers then approve it with decide, and publish_proposal applies it."
 	}
 
@@ -250,7 +250,7 @@ func (link *bridge) manageQuotas(ctx context.Context, input quotaManageInput) (r
 	switch input.Action {
 	case "set":
 		if input.Scope == "" {
-			return result, invalid("Setting a quota needs a scope.")
+			return result, invalid("Setting a quota needs an application, group, or workspace.")
 		}
 
 		resource, err := quotaResource(input.Resource)

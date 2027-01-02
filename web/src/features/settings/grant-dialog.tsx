@@ -68,9 +68,9 @@ export function GrantDialog({subject, onClose}: DialogProps): ReactElement {
     }
 
     return (
-        <Dialog open title={`Grant access to ${subject.name}`} onClose={onClose}>
+        <Dialog open title={`Give access to ${subject.name}`} onClose={onClose}>
             <Form
-                action="Grant access"
+                action="Give access"
                 busy={mutation.isPending}
                 blocked={place.scopeId === ""}
                 error={mutation.error}

@@ -216,7 +216,7 @@ func NewAdoption(directory string, provider Provider) (*Adoption, error) {
 	}
 
 	if stored.Identity.AgentID == "" {
-		return nil, errors.New("the agent has not enrolled yet")
+		return nil, errors.New("this machine has not been added yet")
 	}
 
 	if _, able := provider.(Adopter); !able {

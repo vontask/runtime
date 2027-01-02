@@ -752,7 +752,7 @@ func (evaluator *evaluator) chooseEntries(
 	found inspection,
 	alternatives [][]generated.ChangePut,
 ) (inspection, error) {
-	refused := found.hold("overridden", "Another layer decides what this file holds, so the change has no effect here.")
+	refused := found.hold("overridden", "Another entry in the configuration decides what this file holds, so the change has no effect here.")
 
 	for _, entries := range alternatives {
 		found.item.entries = entries

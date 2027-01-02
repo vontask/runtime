@@ -265,7 +265,7 @@ test("activation at a chosen scope sends that scope", async ({page}) => {
 
     const dialog = page.getByRole("dialog");
 
-    await dialog.getByLabel("Scope").selectOption({label: "Discord bots (group)"});
+    await dialog.getByLabel("Applies to").selectOption({label: "Discord bots (group)"});
 
     const request = page.waitForRequest(candidate =>
         candidate.method() === "POST" && candidate.url().endsWith("/extensions/activations"));
@@ -275,7 +275,7 @@ test("activation at a chosen scope sends that scope", async ({page}) => {
     const body: unknown = (await request).postDataJSON();
 
     expect(body).toEqual({packageId: "acme/server-status", scopeId: uuid("bots")});
-    await expect(page.getByText("at the group Discord bots")).toBeVisible();
+    await expect(page.getByText("for the group Discord bots")).toBeVisible();
 });
 
 test("updates, rolls back, deactivates, reactivates and removes with data confirmation", async ({page}) => {
@@ -338,29 +338,32 @@ test("updates, rolls back, deactivates, reactivates and removes with data confir
     await page.goto(`${BASE}/extensions/${plugin.ACTIVATION_ID}`);
 
     await expect(page.getByText("Active").first()).toBeVisible();
-    await expect(page.getByText("v1.1.0").first()).toBeVisible();
+    await expect(page.getByText("1.1.0").first()).toBeVisible();
 
     const updateRequest = page.waitForRequest(request =>
         request.method() === "POST" && request.url().endsWith("/update"));
 
     await page.getByRole("button", {name: "Update to 1.2.0"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Update plugin"}).click();
 
     const updateBody: unknown = (await updateRequest).postDataJSON();
 
     expect(updateBody).toMatchObject({revision: 3, version: "1.2.0"});
-    await expect(page.getByText("v1.2.0").first()).toBeVisible();
+    await expect(page.getByText("1.2.0").first()).toBeVisible();
 
     const rollbackRequest = page.waitForRequest(request =>
         request.method() === "POST" && request.url().endsWith("/rollback"));
 
     await page.getByRole("button", {name: "Roll back to 1.1.0"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Roll back"}).click();
 
     const rollbackBody: unknown = (await rollbackRequest).postDataJSON();
 
     expect(rollbackBody).toMatchObject({revision: 4, version: "1.1.0"});
-    await expect(page.getByText("v1.1.0").first()).toBeVisible();
+    await expect(page.getByText("1.1.0").first()).toBeVisible();
 
     await page.getByRole("button", {name: "Deactivate"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Deactivate plugin"}).click();
     await expect(page.getByRole("button", {name: "Activate again"})).toBeVisible();
     await expect(page.getByText("Inactive").first()).toBeVisible();
 

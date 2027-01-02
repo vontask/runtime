@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	holdMessage = "The instance is on administrative hold. Release the hold before doing this."
+	holdMessage = "The instance is on hold. Release the hold before doing this."
 
 	holdColumns = `h.id, h.scope_id, h.instance_id, h.reason, h.expires_at, h.author_kind, h.author_id,
 		h.author_name, h.created_at, h.released_at, h.released_by_kind, h.released_by_id, h.released_by_name,
@@ -553,7 +553,7 @@ func (handler *Handler) applyHold(
 	}
 
 	if active {
-		return generated.Hold{}, fault.Conflict("hold_active", "The target already has an active hold.")
+		return generated.Hold{}, fault.Conflict("hold_active", "A hold is already active for this deployment target.")
 	}
 
 	id, err := uuid.NewV7()
@@ -571,7 +571,7 @@ func (handler *Handler) applyHold(
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
-			return generated.Hold{}, fault.Conflict("hold_active", "The target already has an active hold.")
+			return generated.Hold{}, fault.Conflict("hold_active", "A hold is already active for this deployment target.")
 		}
 
 		return generated.Hold{}, fmt.Errorf("create hold: %w", err)

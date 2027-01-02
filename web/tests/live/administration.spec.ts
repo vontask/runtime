@@ -22,6 +22,7 @@ async function carry(ada: Page, ben: Page, reason: string): Promise<void> {
     await expect(ben.getByRole("dialog")).toBeHidden();
 
     await ada.getByRole("button", {name: "Apply"}).click();
+    await ada.getByRole("dialog", {name: "Apply this change?"}).getByRole("button", {name: "Apply"}).click();
 
     await expect(ada.getByRole("status").getByText("Applied", {exact: true}).first()).toBeVisible();
 }
@@ -58,18 +59,18 @@ test("proposes a grant and a policy deletion once administration needs approval"
     await ada.goto("/tidewater/settings/policies");
     await ada.getByRole("button", {name: "Add policy"}).click();
     await ada.getByRole("menuitem", {name: /^Approval/}).click();
-    await dialog.getByText("Administration", {exact: true}).click();
+    await dialog.getByLabel("Policy type").selectOption("Administration");
     await dialog.getByRole("button", {name: "Add policy"}).click();
 
     await expect(policies.getByRole("row", {name: /Administration/})).toContainText("1 approval");
 
     await ada.goto("/tidewater/settings/members");
 
-    const member = ada.getByRole("listitem").filter({hasText: readSetting("LIVE_REVIEWER_EMAIL")});
+    const member = ada.getByRole("row").filter({hasText: readSetting("LIVE_REVIEWER_EMAIL")});
 
-    await member.getByRole("button", {name: "Grant access"}).click();
+    await openMenu(ada, "Actions for Ben", "Give access");
     await dialog.getByLabel("Role").selectOption("Auditor");
-    await dialog.getByRole("button", {name: "Grant access"}).click();
+    await dialog.getByRole("button", {name: "Give access"}).click();
     await capture(ada, "grant-needs-approval");
     await carry(ada, ben, "Ben reads the records");
     await capture(ada, "grant-applied");
@@ -118,7 +119,7 @@ test("manages identity providers, mapped groups, resets, delivery, and keys", as
         await expect(dialog).toContainText("/api/v1/sign-ins/callback");
 
         await dialog.getByRole("button", {name: "Done"}).click();
-        await ada.getByRole("button", {name: "Edit Harbour directory"}).click();
+        await openMenu(ada, "Actions for Harbour directory", "Edit");
 
         await expect(dialog.getByLabel("New client secret (optional)")).toHaveValue("");
 
@@ -132,19 +133,19 @@ test("manages identity providers, mapped groups, resets, delivery, and keys", as
 
         await capture(ada, "group-mapped");
         await ada.goto("/tidewater/settings/providers");
-        await ada.getByRole("button", {name: "Delete Harbour directory"}).click();
+        await openMenu(ada, "Actions for Harbour directory", "Delete");
         await dialog.getByRole("button", {name: "Delete provider"}).click();
 
         await expect(dialog.getByRole("alert")).toBeVisible();
 
         await ada.goto("/tidewater/settings/members");
-        await ada.getByRole("button", {name: "Delete the mapping for harbour-crew"}).click();
+        await openMenu(ada, "Actions for harbour-crew", "Delete mapping");
         await dialog.getByRole("button", {name: "Delete mapping"}).click();
 
         await expect(ada.getByText("No mapped groups")).toBeVisible();
 
         await ada.goto("/tidewater/settings/providers");
-        await ada.getByRole("button", {name: "Delete Harbour directory"}).click();
+        await openMenu(ada, "Actions for Harbour directory", "Delete");
         await dialog.getByRole("button", {name: "Delete provider"}).click();
 
         await expect(ada.getByText("Harbour directory deleted", {exact: true})).toBeVisible();
@@ -154,7 +155,7 @@ test("manages identity providers, mapped groups, resets, delivery, and keys", as
     }
 
     await ada.goto("/tidewater/settings/users");
-    await ada.getByRole("button", {name: "Issue a reset code for Ben"}).click();
+    await openMenu(ada, "Actions for Ben", "Issue a reset code");
     await dialog.getByRole("button", {name: "Issue reset code"}).click();
 
     await expect(dialog.getByText(/^vtx_/)).toBeVisible();

@@ -1,3 +1,4 @@
+import {useId} from "react";
 import type {ReactElement} from "react";
 
 import {Button} from "@/ui/button";
@@ -6,6 +7,12 @@ import {Input, Select} from "@/ui/field";
 import {formatPath, formatValue, nameType, parsePath, parseValue, type Operation, type Segment} from "./patch-path";
 
 type Guard = "none" | "expect" | "absent";
+
+const GUARD_NOTES: Readonly<Record<Guard, string>> = {
+    none: "Applies whatever the file holds at this path, even if somebody changes the inherited value later.",
+    expect: "With any other value at this path, the application cannot be deployed until somebody corrects this.",
+    absent: "With a value at this path, the application cannot be deployed until somebody corrects this.",
+};
 
 /** An operation as text, which may be incomplete while it is being typed. */
 export interface Row {
@@ -88,6 +95,8 @@ interface EditorProps {
 }
 
 export function PatchEditor({rows, onChange}: EditorProps): ReactElement {
+    const id: string = useId();
+
     function update(key: number, details: Partial<Row>): void {
         onChange(rows.map(row => row.key === key ? {...row, ...details} : row));
     }
@@ -95,7 +104,8 @@ export function PatchEditor({rows, onChange}: EditorProps): ReactElement {
     return (
         <div>
             <p className="mb-3 max-w-2xl text-ink-soft">
-                Separate keys with dots. Pick a list item by its fields, such as{" "}
+                Each operation changes one value and leaves the rest of the inherited file as it is. Separate keys with
+                dots. Pick a list item by its fields, such as{" "}
                 <code className="font-mono text-code">servers[name=lobby].players</code>. Quote a key that contains a dot.
             </p>
             <ol className="grid gap-3">
@@ -152,6 +162,7 @@ export function PatchEditor({rows, onChange}: EditorProps): ReactElement {
                                 )}
                                 <Select
                                     aria-label={`Condition ${index + 1}`}
+                                    aria-describedby={`${id}-${row.key}`}
                                     className="w-52!"
                                     value={row.guard}
                                     onChange={event => update(row.key, {guard: event.target.value as Guard})}
@@ -171,11 +182,19 @@ export function PatchEditor({rows, onChange}: EditorProps): ReactElement {
                                     />
                                 )}
                             </div>
+                            <p id={`${id}-${row.key}`} className="mt-1 max-w-2xl text-note text-ink-mute">
+                                {GUARD_NOTES[row.guard]}
+                            </p>
                         </li>
                     );
                 })}
             </ol>
-            <Button className="mt-3" icon="add" onClick={() => onChange([...rows, createRow()])}>Add operation</Button>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Button icon="add" onClick={() => onChange([...rows, createRow()])}>Add operation</Button>
+                <p className="min-w-0 flex-1 basis-60 text-note text-ink-mute">
+                    Changes another value in the same file. Operations apply from top to bottom.
+                </p>
+            </div>
         </div>
     );
 }

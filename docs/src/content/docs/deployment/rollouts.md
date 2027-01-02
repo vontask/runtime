@@ -61,7 +61,7 @@ runtime operation list --deployment <deployment-id>
 runtime operation watch <operation-id>
 ```
 
-The dashboard shows the same under **Deployments**, with the steps of every instance.
+The dashboard shows the same on the **Deployments** page, with the steps of every instance.
 
 | State | Meaning |
 | --- | --- |

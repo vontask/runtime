@@ -38,12 +38,12 @@ const IMAGE_SLOTS: readonly {
     {
         kind: "logoLight",
         title: "Logo on light backgrounds",
-        description: "Shown on the rail in the light theme.",
+        description: "Shown in the sidebar in the light theme.",
     },
     {
         kind: "logoDark",
         title: "Logo on dark backgrounds",
-        description: "Shown on the rail in the dark theme.",
+        description: "Shown in the sidebar in the dark theme.",
     },
     {
         kind: "mark",
@@ -232,8 +232,7 @@ function BrandingEditor({saved}: {readonly saved: Schema<"Branding">}): ReactEle
                         <div className="grid max-w-2xl gap-4">
                             <Field
                                 label="Application name"
-                                hint={"Shown in the shell, sign-in and setup pages, and the browser title. "
-                                    + `The default is ${DEFAULT_APPLICATION_NAME}.`}
+                                hint={`The default is ${DEFAULT_APPLICATION_NAME}.`}
                                 error={problems["applicationName"]}
                             >
                                 {links => (
@@ -265,7 +264,6 @@ function BrandingEditor({saved}: {readonly saved: Schema<"Branding">}): ReactEle
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <Field
                                     label="Support link"
-                                    hint="An HTTP or HTTPS address shown beside sign-in."
                                     error={problems["supportUrl"]}
                                 >
                                     {links => (
@@ -299,7 +297,6 @@ function BrandingEditor({saved}: {readonly saved: Schema<"Branding">}): ReactEle
                             </div>
                             <Field
                                 label="Sign-in message"
-                                hint="Plain text shown above the sign-in form. New lines are kept."
                                 error={problems["signInMessage"]}
                             >
                                 {links => (
@@ -318,14 +315,12 @@ function BrandingEditor({saved}: {readonly saved: Schema<"Branding">}): ReactEle
 
                     <Section
                         title="Colours"
-                        note="Each theme has its own accent. Hover, subtle, and foreground tones are derived from it,
-                            and adjusted when needed so that text keeps WCAG AA contrast."
+                        note="One accent for each theme. It is adjusted where needed so that text stays readable."
                     >
                         <div className="grid max-w-2xl gap-6">
                             <ColourField
                                 scheme="light"
                                 label="Accent colour for the light theme"
-                                hint="Buttons, links, selection, and highlights on light backgrounds."
                                 value={draft.accentLight}
                                 custom={draft.lightIsCustom}
                                 derived={lightFeedback}
@@ -345,7 +340,6 @@ function BrandingEditor({saved}: {readonly saved: Schema<"Branding">}): ReactEle
                             <ColourField
                                 scheme="dark"
                                 label="Accent colour for the dark theme"
-                                hint="Buttons, links, selection, and highlights on dark backgrounds."
                                 value={draft.accentDark}
                                 custom={draft.darkIsCustom}
                                 derived={darkFeedback}

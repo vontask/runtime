@@ -15,7 +15,7 @@ rule that takes a permission away, so to understand what somebody can do, it is 
 | Role | Suits | Can |
 | --- | --- | --- |
 | `viewer` | People who need to see what runs | Read configuration, releases, and instances, without values of secrets |
-| `developer` | People who change applications | Also edit and publish configuration, and review proposals |
+| `developer` | People who change applications | Also edit and publish configuration, and review change requests |
 | `operator` | People who run applications | Also deploy, scale, restart, store secrets, and use consoles and files |
 | `admin` | People who run the workspace | Also reveal secrets, read the audit log, and manage members, policies, and machines |
 | `auditor` | People who examine, but do not operate | Read configuration and the audit log, and nothing else |
@@ -42,7 +42,7 @@ to the place itself and everything beneath it, including applications that are a
 A grant for one environment does not permit changes to configuration that applies to all environments, because such a
 change would also reach the others. Somebody with a grant only for `staging` has to write values for `staging`.
 
-You can grant only what you hold yourself at that place. This also applies to custom roles and to proposals, so nobody
+You can grant only what you hold yourself at that place. This also applies to custom roles and to change requests, so nobody
 can raise their own access with the help of an approval.
 
 To see and remove grants:
@@ -56,10 +56,10 @@ Removing a member from the workspace removes all their grants and revokes the to
 
 ## Access through groups
 
-A group contains the applications that [live in it](/docs/runtime/concepts/groups) and may include others. A role on the
+A group contains the applications that [belong to it](/docs/runtime/concepts/groups) and may include others. A role on the
 group treats the two differently:
 
-- What lives in the group receives the whole role.
+- What belongs to the group receives the whole role.
 - What is only included receives the part that concerns running instances, such as restarting them, reading their
   console, and working with their files. Configuration, secrets, and deployments stay with the home.
 

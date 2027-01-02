@@ -76,7 +76,7 @@ export function TakeoverDialog({item, agent, onClose}: DialogProps): ReactElemen
             },
         )),
         onSuccess: ({id: operationId}) => {
-            announce(`Takeover of ${sourceVolume} queued for ${receiver?.name ?? "the instance"}`);
+            announce(`${receiver?.name ?? "The instance"} receives ${sourceVolume} shortly`);
             onClose();
 
             void navigate({
@@ -97,12 +97,12 @@ export function TakeoverDialog({item, agent, onClose}: DialogProps): ReactElemen
     return (
         <Dialog
             open
-            title={`Take over a volume of ${instanceName}`}
+            title={`Use data of ${instanceName}`}
             summary={`Gives data that is kept on ${agent ?? "its machine"} to another instance there.`}
             onClose={onClose}
         >
             <Form
-                action="Take over"
+                action="Use data"
                 busy={mutation.isPending}
                 blocked={receiver === undefined || volume === undefined || sourceVolume === ""}
                 error={mutation.error}
@@ -113,7 +113,7 @@ export function TakeoverDialog({item, agent, onClose}: DialogProps): ReactElemen
                 }}
                 onCancel={onClose}
             >
-                <Field label="Volume to take over">
+                <Field label="Volume">
                     {links => (
                         <Select {...links} value={sourceVolume} onChange={event => setSourceVolume(event.target.value)}>
                             {volumes.map(({name, bytes}) => (
@@ -136,7 +136,7 @@ export function TakeoverDialog({item, agent, onClose}: DialogProps): ReactElemen
                     <Callout tone="warning">
                         {receivers.length === 0
                             ? "No instance on this machine can receive the volume. Deploy the application to this "
-                                + "agent first, and then stop the new instance."
+                                + "machine first, and then stop the new instance."
                             : `Stop the instance that should receive the volume first. Running on this machine: ${
                                 receivers.map(({name}) => name).join(", ")}.`}
                     </Callout>

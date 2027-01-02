@@ -126,8 +126,8 @@ export const OutputRow = memo(function OutputRow(props: RowProps): ReactElement 
         return (
             <div ref={observe} data-key={row.key} data-estimate={estimate} className="flex gap-2 px-3">
                 <span aria-hidden="true" className="text-here select-none">&gt;</span>
-                <span className="min-w-0 flex-1 font-semibold break-all whitespace-break-spaces">
-                    <span className="sr-only">You sent: </span>
+                <span className="min-w-0 flex-1 font-semibold wrap-anywhere whitespace-break-spaces">
+                    <span className="sr-only select-none">You sent: </span>
                     {row.text}
                 </span>
             </div>
@@ -166,9 +166,9 @@ export const OutputRow = memo(function OutputRow(props: RowProps): ReactElement 
             <span
                 dir="ltr"
                 title={faulty ? "Written to the error stream" : undefined}
-                className="min-w-0 flex-1 self-center break-all whitespace-break-spaces [tab-size:8] [unicode-bidi:isolate]"
+                className="min-w-0 flex-1 self-center wrap-anywhere whitespace-break-spaces [tab-size:8] [unicode-bidi:isolate]"
             >
-                {faulty && <span className="sr-only">Error stream: </span>}
+                {faulty && <span className="sr-only select-none">Error stream: </span>}
                 <OutputText text={text} needle={needle} />
             </span>
         </div>

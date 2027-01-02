@@ -15,7 +15,7 @@ an agent instead, which works on instructions from the server and keeps enough o
 The agent opens every connection. It asks the server for work and reports back over HTTPS, so machines can be behind a
 firewall or a home router without any forwarded port.
 
-An agent joins a workspace with an enrolment token, which works once and expires. It creates its own credential and shows
+An agent joins a workspace with a setup token, which works once and expires. It creates its own credential and shows
 the server only a fingerprint of it, so the token is worthless once it has been used. An administrator can revoke an agent
 at any time.
 

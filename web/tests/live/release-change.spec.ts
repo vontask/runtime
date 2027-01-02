@@ -1,6 +1,6 @@
 import {expect} from "@playwright/test";
 
-import {capture, readSetting, test} from "./session";
+import {capture, chooseEnvironment, openScope, openView, readSetting, test} from "./session";
 
 test("changes, publishes, and deploys a running application", async ({page}) => {
     await page.goto("/");
@@ -15,22 +15,22 @@ test("changes, publishes, and deploys a running application", async ({page}) => 
     await page.getByRole("button", {name: "Sign in"}).click();
     await page.waitForURL("**/tidewater**");
 
-    await page.getByRole("link", {name: "web", exact: true}).first().click();
-    await page.getByRole("navigation", {name: "Environment"}).getByRole("link", {name: "Harbour trial"}).click();
+    await openScope(page, "web");
+    await chooseEnvironment(page, "Harbour trial");
 
-    await expect(page.getByText("1 ready")).toBeVisible();
+    await expect(page.getByText("1 of 1 ready")).toBeVisible();
 
     await capture(page, "application");
 
-    await page.getByRole("link", {name: "storefront", exact: true}).first().click();
-    await page.getByRole("navigation", {name: "storefront pages"}).getByRole("link", {name: "Configuration"}).click();
-    await page.getByRole("button", {name: /greeting/}).click();
-    await page.getByRole("button", {name: "Edit"}).click();
+    await openView(page, "storefront", "Configuration");
+    await page.getByRole("searchbox", {name: "Find a file"}).fill("greeting");
+    await page.getByRole("treeitem", {name: /greeting/}).click();
+    await page.getByRole("region", {name: "Layers"}).getByRole("button", {name: "Edit", exact: true}).click();
     await page.getByRole("textbox", {name: "Value"}).fill("changed in the browser");
 
     await capture(page, "edit-variable");
 
-    await page.getByRole("button", {name: "Add to draft"}).click();
+    await page.getByRole("button", {name: "Save to draft"}).click();
     await page.getByRole("complementary", {name: "Working draft"}).getByRole("link", {name: "Review"}).click();
     await page.getByRole("button", {name: "Publish"}).click();
 
@@ -45,7 +45,8 @@ test("changes, publishes, and deploys a running application", async ({page}) => 
 
     await capture(page, "revision");
 
-    await page.getByRole("link", {name: "web", exact: true}).first().click();
+    await openScope(page, "web");
+    await chooseEnvironment(page, "Harbour trial");
     await page.getByRole("button", {name: "Deploy to Harbour trial"}).click();
 
     await expect(dialog.getByRole("button", {name: "Deploy"})).toBeEnabled();

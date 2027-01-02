@@ -12,7 +12,7 @@ no theme is installed.
 
 A theme changes the look of the dashboard for everyone on one installation: its light and dark colour tokens and an
 optional style sheet with local images and fonts. A theme cannot run scripts or load remote resources. One theme is
-active at a time, and **Settings**, **Extensions** is where an installation administrator manages themes and other
+active at a time, and **Settings**, **Extension packages** is where an installation administrator manages themes and other
 extension packages.
 
 ## Order of precedence
@@ -23,7 +23,7 @@ load, or is removed, leaves the product defaults in place.
 
 ## Install and activate a theme
 
-1. Open **Settings**, then **Extensions**, then **Packages**, and choose **Install package**.
+1. Open **Settings**, then **Extension packages**, and choose **Install package**.
 2. Choose a `.vrpkg` archive or drop it on the dialog. Runtime inspects it before installing anything. Check the
    theme's name, version, publisher, digest and signature, and any problem that prevents installation.
 3. Continue to confirmation and choose **Install package**. Installing does not activate the theme.
@@ -118,7 +118,7 @@ In safe mode the dashboard loads neither a theme nor any plugin, and uses its ow
 that safe mode is on and offers **Extension settings** to reach the management screens and **Leave safe mode** to
 return. A theme cannot style or hide this bar because the theme is never loaded in safe mode. On the sign-in, setup,
 and reset pages, follow **Open safe mode** beside the form; account holders can also open it from the account menu in
-the top corner of the dashboard. Then deactivate the theme under **Settings**, **Extensions**, **Themes**.
+the top corner of the dashboard. Then deactivate the theme under **Settings**, **Extension packages**, **Themes**.
 
 Administrators and server operators have recovery paths that do not depend on the dashboard at all. They are
 described under [Recovering extensions](/docs/runtime/security/plugins#recovering-extensions).

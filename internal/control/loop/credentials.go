@@ -541,7 +541,7 @@ func checkChoice(change change) obstacle {
 		change.State == generated.LoopSuperseded:
 		return obstacle{"change_closed", "This change is already settled, or the file has newer content."}
 	case change.State == generated.LoopProposed:
-		return obstacle{"in_proposal", "This change is part of an open proposal. Decide about the proposal first."}
+		return obstacle{"in_proposal", "This change is part of an open change request. Decide about the change request first."}
 	case change.Purged != nil:
 		return obstacle{"content_expired", "The content of this change is no longer stored."}
 	case change.State == generated.LoopConflict && deref(change.Reason) == "source_changed":

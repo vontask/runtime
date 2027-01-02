@@ -5,9 +5,10 @@ import type {ReactElement} from "react";
 
 import {api, unwrap, type Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
-import {Button} from "@/ui/button";
+import {Button, buttonClass} from "@/ui/button";
+import {Dialog, Form} from "@/ui/dialog";
+import {ContextMenu, Item} from "@/ui/menu";
 import {Empty, Failure, Pending, Refusal} from "@/ui/notice";
-import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
 import {extensionStateQuery, extensionThemesQuery, useExtensionRefresh} from "./extension-queries";
@@ -29,6 +30,11 @@ export function themeAppearance(theme: Schema<"ExtensionTheme">): AppearanceThem
     };
 }
 
+interface Change {
+    readonly theme: Schema<"ExtensionTheme">;
+    readonly active: boolean;
+}
+
 /** The installed theme gallery, with browser-local previews, installation activation, and export. */
 export function ThemesPanel(): ReactElement {
     const themes = useQuery(extensionThemesQuery);
@@ -39,6 +45,7 @@ export function ThemesPanel(): ReactElement {
     const workspace = useWorkspace();
     const [exporting, setExporting] = useState<string | undefined>();
     const [actionError, setActionError] = useState<unknown>(undefined);
+    const [confirming, setConfirming] = useState<Change | undefined>();
 
     const activate = useMutation({
         mutationFn: (versionId: string) => {
@@ -53,6 +60,7 @@ export function ThemesPanel(): ReactElement {
         },
         onSuccess: async theme => {
             setActionError(undefined);
+            setConfirming(undefined);
 
             if (preview?.theme.versionId === theme.versionId) {
                 endPreview();
@@ -74,6 +82,7 @@ export function ThemesPanel(): ReactElement {
         },
         onSuccess: async () => {
             setActionError(undefined);
+            setConfirming(undefined);
             await refresh();
             announce("Deactivated the active theme. Product defaults apply again.");
         },
@@ -126,70 +135,86 @@ export function ThemesPanel(): ReactElement {
     const items: readonly Schema<"ExtensionTheme">[] = themes.data;
 
     return (
-        <div>
-            <Section
-                title="Themes"
-                note={"One theme is active for the whole installation. Trying a theme applies it only in this "
-                    + "browser for at most thirty minutes, and you can keep or end it at any time. Branding colours "
-                    + "still take priority over a theme accent."}
-                actions={(
-                    <Link
-                        to="/$workspace/settings/$section"
-                        params={{workspace: workspace.slug, section: "extensions"}}
-                        search={previous => ({
-                            ...(previous.env === undefined ? {} : {env: previous.env}),
-                            show: "editor",
-                        })}
-                        className="inline-flex h-8 items-center rounded-sm px-3 text-note font-medium text-ink-soft hover:bg-hover hover:text-ink"
-                    >
-                        Open theme editor
-                    </Link>
-                )}
-            >
-                <Refusal error={actionError} />
-                {items.length === 0 ? (
-                    <Empty
-                        title="No themes are installed"
-                        action={(
-                            <Link
-                                to="/$workspace/settings/$section"
-                                params={{workspace: workspace.slug, section: "extensions"}}
-                                search={previous => ({
-                                    ...(previous.env === undefined ? {} : {env: previous.env}),
-                                    show: "packages",
-                                })}
-                                className="inline-flex h-8 items-center rounded-sm bg-action px-3 font-medium text-on-action hover:bg-action-hover"
-                            >
-                                Go to packages
-                            </Link>
-                        )}
-                    >
-                        Install a theme package, or open the theme editor to create a custom theme with your own light
-                        and dark colours and CSS. Without a theme, Runtime uses its product colours.
-                    </Empty>
-                ) : (
-                    <ul className="mt-5 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                        {items.map(theme => {
-                            const active: boolean = theme.active
+        <section aria-label="Themes">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="sr-only">Themes</h3>
+                <p className="max-w-2xl text-ink-mute">
+                    One theme is active for the whole installation. Trying one changes only this browser for 30 minutes.
+                </p>
+                <Link
+                    to="/$workspace/settings/$section"
+                    params={{workspace: workspace.slug, section: "extensions"}}
+                    search={previous => ({
+                        ...(previous.env === undefined ? {} : {env: previous.env}),
+                        show: "editor",
+                    })}
+                    className={buttonClass()}
+                >
+                    Open theme editor
+                </Link>
+            </div>
+            <Refusal error={actionError} />
+            {items.length === 0 ? (
+                <Empty
+                    title="No themes are installed"
+                    action={(
+                        <Link
+                            to="/$workspace/settings/$section"
+                            params={{workspace: workspace.slug, section: "extensions"}}
+                            search={previous => ({
+                                ...(previous.env === undefined ? {} : {env: previous.env}),
+                                show: "packages",
+                            })}
+                            className={buttonClass("primary")}
+                        >
+                            Go to packages
+                        </Link>
+                    )}
+                >
+                    Install a theme package, or open the theme editor to create a custom theme with your own light
+                    and dark colours and CSS. Without a theme, Runtime uses its product colours.
+                </Empty>
+            ) : (
+                <ul className="mt-5 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                    {items.map(theme => {
+                        const active: boolean = theme.active
                                 || state.data?.activeThemeVersionId === theme.versionId;
 
-                            const trying: boolean = preview?.theme.versionId === theme.versionId;
+                        const trying: boolean = preview?.theme.versionId === theme.versionId;
 
-                            const facts: string = `By ${theme.publisher} · `
+                        const facts: string = `By ${theme.publisher} · `
                                 + `${String(Object.keys(theme.light).length)} light and `
                                 + `${String(Object.keys(theme.dark).length)} dark tokens`
                                 + (theme.assetCount > 0 ? ` · ${String(theme.assetCount)} assets` : "");
 
-                            return (
+                        const menu: ReactElement = (
+                            <>
+                                <Item
+                                    icon="download"
+                                    disabled={exporting === theme.versionId}
+                                    onSelect={() => void exportTheme(theme)}
+                                >
+                                    Export
+                                </Item>
+                                <Item
+                                    disabled={state.data === undefined}
+                                    onSelect={() => setConfirming({theme, active})}
+                                >
+                                    {active ? "Deactivate…" : "Activate…"}
+                                </Item>
+                            </>
+                        );
+
+                        return (
+                            <ContextMenu key={theme.versionId} items={menu}>
                                 <li
-                                    key={theme.versionId}
                                     aria-label={`${theme.name} ${theme.version}`}
                                     className="flex min-w-0 flex-col rounded-md bg-raised p-3.5 inset-ring inset-ring-rule"
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="min-w-0">
                                             <h3 className="font-semibold break-words">{theme.name}</h3>
-                                            <p className="font-mono text-note text-ink-mute break-all">{`${theme.packageId} ${theme.version}`}</p>
+                                            <p className="text-note text-ink-mute break-all">{`${theme.packageId} ${theme.version}`}</p>
                                         </div>
                                         <div className="flex shrink-0 flex-wrap justify-end gap-1">
                                             {active && (
@@ -228,26 +253,14 @@ export function ThemesPanel(): ReactElement {
                                         >
                                             {trying ? "End try" : "Try it"}
                                         </Button>
-                                        {active ? (
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                busy={deactivate.isPending}
-                                                onClick={() => deactivate.mutate()}
-                                            >
-                                                Deactivate
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                busy={activate.isPending && activate.variables === theme.versionId}
-                                                disabled={state.data === undefined}
-                                                onClick={() => activate.mutate(theme.versionId)}
-                                            >
-                                                Activate
-                                            </Button>
-                                        )}
+                                        <Button
+                                            small
+                                            tone="quiet"
+                                            disabled={state.data === undefined}
+                                            onClick={() => setConfirming({theme, active})}
+                                        >
+                                            {active ? "Deactivate" : "Activate"}
+                                        </Button>
                                         <Button
                                             small
                                             tone="quiet"
@@ -259,11 +272,34 @@ export function ThemesPanel(): ReactElement {
                                         </Button>
                                     </div>
                                 </li>
-                            );
-                        })}
-                    </ul>
-                )}
-            </Section>
-        </div>
+                            </ContextMenu>
+                        );
+                    })}
+                </ul>
+            )}
+            {confirming !== undefined && (
+                <Dialog
+                    open
+                    title={`${confirming.active ? "Deactivate" : "Activate"} ${confirming.theme.name}?`}
+                    onClose={() => setConfirming(undefined)}
+                >
+                    <Form
+                        action={confirming.active ? "Deactivate theme" : "Activate theme"}
+                        busy={activate.isPending || deactivate.isPending}
+                        error={actionError}
+                        onSubmit={() => confirming.active
+                            ? deactivate.mutate()
+                            : activate.mutate(confirming.theme.versionId)}
+                        onCancel={() => setConfirming(undefined)}
+                    >
+                        <p>
+                            {confirming.active
+                                ? "Everyone who uses this installation sees Runtime's own colours again."
+                                : "Everyone who uses this installation sees this theme. Custom branding accents stay."}
+                        </p>
+                    </Form>
+                </Dialog>
+            )}
+        </section>
     );
 }

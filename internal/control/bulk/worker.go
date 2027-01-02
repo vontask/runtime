@@ -89,7 +89,7 @@ func (handler *Handler) Run(ctx context.Context) {
 
 	for {
 		if err := handler.Advance(ctx); err != nil && ctx.Err() == nil {
-			handler.logger.WarnContext(ctx, "Bulk operations could not continue.", "error", err)
+			handler.logger.WarnContext(ctx, "Bulk actions could not continue.", "error", err)
 		}
 
 		select {

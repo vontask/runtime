@@ -21,7 +21,7 @@ type monitoringInput struct {
 	Scope       string `json:"scope,omitempty" jsonschema:"group or application path or ID; absent means the workspace"`
 	Application string `json:"application,omitempty" jsonschema:"only instances of this application"`
 	Environment string `json:"environment,omitempty" jsonschema:"only instances in this environment"`
-	Provider    string `json:"provider,omitempty" jsonschema:"only instances on this provider"`
+	Provider    string `json:"provider,omitempty" jsonschema:"only instances that run with this"`
 	Label       string `json:"label,omitempty" jsonschema:"only instances with this label, as name=value"`
 	Limit       int    `json:"limit,omitempty" jsonschema:"members per page, default 25, at most 100"`
 	Cursor      string `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
@@ -128,7 +128,7 @@ func (link *bridge) overview(ctx context.Context, input monitoringInput) (report
 	}
 
 	if next, _ := result.Record["nextCursor"].(string); next != "" {
-		result.Next = "Call read_monitoring with the same scope and filters and cursor set to nextCursor for the next " +
+		result.Next = "Call read_monitoring with the same application, group, or workspace and filters, and cursor set to nextCursor for the next " +
 			"page."
 	}
 

@@ -17,7 +17,7 @@ const LABELS: Readonly<Record<Schema<"QuotaResource">, string>> = {
     templates: "Templates",
     assets: "Assets",
     asset_bytes: "Asset storage",
-    datastores: "Datastores",
+    datastores: "Databases",
     workflows: "Workflows",
 };
 

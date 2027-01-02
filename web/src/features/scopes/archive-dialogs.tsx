@@ -86,7 +86,7 @@ export function ArchiveDialog({scope, onClose}: DialogProps): ReactElement {
                 {archive.data !== undefined && (
                     <>
                         <p>
-                            {cover === undefined ? "It" : `It and everything that lives in it (${cover})`} will leave
+                            {cover === undefined ? "It" : `It and everything that belongs to it (${cover})`} will leave
                             ordinary lists and can no longer be changed, deployed, or scaled. The settings, history,
                             and address are kept, and you can restore it under Settings, Archive.
                         </p>

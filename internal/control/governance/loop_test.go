@@ -55,7 +55,7 @@ func TestLoopSettingsAreCompleteAndConsistent(t *testing.T) {
 		message  string
 	}{
 		{loops(object{"toleranceMinutes": 5}), "needs a followUp"},
-		{loops(object{"toleranceMinutes": 5, "followUp": "restore", "drift": "escalate"}), "Only the drift action tolerate"},
+		{loops(object{"toleranceMinutes": 5, "followUp": "restore", "drift": "escalate"}), "Only drift tolerate"},
 		{loops(object{"toleranceMinutes": 0, "followUp": "restore"}), "toleranceMinutes"},
 		{loops(object{"mode": "authoritative", "drift": "tolerate"}), "always restores"},
 		{loops(object{"mode": "disabled", "drift": "restore"}), "detects nothing"},
@@ -70,7 +70,7 @@ func TestLoopSettingsAreCompleteAndConsistent(t *testing.T) {
 		{loops(object{"credentials": "adopt"}), "adopt credentials"},
 		{loops(object{"mode": "sometimes"}), "mode"},
 		{loops(object{}, object{"approvals": 1}), "asks for no approvals"},
-		{asks(0, object{"separateAuthors": false}), "needs its settings"},
+		{asks(0, object{"separateAuthors": false}), "needs its live change settings"},
 	} {
 		failure := refuse(t, f.root, "invalid_request", post, path, policyBody("loop", f.app, test.settings))
 

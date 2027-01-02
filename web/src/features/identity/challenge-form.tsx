@@ -116,7 +116,7 @@ export function ChallengeForm({challenge, onDone, onRestart}: ChallengeProps): R
             <Button type="submit" tone="primary" className="h-10! w-full" busy={mutation.isPending}>
                 {method === "passkey" ? "Continue with passkey" : "Continue"}
             </Button>
-            <div className="grid justify-items-start gap-1">
+            <div className="mt-2 grid justify-items-start gap-1 border-t border-rule pt-4">
                 {methods.filter(other => other !== method).map(other => (
                     <Button
                         key={other}

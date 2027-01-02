@@ -78,7 +78,7 @@ func (handler *Handler) ensureScope(ctx context.Context, source database.Source,
 	}
 
 	if archived {
-		return uuid.Nil, fault.Conflict("scope_archived", "The scope is archived and cannot receive an activation.")
+		return uuid.Nil, fault.Conflict("scope_archived", "The application, group, or workspace is archived and cannot receive an activation.")
 	}
 
 	return *scopeID, nil
@@ -421,7 +421,7 @@ func (handler *Handler) CreateExtensionActivation(
 
 		if err := tx.QueryRow(ctx, findExisting, workspaceID, body.PackageID, scopeID).Scan(&existing); err == nil {
 			return fault.Conflict(
-				"activation_exists", "This plugin is already activated at that scope.",
+				"activation_exists", "This plugin is already activated at that application, group, or workspace.",
 			).Detailed(map[string]any{"activationId": existing})
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("read activation: %w", err)

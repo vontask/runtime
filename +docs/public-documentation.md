@@ -73,6 +73,11 @@ example, or screenshot, because readers would try them.
 | Integrations | Continuous integration, webhooks, storage, panels, and MCP |
 | Reference | Commands, API, schemas, compatibility, limits, and troubleshooting |
 
+The sections are the directories of `docs/`, and decide the addresses. The sidebar follows the dashboard's terms and may
+show a page under another heading than its directory, as `docs/src/sidebar.mjs` defines, so an address never changes
+only to improve the navigation. The names of the dashboard's areas, actions, and concepts come from
+[interface design](interface-design.md#terminology).
+
 Pages are concepts, tasks, or reference, and a page does not mix them. A section starts with an overview that helps
 readers choose.
 

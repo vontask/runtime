@@ -6,7 +6,7 @@ import {useWorkspace, type Workspace} from "@/app/workspace";
 
 type Instance = Schema<"Instance">;
 
-export type SessionView = "overview" | "console" | "files" | "loop" | "activity";
+export type SessionView = "overview" | "console" | "files" | "loop" | "activity" | "settings";
 
 /** What the reader's roles allow for one instance. */
 export interface SessionAccess {
@@ -29,6 +29,7 @@ export function resolveAccess(can: Workspace["can"], instance: Instance): Sessio
             ...(can("file.read", place) ? ["files" as const] : []),
             // Records belong to the application. A grant on the instance alone does not reach them.
             ...(can("audit.read", {scopeId: applicationId, environmentId}) ? ["activity" as const] : []),
+            "settings",
         ],
         command: can("console.write", place),
         write: can("file.write", place),
@@ -75,4 +76,16 @@ export function useProvider(instance: Instance): SessionProvider | undefined {
     return provider === undefined
         ? undefined
         : {name: provider.name, capabilities: new Set(provider.capabilities)};
+}
+
+const PROVIDERS: Readonly<Record<string, string>> = {
+    docker: "Docker",
+    podman: "Podman",
+    pterodactyl: "Pterodactyl",
+    pelican: "Pelican",
+};
+
+/** A provider as people write it. One that is not known here keeps its own name. */
+export function nameProvider(provider: string): string {
+    return PROVIDERS[provider] ?? provider;
 }

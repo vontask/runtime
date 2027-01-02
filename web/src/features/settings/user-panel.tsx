@@ -8,11 +8,12 @@ import {Renewal} from "@/features/identity/renewal";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
+import {DataTable} from "@/ui/data-table";
 import {Checkbox} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {formatExact, Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 type Account = Schema<"UserAccount">;
 
@@ -27,6 +28,7 @@ export function UserPanel(): ReactElement {
     const users = useQuery(usersQuery);
     const security = useQuery(securityQuery);
     const [chosen, setResetAccount] = useState<Account>();
+    const [search, setSearchText] = useState("");
     const stale: boolean = security.data?.fresh === false;
 
     return (
@@ -35,36 +37,56 @@ export function UserPanel(): ReactElement {
             {users.error !== null && <Failure error={users.error} subject="user accounts" retry={users.refetch} />}
             {users.data === undefined && users.error === null && <Pending />}
             {users.data !== undefined && (
-                <Section
-                    title="User accounts"
-                    note="Every account of this installation. Workspace access is granted separately, under Members."
-                >
-                    <Ledger label="User accounts" columns={["Person", "Signs in with", "Created", ""]}>
-                        {users.data.map(account => (
-                            <tr key={account.user.id}>
-                                <Cell>
-                                    <p className="font-medium break-words">{account.user.name}</p>
-                                    <p className="text-note break-all text-ink-mute">
-                                        {account.user.email}
-                                        {account.user.administrator && ", installation administrator"}
-                                    </p>
-                                </Cell>
-                                <Cell label="Signs in with">{describeSignIn(account)}</Cell>
-                                <Cell label="Created"><Moment at={account.createdAt} /></Cell>
-                                <Cell>
-                                    <Button
-                                        small
-                                        disabled={stale}
-                                        aria-label={`Issue a reset code for ${account.user.name}`}
-                                        onClick={() => setResetAccount(account)}
-                                    >
-                                        Reset
-                                    </Button>
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
-                </Section>
+                <>
+                    <Toolbar label="User accounts">
+                        <SearchField
+                            label="Find an account"
+                            placeholder="Name or email"
+                            value={search}
+                            onChange={setSearchText}
+                        />
+                    </Toolbar>
+                    <DataTable
+                        label="User accounts"
+                        rows={users.data.filter(({user}) =>
+                            `${user.name} ${user.email}`.toLowerCase().includes(search.trim().toLowerCase()))}
+                        identify={account => account.user.id}
+                        describe={account => account.user.name}
+                        order="person"
+                        columns={[
+                            {
+                                key: "person",
+                                label: "Person",
+                                sort: account => account.user.name,
+                                render: ({user}) => (
+                                    <>
+                                        <span className="font-medium break-words">{user.name}</span>
+                                        <span className="block text-note break-all text-ink-mute">
+                                            {user.email}
+                                            {user.administrator && ", installation administrator"}
+                                        </span>
+                                    </>
+                                ),
+                            },
+                            {key: "signs-in", label: "Signs in with", render: describeSignIn},
+                            {
+                                key: "created",
+                                label: "Created",
+                                sort: account => account.createdAt,
+                                render: account => <Moment at={account.createdAt} />,
+                            },
+                        ]}
+                        menu={account => (
+                            <Item
+                                disabled={stale}
+                                note={stale ? "Sign in again first" : undefined}
+                                onSelect={() => setResetAccount(account)}
+                            >
+                                Issue a reset code
+                            </Item>
+                        )}
+                    />
+                </>
             )}
             {chosen !== undefined && <ResetDialog account={chosen} onClose={() => setResetAccount(undefined)} />}
         </>

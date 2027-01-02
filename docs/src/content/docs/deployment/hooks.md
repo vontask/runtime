@@ -74,7 +74,7 @@ hooks:
 ```
 
 A change hook has the same kinds, limits, and permissions as the other hooks. `paths` and `exclude` take the same
-patterns as [Loop policies](/docs/runtime/loop/policies). The agent compares them with the files that it really wrote or
+patterns as [live change policies](/docs/runtime/loop/policies). The agent compares them with the files that it really wrote or
 removed on the instance, and runs the hook once however many of them match. Rules are inherited by name like the rest of
 the workload, so an application can replace one property of a rule or remove the rule with `null`.
 
@@ -112,7 +112,7 @@ runtime instance run-hooks <instance> --matched
 The first command runs the pending hooks, `--hook` runs the rules that you name, and `--matched` runs those that matched
 the most recent change of files, including skipped ones. Running hooks changes no files and restarts nothing. It needs
 the permission to control instances, and `runtime bulk run-hooks` does it for a group or an application. An application
-that starts anew discards its pending hooks. Hooks cannot be run on an instance under an administrative hold.
+that starts anew discards its pending hooks. Hooks cannot be run on an instance on hold.
 
 ### When a change hook fails
 

@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 import {api, ApiError, unwrap, type Schema} from "@/api/client";
 import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
+import {Input} from "@/ui/field";
 import {Failure, Pending, Refusal} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
@@ -198,16 +199,7 @@ function ThemeEditorForm({initial}: {readonly initial: Schema<"ExtensionTheme"> 
                         + "until you save them as a new version of local/custom-theme."}
                     actions={<Button small tone="quiet" onClick={resetDefaults}>Reset to product defaults</Button>}
                 >
-                    <div className="grid gap-6 lg:grid-cols-2">
-                        {(["light", "dark"] as const).map(mode => (
-                            <TokenColumn
-                                key={mode}
-                                mode={mode}
-                                tokens={mode === "light" ? light : dark}
-                                onChange={(name, value) => updateToken(mode, name, value)}
-                            />
-                        ))}
-                    </div>
+                    <TokenTable light={light} dark={dark} onChange={updateToken} />
                 </Section>
 
                 <Section
@@ -294,62 +286,69 @@ function ThemeEditorForm({initial}: {readonly initial: Schema<"ExtensionTheme"> 
     );
 }
 
-interface TokenColumnProps {
-    readonly mode: EditorMode;
-    readonly tokens: ThemeTokenMap;
-    readonly onChange: (name: string, value: string) => void;
+interface TokenTableProps {
+    readonly light: ThemeTokenMap;
+    readonly dark: ThemeTokenMap;
+    readonly onChange: (mode: EditorMode, name: string, value: string) => void;
 }
 
-function TokenColumn({mode, tokens, onChange}: TokenColumnProps): ReactElement {
-    const headingId: string = `${mode}-tokens-heading`;
+const TOKEN_ROW = "grid gap-x-3 gap-y-1 py-1 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-center";
 
+/** Each token once, with its light and dark values side by side, so that the two can be compared. */
+function TokenTable({light, dark, onChange}: TokenTableProps): ReactElement {
     return (
-        <div
-            role="group"
-            aria-labelledby={headingId}
-            className="min-w-0 rounded-md bg-raised p-3 inset-ring inset-ring-rule"
-        >
-            <p id={headingId} className="mb-2 text-note font-semibold text-ink">
-                {mode === "light" ? "Light tokens" : "Dark tokens"}
-            </p>
-            <div className="grid gap-3">
-                {TOKEN_GROUPS.map(group => (
-                    <div key={group}>
-                        <p className="text-note font-medium text-ink-mute">{group}</p>
-                        <div className="mt-1 grid gap-1">
-                            {EDITOR_TOKENS.filter(token => token.group === group).map(token => {
-                                const inputId: string = `${mode}-${token.name.slice(2)}`;
-
-                                return (
-                                    <div key={token.name} className="flex items-center gap-2">
-                                        <label htmlFor={inputId} className="w-28 shrink-0 truncate font-mono text-tiny text-ink-soft">
-                                            {token.name}
-                                        </label>
-                                        <input
-                                            type="color"
-                                            aria-label={`${token.name} ${mode} colour picker`}
-                                            value={pickerValue(tokens[token.name])}
-                                            onChange={event => onChange(token.name, event.target.value)}
-                                            className="size-7 shrink-0 cursor-pointer rounded-xs bg-sunk p-0.5 inset-ring inset-ring-edge"
-                                        />
-                                        <input
-                                            id={inputId}
-                                            type="text"
-                                            spellCheck={false}
-                                            autoComplete="off"
-                                            value={tokens[token.name] ?? ""}
-                                            onChange={event => onChange(token.name, event.target.value)}
-                                            maxLength={160}
-                                            className="h-7 min-w-0 flex-1 rounded-xs bg-sunk px-2 font-mono text-tiny text-ink inset-ring inset-ring-edge placeholder:text-ink-mute focus-visible:inset-ring-2 focus-visible:inset-ring-here focus-visible:outline-none"
-                                        />
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                ))}
+        <div className="border-t border-edge">
+            <div aria-hidden="true" className={`${TOKEN_ROW} text-note text-ink-mute max-sm:hidden`}>
+                <span>Token</span>
+                <span>Light</span>
+                <span>Dark</span>
             </div>
+            {TOKEN_GROUPS.map(group => (
+                <div key={group} role="group" aria-label={group} className="border-t border-edge pt-2 pb-1">
+                    <p className="text-note font-semibold">{group}</p>
+                    {EDITOR_TOKENS.filter(token => token.group === group).map(({name}) => (
+                        <div key={name} className={TOKEN_ROW}>
+                            <label htmlFor={`light-${name.slice(2)}`} className="truncate font-mono text-note text-ink-soft">
+                                {name}
+                            </label>
+                            <TokenValue mode="light" name={name} value={light[name]} onChange={onChange} />
+                            <TokenValue mode="dark" name={name} value={dark[name]} onChange={onChange} />
+                        </div>
+                    ))}
+                </div>
+            ))}
         </div>
+    );
+}
+
+interface TokenValueProps {
+    readonly mode: EditorMode;
+    readonly name: string;
+    readonly value: string | undefined;
+    readonly onChange: TokenTableProps["onChange"];
+}
+
+function TokenValue({mode, name, value, onChange}: TokenValueProps): ReactElement {
+    return (
+        <span className="flex min-w-0 items-center gap-2">
+            <span className="w-9 shrink-0 text-note text-ink-mute sm:hidden">{mode === "light" ? "Light" : "Dark"}</span>
+            <input
+                type="color"
+                aria-label={`${name} ${mode} colour picker`}
+                value={pickerValue(value)}
+                onChange={event => onChange(mode, name, event.target.value)}
+                className="size-8 shrink-0 cursor-pointer rounded-sm bg-sunk p-1 inset-ring inset-ring-edge"
+            />
+            <Input
+                code
+                id={`${mode}-${name.slice(2)}`}
+                aria-label={`${name} ${mode} value`}
+                value={value ?? ""}
+                maxLength={160}
+                onChange={event => onChange(mode, name, event.target.value)}
+                className="min-w-0"
+            />
+        </span>
     );
 }
 

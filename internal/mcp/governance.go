@@ -15,14 +15,14 @@ type submitInput struct {
 }
 
 type proposalInput struct {
-	Proposal  string `json:"proposal" jsonschema:"proposal ID"`
+	Proposal  string `json:"proposal" jsonschema:"change request ID"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 }
 
 type decideInput struct {
 	Kind      string `json:"kind" jsonschema:"what is being decided"`
-	Reference string `json:"id" jsonschema:"proposal or deployment ID"`
-	Decision  string `json:"decision" jsonschema:"approve, reject, or comment (comment is for proposals only)"`
+	Reference string `json:"id" jsonschema:"change request or deployment ID"`
+	Decision  string `json:"decision" jsonschema:"approve, reject, or comment (comment is for change requests only)"`
 	Content   string `json:"content,omitempty" jsonschema:"to approve: the content digest you reviewed"`
 	Impact    string `json:"impact,omitempty" jsonschema:"to approve: the impact digest you reviewed"`
 	Comment   string `json:"comment,omitempty" jsonschema:"required to reject or comment"`
@@ -30,40 +30,40 @@ type decideInput struct {
 }
 
 type policyInput struct {
-	Kind      string `json:"kind,omitempty" jsonschema:"policy kind, required with scope"`
-	Scope     string `json:"scope,omitempty" jsonschema:"scope path or ID, to show what applies there"`
-	Path      string `json:"path,omitempty" jsonschema:"file path or variable name, with scope"`
+	Kind      string `json:"kind,omitempty" jsonschema:"policy kind, required with an application, group, or workspace"`
+	Scope     string `json:"scope,omitempty" jsonschema:"application, group, or workspace path or ID, to show what applies there"`
+	Path      string `json:"path,omitempty" jsonschema:"file path or variable name, with an application, group, or workspace"`
 	Cursor    string `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"page size, default 25"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 
-	Environment string `json:"environment,omitempty" jsonschema:"environment slug or ID, with scope"`
+	Environment string `json:"environment,omitempty" jsonschema:"environment slug or ID, with an application, group, or workspace"`
 }
 
 func (link *bridge) governance() {
 	register(link, "inspect_proposal",
-		"Show a proposal, the digests and requirements of its approval, its changes, and its decisions.",
+		"Show a change request, the digests and requirements of its approval, its changes, and its decisions.",
 		reads, nil, bounded(link, link.proposal))
 
 	register(link, "read_policies",
-		"List policies, or with a scope and kind show which apply there. They cover approval, live changes, detection of "+
+		"List policies, or with an application, group, or workspace and kind show which apply there. They cover approval, live changes, detection of "+
 			"credentials, and protected paths.",
 		reads, choices[policyInput](map[string][]string{
 			"kind": {"publication", "deployment", "administration", "loop", "detection", "protected"},
 		}), bounded(link, link.policies))
 
-	register(link, "submit_proposal", "Submit a draft for review. It is published only through the proposal.",
+	register(link, "submit_proposal", "Submit a draft for review. It is published only through the change request.",
 		adds, nil, bounded(link, link.submit))
 
 	register(link, "decide",
-		"Approve, reject, or comment on a proposal, or approve or reject a waiting deployment, as the owner of your "+
-			"token. Rejecting closes a proposal or cancels a deployment. Only decide when the user asked you to.",
+		"Approve, reject, or comment on a change request, or approve or reject a waiting deployment, as the owner of your "+
+			"token. Rejecting closes a change request or cancels a deployment. Only decide when the user asked you to.",
 		replaces, choices[decideInput](map[string][]string{
 			"kind":     {"proposal", "deployment"},
 			"decision": {"approve", "reject", "comment"},
 		}), bounded(link, link.decide))
 
-	register(link, "publish_proposal", "Publish an approved proposal as the next revision.",
+	register(link, "publish_proposal", "Publish an approved change request as the next revision.",
 		replaces, nil, bounded(link, link.accept))
 }
 
@@ -139,7 +139,7 @@ func (link *bridge) policies(ctx context.Context, input policyInput) (report, er
 	}
 
 	if input.Kind == "" {
-		return result, invalid("Name the policy kind to see what applies at a scope.")
+		return result, invalid("Name the policy kind to see what applies at an application, group, or workspace.")
 	}
 
 	params := &client.GetEffectivePolicyParams{Kind: client.PolicyKind(input.Kind)}
@@ -183,7 +183,7 @@ func (link *bridge) submit(ctx context.Context, input submitInput) (report, erro
 	}
 
 	result.Record, err = record(link.api.CreateProposal(ctx, space, body))
-	result.Next = "Reviewers inspect and approve the proposal; call publish_proposal once they have."
+	result.Next = "Reviewers inspect and approve the change request; call publish_proposal once they have."
 
 	return result, err
 }

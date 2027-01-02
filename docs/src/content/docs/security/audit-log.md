@@ -61,7 +61,7 @@ runtime audit verify
 
 `VALID` says that the log can be trusted from beginning to end. `INTACT` says that in addition it was never interrupted
 and continued. `PENDING` counts the newest records, which are sealed within a few seconds. Runtime repeats this check
-every day and shows problems under **Activity** and **Integrity**.
+every day and shows problems under **Activity**, then **Integrity check**.
 
 The chain has two limits. It cannot reveal that a record was invented by somebody who controls the database, since it
 looks like a real one. It also cannot reveal anything if that person has the master key too, because they can then sign
@@ -101,7 +101,7 @@ runtime audit destination create archive --url https://s3.eu-west-1.amazonaws.co
 With `--lock-days`, the storage itself refuses to delete an object before that time, provided that the bucket was
 created with object lock. Delivery continues where it stopped after an interruption. It can deliver a record twice, so a
 receiver should recognise records by `chain` and `sequence`. If a destination keeps failing, its state appears under
-**Activity** and **Delivery**. Records that it has not received are not deleted from Runtime.
+**Activity**, then **Log delivery**. Records that it has not received are not deleted from Runtime.
 
 ## Retention
 

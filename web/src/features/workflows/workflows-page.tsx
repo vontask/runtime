@@ -1,324 +1,218 @@
-import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {useQuery} from "@tanstack/react-query";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
-import {api, type Schema, unwrap} from "@/api/client";
+import type {Schema} from "@/api/client";
 import {workflowsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {useAddress} from "@/features/loop/address";
+import {describePath} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
-import {Dialog, Form} from "@/ui/dialog";
-import {Checkbox, Field, Input, Select, Textarea} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Choice, type ChoiceOption} from "@/ui/field";
+import {Divider, Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {Status} from "@/ui/status";
-import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
-type WorkflowStep = Schema<"WorkflowStep">;
-type WorkflowTarget = Schema<"WorkflowTarget">;
+import {DeleteDialog, StartDialog} from "./confirm-dialogs";
+import {WorkflowDialog} from "./workflow-dialog";
+import {describeSteps} from "./workflow-text";
 
-const EXAMPLE_STEPS = JSON.stringify([{kind: "power", action: "restart"}], null, 2);
+type Workflow = Schema<"Workflow">;
+type StateFilter = "all" | "enabled" | "paused";
 
-function describeSteps(steps: readonly WorkflowStep[]): string {
-    return steps.map(step => step.kind).join(" · ");
-}
+const STATES: readonly ChoiceOption<StateFilter>[] = [
+    {value: "all", label: "All"},
+    {value: "enabled", label: "Enabled"},
+    {value: "paused", label: "Paused"},
+];
 
-function readList<Item>(text: string, label: string): Item[] {
-    let parsed: unknown;
-
-    try {
-        parsed = JSON.parse(text);
-    } catch {
-        throw new Error(`${label} must be valid JSON.`);
-    }
-
-    if (!Array.isArray(parsed) || parsed.some(item => typeof item !== "object" || item === null)) {
-        throw new Error(`${label} must be a JSON array of objects.`);
-    }
-
-    return parsed as Item[];
+interface Question {
+    readonly kind: "create" | "start" | "edit" | "delete";
+    readonly workflow?: Workflow;
 }
 
 export function WorkflowsPage(): ReactElement {
-    const {id, slug, tree} = useWorkspace();
-    const query = useQuery(workflowsQuery(id));
-    const [creating, setCreateOpen] = useState(false);
-    const [running, setRunning] = useState<string | undefined>(undefined);
-    const client = useQueryClient();
-    const announce = useToast();
+    const {id, slug, name, findScope, can} = useWorkspace();
+    const {data: workflows, error, refetch} = useQuery(workflowsQuery(id));
+    const [question, setQuestion] = useState<Question>();
+    const [{search = "", state}, updateAddress] = useAddress();
+    const navigate = useNavigate();
+    const filter: StateFilter = STATES.find(({value}) => value === state)?.value ?? "all";
+    const text: string = search.trim().toLowerCase();
 
-    const workflows = query.data;
+    const shown: readonly Workflow[] = (workflows ?? []).filter(workflow => (
+        (filter === "all" || workflow.enabled === (filter === "enabled"))
+        && `${workflow.name} ${workflow.description ?? ""}`.toLowerCase().includes(text)
+    ));
 
-    const start = useMutation({
-        mutationFn: (workflowId: string) => unwrap(api.POST("/workspaces/{workspaceId}/workflows/{workflowId}/runs", {
-            params: {path: {workspaceId: id, workflowId}},
-            body: {},
-        })),
-        onMutate: workflowId => setRunning(workflowId),
-        onSettled: () => setRunning(undefined),
-        onSuccess: () => {
-            announce("Workflow run queued.");
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
+    function namePlace({scopeId}: Workflow): string {
+        const node = findScope(scopeId);
+
+        return node === undefined ? "" : describePath(node, name);
+    }
+
+    const columns: readonly Column<Workflow>[] = [
+        {
+            key: "name",
+            label: "Workflow",
+            sort: workflow => workflow.name,
+            render: workflow => (
+                <>
+                    <Link
+                        data-resource
+                        to="/$workspace/workflows/$workflowId"
+                        params={{workspace: slug, workflowId: workflow.id}}
+                        search={previous => ({env: previous.env})}
+                        className="font-medium decoration-edge underline-offset-3 hover:underline"
+                    >
+                        {workflow.name}
+                    </Link>
+                    {workflow.description !== undefined && workflow.description !== "" && (
+                        <span className="line-clamp-1 max-w-md text-note text-ink-mute">{workflow.description}</span>
+                    )}
+                </>
+            ),
         },
-        onError: error => announce(error instanceof Error ? error.message : "The workflow could not be started.", true),
-    });
+        {
+            key: "state",
+            label: "State",
+            sort: ({enabled}) => enabled ? "Enabled" : "Paused",
+            render: ({enabled}) => (
+                <Status tone={enabled ? "settled" : "idle"}>{enabled ? "Enabled" : "Paused"}</Status>
+            ),
+        },
+        {
+            key: "steps",
+            label: "Steps",
+            above: "lg",
+            render: ({steps}) => <span className="line-clamp-2 max-w-md break-words">{describeSteps(steps)}</span>,
+        },
+        {
+            key: "place",
+            label: "Managed in",
+            sort: namePlace,
+            render: ({scopeId}) => <ScopeLink scopeId={scopeId} />,
+        },
+        {
+            key: "updated",
+            label: "Updated",
+            above: "md",
+            sort: ({updatedAt}) => updatedAt,
+            render: ({updatedAt}) => <Moment at={updatedAt} />,
+        },
+    ];
 
-    const rootName: string = tree.root?.scope.name ?? "workspace";
+    function drawMenu(workflow: Workflow): ReactElement {
+        const permitted: boolean = can("schedule.manage", {scopeId: workflow.scopeId});
+
+        return (
+            <>
+                <Item
+                    onSelect={() => void navigate({
+                        to: "/$workspace/workflows/$workflowId",
+                        params: {workspace: slug, workflowId: workflow.id},
+                        search: previous => ({env: previous.env}),
+                    })}
+                >
+                    Open
+                </Item>
+                {permitted && (
+                    <>
+                        <Item
+                            icon="start"
+                            disabled={!workflow.enabled}
+                            note={workflow.enabled ? undefined : "Paused workflows cannot run."}
+                            onSelect={() => setQuestion({kind: "start", workflow})}
+                        >
+                            Run now
+                        </Item>
+                        <Item icon="draft" onSelect={() => setQuestion({kind: "edit", workflow})}>Edit</Item>
+                        <Divider />
+                        <Item icon="remove" danger onSelect={() => setQuestion({kind: "delete", workflow})}>
+                            Delete
+                        </Item>
+                    </>
+                )}
+            </>
+        );
+    }
+
+    const creation: ReactElement = (
+        <Button tone="primary" icon="add" onClick={() => setQuestion({kind: "create"})}>New workflow</Button>
+    );
+
+    const close = (): void => setQuestion(undefined);
 
     return (
         <Page
             title="Workflows"
-            summary="Reusable sequences of steps that run on every instance of a workspace, group, or application."
-            actions={<Button tone="primary" icon="add" onClick={() => setCreateOpen(true)}>New workflow</Button>}
+            summary="Steps that run in order on many instances, such as a nightly restart with a backup."
+            actions={workflows !== undefined && workflows.length > 0 && creation}
         >
-            {query.error !== null && <Failure error={query.error} subject="workflows" retry={query.refetch} />}
-            {workflows === undefined && query.error === null && <Pending />}
+            {error !== null && <Failure error={error} subject="workflows" retry={refetch} />}
+            {workflows === undefined && error === null && <Pending />}
             {workflows?.length === 0 && (
-                <Empty title="No workflows yet">
-                    Define a workflow once and schedule it, or run it by hand. Each run records a result for every
-                    instance and step.
+                <Empty title="No workflows yet" action={creation}>
+                    Create one to run the same steps by hand or on a schedule. Each run shows how every instance fared.
                 </Empty>
             )}
             {workflows !== undefined && workflows.length > 0 && (
-                <Ledger label="Workflows" columns={["Name", "Scope", "Enabled", "Steps", "Targets", "Updated", ""]}>
-                    {workflows.map(workflow => (
-                        <tr key={workflow.id}>
-                            <Cell>
-                                <Link
-                                    to="/$workspace/workflows/$workflowId"
-                                    params={{workspace: slug, workflowId: workflow.id}}
-                                    className="font-medium decoration-edge underline-offset-3 hover:underline"
+                <>
+                    <Toolbar label="Workflow filters">
+                        <SearchField
+                            label="Search workflows"
+                            value={search}
+                            onChange={value => updateAddress({search: value})}
+                        />
+                        <Choice
+                            label="State"
+                            value={filter}
+                            options={STATES}
+                            onChange={value => updateAddress({state: value === "all" ? undefined : value})}
+                        />
+                    </Toolbar>
+                    {shown.length === 0
+                        ? (
+                            <p className="py-3 text-ink-mute">
+                                No workflow matches.{" "}
+                                <button
+                                    type="button"
+                                    className="text-ink underline decoration-edge underline-offset-3"
+                                    onClick={() => updateAddress({search: undefined, state: undefined})}
                                 >
-                                    {workflow.name}
-                                </Link>
-                                {workflow.description !== undefined && workflow.description !== "" && (
-                                    <span className="block text-note text-ink-mute">{workflow.description}</span>
-                                )}
-                            </Cell>
-                            <Cell label="Scope"><ScopeLink scopeId={workflow.scopeId} /></Cell>
-                            <Cell label="Enabled">
-                                <Status tone={workflow.enabled ? "settled" : "idle"}>
-                                    {workflow.enabled ? "Enabled" : "Paused"}
-                                </Status>
-                            </Cell>
-                            <Cell label="Steps">
-                                <span className="text-ink-soft">{describeSteps(workflow.steps)}</span>
-                            </Cell>
-                            <Cell label="Targets">{workflow.targets.length}</Cell>
-                            <Cell label="Updated"><Moment at={workflow.updatedAt} /></Cell>
-                            <Cell>
-                                <Button
-                                    small
-                                    icon="start"
-                                    busy={running === workflow.id}
-                                    disabled={!workflow.enabled}
-                                    onClick={() => start.mutate(workflow.id)}
-                                >
-                                    Run
-                                </Button>
-                            </Cell>
-                        </tr>
-                    ))}
-                </Ledger>
+                                    Clear the filters
+                                </button>
+                            </p>
+                        )
+                        : (
+                            <DataTable
+                                label="Workflows"
+                                rows={shown}
+                                columns={columns}
+                                identify={workflow => workflow.id}
+                                describe={workflow => workflow.name}
+                                order="name"
+                                menu={drawMenu}
+                            />
+                        )}
+                </>
             )}
-            {creating && (
-                <WorkflowCreateDialog
-                    rootName={rootName}
-                    scopes={[
-                        ...(tree.root === undefined ? [] : [tree.root]),
-                        ...Array.from(tree.nodes.values()).filter(node => node.scope.kind !== "root"),
-                    ]}
-                    rootId={tree.root?.scope.id ?? ""}
-                    onClose={() => setCreateOpen(false)}
-                />
+            {question?.kind === "create" && <WorkflowDialog onClose={close} />}
+            {question?.kind === "edit" && question.workflow !== undefined && (
+                <WorkflowDialog workflow={question.workflow} onClose={close} />
+            )}
+            {question?.kind === "start" && question.workflow !== undefined && (
+                <StartDialog workflow={question.workflow} onClose={close} />
+            )}
+            {question?.kind === "delete" && question.workflow !== undefined && (
+                <DeleteDialog workflow={question.workflow} onClose={close} />
             )}
         </Page>
-    );
-}
-
-interface CreateDialogProps {
-    readonly rootName: string;
-    readonly rootId: string;
-    readonly scopes: readonly {readonly scope: Schema<"Scope">}[];
-    readonly onClose: () => void;
-}
-
-function WorkflowCreateDialog({rootName, rootId, scopes, onClose}: CreateDialogProps): ReactElement {
-    const {id} = useWorkspace();
-    const client = useQueryClient();
-    const announce = useToast();
-    const [name, setName] = useState("");
-    const [scopeId, setScopeId] = useState(rootId);
-    const [description, setDescription] = useState("");
-    const [enabled, setEnabled] = useState(true);
-    const [batchSize, setBatchSize] = useState(50);
-    const [failureLimit, setFailureLimit] = useState(1);
-    const [stepsText, setStepsText] = useState(EXAMPLE_STEPS);
-
-    const [targetsText, setTargetsText] = useState(JSON.stringify(
-        [{kind: "scope", id: rootId}], null, 2,
-    ));
-
-    const [localError, setLocalError] = useState<string | undefined>(undefined);
-
-    const create = useMutation({
-        mutationFn: (body: Schema<"WorkflowCreate">) => unwrap(api.POST("/workspaces/{workspaceId}/workflows", {
-            params: {path: {workspaceId: id}},
-            body,
-        })),
-        onSuccess: workflow => {
-            announce(`Workflow ${workflow.name} created.`);
-            void client.invalidateQueries({queryKey: [id, "workflow"]});
-            onClose();
-        },
-    });
-
-    function submit(): void {
-        let steps: WorkflowStep[];
-        let targets: WorkflowTarget[];
-
-        try {
-            steps = readList<WorkflowStep>(stepsText, "Steps");
-            targets = readList<WorkflowTarget>(targetsText, "Targets");
-        } catch (error) {
-            setLocalError(error instanceof Error ? error.message : "The definition is not valid.");
-
-            return;
-        }
-
-        if (name.trim() === "") {
-            setLocalError("Name the workflow.");
-
-            return;
-        }
-
-        setLocalError(undefined);
-
-        create.mutate({
-            scopeId,
-            name: name.trim(),
-            description,
-            enabled,
-            steps,
-            targets,
-            batchSize,
-            failureLimit,
-        });
-    }
-
-    return (
-        <Dialog
-            open
-            wide
-            title="New workflow"
-            summary="Steps run in order for each targeted instance. Targets are resolved again each time a run starts."
-            onClose={onClose}
-        >
-            <Form
-                action="Create"
-                busy={create.isPending}
-                error={localError ?? create.error}
-                onSubmit={submit}
-                onCancel={onClose}
-            >
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Name">
-                        {links => (
-                            <Input
-                                {...links}
-                                value={name}
-                                maxLength={200}
-                                placeholder="Nightly restart"
-                                onChange={event => setName(event.target.value)}
-                            />
-                        )}
-                    </Field>
-                    <Field label="Defined at" hint="The scope whose operators manage this workflow.">
-                        {links => (
-                            <Select {...links} value={scopeId} onChange={event => setScopeId(event.target.value)}>
-                                {scopes.map(node => (
-                                    <option key={node.scope.id} value={node.scope.id}>
-                                        {node.scope.kind === "root"
-                                            ? `${rootName} (workspace)`
-                                            : `${node.scope.path} · ${node.scope.name}`}
-                                    </option>
-                                ))}
-                            </Select>
-                        )}
-                    </Field>
-                </div>
-                <Field label="Description">
-                    {links => (
-                        <Input
-                            {...links}
-                            value={description}
-                            maxLength={2000}
-                            onChange={event => setDescription(event.target.value)}
-                        />
-                    )}
-                </Field>
-                <div className="grid gap-4 sm:grid-cols-3">
-                    <Field label="Batch size" hint="Instances worked on at once.">
-                        {links => (
-                            <Input
-                                {...links}
-                                type="number"
-                                min={1}
-                                max={1000}
-                                value={batchSize}
-                                onChange={event => setBatchSize(Number(event.target.value))}
-                            />
-                        )}
-                    </Field>
-                    <Field label="Failure limit" hint="0 means no limit.">
-                        {links => (
-                            <Input
-                                {...links}
-                                type="number"
-                                min={0}
-                                value={failureLimit}
-                                onChange={event => setFailureLimit(Number(event.target.value))}
-                            />
-                        )}
-                    </Field>
-                    <div className="self-end pb-2">
-                        <Checkbox label="Enabled" checked={enabled} onChange={setEnabled} />
-                    </div>
-                </div>
-                <Field
-                    label="Steps"
-                    hint={"JSON array. Kinds: power {action}, command {command}, backup {label}, deploy {releaseId}, " +
-                        "wait {seconds}; optional timeoutSeconds, retries."}
-                >
-                    {links => (
-                        <Textarea
-                            {...links}
-                            code
-                            rows={7}
-                            value={stepsText}
-                            onChange={event => setStepsText(event.target.value)}
-                        />
-                    )}
-                </Field>
-                <Field
-                    label="Targets"
-                    hint={"JSON array of {\"kind\":\"scope\",\"id\":\"…\"} or {\"kind\":\"instance\",\"id\":\"…\"}. " +
-                        "Overlapping targets act on an instance once."}
-                >
-                    {links => (
-                        <Textarea
-                            {...links}
-                            code
-                            rows={6}
-                            value={targetsText}
-                            onChange={event => setTargetsText(event.target.value)}
-                        />
-                    )}
-                </Field>
-            </Form>
-        </Dialog>
     );
 }

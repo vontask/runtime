@@ -45,6 +45,7 @@ Runtime is pre-release software. Read `ROADMAP.md` for what exists and what to d
 you are changing.
 
 - [`+docs/system-architecture.md`](+docs/system-architecture.md): processes, trust boundaries, package map, and operation coordination.
+- [`+docs/interface-design.md`](+docs/interface-design.md): the dashboard's navigation, terminology, design tokens, components, and interaction.
 - [`+docs/branding.md`](+docs/branding.md): installation-wide identity, image rules, accent tokens, and the branding endpoints.
 - [`+docs/domain-model.md`](+docs/domain-model.md): vocabulary, revisions, desired and observed state, and permissions.
 - [`+docs/fleet-management.md`](+docs/fleet-management.md): managing workspaces, groups, and instances alike, for every capability.
@@ -96,6 +97,9 @@ you are changing.
   not count.
 - Design every management capability for a workspace, a group, and an instance, as `+docs/fleet-management.md`
   requires.
+- Before you add or change any screen, read `+docs/interface-design.md` and the shared `interface-design.md`, follow
+  [Adding or changing a page](+docs/interface-design.md#adding-or-changing-a-page), and attach the screenshots to the
+  handback.
 - Change `api/openapi.yaml` before changing a public endpoint, then regenerate. Never edit generated files. Acknowledge a
   breaking change as `+docs/api-compatibility.md` requires.
 - Never edit an applied migration. Add a new one.

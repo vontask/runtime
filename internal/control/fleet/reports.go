@@ -324,11 +324,11 @@ func checkReport(report protocol.Report) error {
 
 	for _, provider := range report.Providers {
 		if provider.Name == "" || len(provider.Name) > 63 || names[provider.Name] {
-			return fault.Invalid("Provider names must be unique and have between 1 and 63 characters.")
+			return fault.Invalid("The names of what the machine runs instances with must be unique and have between 1 and 63 characters.")
 		}
 
 		if provider.Limit != nil && (*provider.Limit < 0 || *provider.Limit > math.MaxInt32) {
-			return fault.Invalid("A provider's instance limit is out of range.")
+			return fault.Invalid("The instance limit for what the machine runs instances with is out of range.")
 		}
 
 		names[provider.Name] = true

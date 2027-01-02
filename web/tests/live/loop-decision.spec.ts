@@ -13,16 +13,16 @@ test("explains a live change by its keys, and publishes it", async ({ada}) => {
     await expect(keys.getByRole("row", {name: /limits\.players/})).toContainText("50");
     await capture(ada, "loop-change");
 
-    await ada.getByRole("button", {name: "Publish", exact: true}).click();
+    await ada.getByRole("button", {name: "Publish to configuration"}).click();
     await ada.getByRole("dialog").getByLabel("Reason").fill("The new name was agreed on");
     await ada.getByRole("dialog").getByRole("button", {name: "Publish"}).click();
 
     // Nothing reloads the page.
     await expect(ada.getByRole("main").getByText("Published", {exact: true}).first()).toBeVisible();
-    await expect(ada.getByRole("button", {name: "Publish", exact: true})).toBeHidden();
+    await expect(ada.getByRole("button", {name: "Publish to configuration"})).toBeHidden();
     await capture(ada, "loop-published");
 
     await ada.goto("/tidewater/loop/applications");
 
-    await expect(ada.getByRole("row", {name: /web/}).first()).toContainText("Observe");
+    await expect(ada.getByRole("row", {name: /web/}).first()).toContainText("Record only");
 });

@@ -133,7 +133,7 @@ export function UploadDialog({asset, scopeId, onDone, onClose}: DialogProps): Re
                                 />
                             )}
                         </Field>
-                        <Field label="Scope" hint="People who can read configuration there can use it.">
+                        <Field label="Belongs to" hint="People who can read configuration there can use it.">
                             {links => (
                                 <Select
                                     {...links}

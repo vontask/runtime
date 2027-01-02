@@ -121,8 +121,8 @@ func (cli *console) assetImport() *cobra.Command {
 	flags.StringVar(&profile, "profile", "", "import source for the DVC remote, such as dvc or workspace:dvc")
 	flags.StringVar(&commit, "commit", "HEAD", "commit, branch, or tag to read")
 	flags.StringVar(&remote, "remote", "", "DVC remote that the profile stands for (default the repository's)")
-	flags.StringVar(&chosen.scope, "scope", "", "scope that receives the assets")
-	flags.StringArrayVar(&chosen.places, "map", nil, "path=scope for the files below a path, may be repeated")
+	flags.StringVar(&chosen.scope, "scope", "", "application, group, or workspace that receives the assets")
+	flags.StringArrayVar(&chosen.places, "map", nil, "path=application, group, or workspace for the files below a path, may be repeated")
 	flags.StringArrayVar(&chosen.names, "name", nil, "path=name for one asset or directory, may be repeated")
 	flags.StringArrayVar(&chosen.paths, "path", nil, "import only what is below this path, may be repeated")
 	flags.StringVar(&label, "label", "", "label of the versions (default the short commit)")
@@ -167,7 +167,7 @@ func (cli *console) address(
 		}
 
 		if reference == "" {
-			return nil, usage("No scope receives " + output.path + ". Use --scope, --map, or --path.")
+			return nil, usage("No application, group, or workspace receives " + output.path + ". Use --scope, --map, or --path.")
 		}
 
 		scope, known := scopes[reference]

@@ -211,7 +211,7 @@ func (handler *Handler) beginManifest(ctx context.Context, workspace, backupID, 
 		}
 
 		if info.Agent == nil || backup.ArchiveProfile == nil {
-			return fault.Conflict("instance_unplaced", "The instance has no agent.")
+			return fault.Conflict("instance_unplaced", "The instance is not on a machine yet.")
 		}
 
 		place, err := handler.place(ctx, *backup.ArchiveProfile)
@@ -1032,7 +1032,7 @@ func (handler *Handler) beginManifestTransfer(ctx context.Context, workspace, re
 		}
 
 		if info.Agent == nil {
-			return fault.Conflict("instance_unplaced", "The instance has no agent.")
+			return fault.Conflict("instance_unplaced", "The instance is not on a machine yet.")
 		}
 
 		size := *backup.ManifestSize

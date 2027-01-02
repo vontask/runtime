@@ -42,7 +42,7 @@ const (
 )
 
 // errUnheard means that the control plane did not answer, rather than that its answer was refused.
-var errUnheard = errors.New("the control plane did not return a policy bundle")
+var errUnheard = errors.New("the Runtime server did not return a policy bundle")
 
 // charter holds the policy bundle that the agent decides with.
 type charter struct {

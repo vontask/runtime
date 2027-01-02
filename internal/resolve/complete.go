@@ -12,7 +12,7 @@ func CheckImage(workload release.Workload, provider string) []Violation {
 		return nil
 	}
 
-	message := "Incomplete workload: image is required by the provider " + provider + "."
+	message := "Incomplete workload: image is required by what instances run with " + provider + "."
 
 	return []Violation{{Code: CodeIncomplete, Path: WorkloadPath, Message: message}}
 }

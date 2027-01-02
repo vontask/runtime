@@ -42,7 +42,7 @@ var judgements = view[client.InstanceAccessResult]{
 func (cli *console) instanceGrants() *cobra.Command {
 	var role, instance, member, token string
 
-	list := listed(cli, "list", "List grants on single instances.", 0, privileges,
+	list := listed(cli, "list", "List access on single instances.", 0, privileges,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -69,9 +69,9 @@ func (cli *console) instanceGrants() *cobra.Command {
 			}, nil
 		})
 
-	list.Flags().StringVar(&instance, "instance", "", "only grants on this instance")
+	list.Flags().StringVar(&instance, "instance", "", "only access on this instance")
 
-	create := shown(cli, "create", "Grant a role on one instance.", 0, privileges,
+	create := shown(cli, "create", "Give a role on one instance.", 0, privileges,
 		func(ctx context.Context, _ []string) (*http.Response, error) {
 			if role == "" || instance == "" || (member == "") == (token == "") {
 				return nil, usage("--role, --instance, and one of --member or --api-token are required.")
@@ -112,7 +112,7 @@ func (cli *console) instanceGrants() *cobra.Command {
 	create.Flags().StringVar(&member, "member", "", "member email or user ID")
 	create.Flags().StringVar(&token, "api-token", "", "API token name or ID, never its value")
 
-	remove := removal("delete <grant>", "Delete a grant on one instance.", 1,
+	remove := removal("delete <grant>", "Delete an access entry on one instance.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := cli.located(ctx, arguments[0])
 
@@ -123,13 +123,13 @@ func (cli *console) instanceGrants() *cobra.Command {
 			return api.DeleteInstanceGrant(ctx, space, found)
 		})
 
-	return group("instance-grant", "Manage role grants on single instances.", list, create, remove)
+	return group("instance-grant", "Manage access on single instances.", list, create, remove)
 }
 
 func (cli *console) accessRequests() *cobra.Command {
 	var rejected bool
 
-	list := listed(cli, "list", "List the included members that wait for approval in grants on groups.", 0, petitions,
+	list := listed(cli, "list", "List the included members that wait for approval in access on groups.", 0, petitions,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -152,7 +152,7 @@ func (cli *console) accessRequests() *cobra.Command {
 
 	list.Flags().BoolVar(&rejected, "rejected", false, "list what was rejected instead")
 
-	approve := cli.judgement("approve", "Let grants cover the included members that wait.",
+	approve := cli.judgement("approve", "Let access cover the included members that wait.",
 		func(ctx context.Context, space uuid.UUID, body client.InstanceAccessChoice) (*http.Response, error) {
 			return cli.api.ApproveInstanceAccess(ctx, space, body)
 		})
@@ -208,8 +208,8 @@ func (cli *console) judgement(verb, short string, send judge) *cobra.Command {
 
 	cmd.Args = cobra.ArbitraryArgs
 
-	cmd.Flags().StringVar(&place, "group", "", "everything that waits in grants on this group")
-	cmd.Flags().StringVar(&grant, "grant", "", "everything that waits in this grant")
+	cmd.Flags().StringVar(&place, "group", "", "everything that waits in access on this group")
+	cmd.Flags().StringVar(&grant, "grant", "", "everything that waits in this access entry")
 	cmd.Flags().BoolVar(&every, "all", false, "everything that waits now")
 
 	return cmd

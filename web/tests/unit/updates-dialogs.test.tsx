@@ -117,7 +117,7 @@ describe("starting an update", () => {
         await user.click(await screen.findByRole("button", {name: "Start update"}));
 
         expect(await screen.findByText(/The outcome changed since you previewed it/)).toBeVisible();
-        expect(await screen.findByText(/Agents to update: 2/)).toBeVisible();
+        expect(await screen.findByText(/Machines to update: 2/)).toBeVisible();
 
         expect(navigate).not.toHaveBeenCalled();
 
@@ -146,6 +146,11 @@ describe("controls of a run", () => {
         serve(run);
 
         await user.click(await screen.findByRole("button", {name}));
+
+        if (action === "cancel") {
+            await user.click(await screen.findByRole("button", {name: "Cancel the update"}));
+        }
+
         await waitFor(() => expect(post).toHaveBeenCalledOnce());
 
         expect(post.mock.lastCall?.[0]).toBe(`/updates/runs/{runId}/${action}`);
@@ -157,7 +162,7 @@ describe("controls of a run", () => {
 
         serve({...run, state: "stopped"});
 
-        await user.click(await screen.findByLabelText("Try failed agents again"));
+        await user.click(await screen.findByLabelText("Try failed machines again"));
         await user.click(screen.getByRole("button", {name: "Resume"}));
         await waitFor(() => expect(post).toHaveBeenCalledOnce());
 

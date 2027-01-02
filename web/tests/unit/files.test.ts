@@ -12,6 +12,7 @@ import {
     openDraft,
     raiseConflict,
     restoreLines,
+    resumeDraft,
     showLines,
 } from "@/features/sessions/file-draft";
 import {sortEntries} from "@/features/sessions/file-list";
@@ -52,6 +53,14 @@ describe("a draft", () => {
 
         // A third change is a conflict again.
         expect(raiseConflict(kept, {content: "three", digest: "d3"}).text).toBe("mine and two");
+    });
+
+    it("takes up unsaved text against what the machine holds by then", () => {
+        expect(resumeDraft(mine, {content: mine.base!.content, digest: mine.base!.digest})).toBe(mine);
+        expect(resumeDraft(mine, other)).toMatchObject({text: "mine", rival: {version: other}});
+
+        // Without unsaved text there is nothing to keep.
+        expect(resumeDraft(openDraft(mine.base!), other)).toEqual(openDraft(other));
     });
 
     it("creates the file again after somebody deleted it, without replacing a new one", () => {

@@ -125,7 +125,7 @@ func (handler *Handler) ReconcileTargets(ctx context.Context) error {
 				return ctx.Err()
 			}
 
-			slog.ErrorContext(ctx, "A target could not be reconciled.", "target", id, "error", err)
+			slog.ErrorContext(ctx, "A deployment target could not be reconciled.", "target", id, "error", err)
 		}
 	}
 
@@ -162,7 +162,7 @@ func (handler *Handler) reconcileTarget(ctx context.Context, id uuid.UUID, skip 
 // settleTarget reconciles after a change that is already committed. The background loop repeats the work if it fails.
 func (handler *Handler) settleTarget(ctx context.Context, id uuid.UUID) {
 	if err := handler.reconcileTarget(ctx, id, false); err != nil && ctx.Err() == nil {
-		slog.ErrorContext(ctx, "A target could not be reconciled and will be retried.", "target", id, "error", err)
+		slog.ErrorContext(ctx, "A deployment target could not be reconciled and will be retried.", "target", id, "error", err)
 	}
 }
 
@@ -306,7 +306,7 @@ func (pass *pass) sever(ctx context.Context) error {
 			ended := outcome{
 				status:  protocol.StatusFailed,
 				code:    "agent_revoked",
-				message: "The agent was revoked before it reported a result.",
+				message: "The machine's agent was revoked before it reported a result.",
 			}
 
 			if err := concludeOperation(ctx, pass.tx, errand.id, ended, pass.now); err != nil {
@@ -358,7 +358,7 @@ func (pass *pass) holds(ctx context.Context) error {
 		}
 
 		if item.step != nil && item.step.state == "pending" {
-			message := "The instance is on administrative hold."
+			message := "The instance is on hold."
 			item.step.state = "failed"
 			item.step.message = &message
 			pass.queue(

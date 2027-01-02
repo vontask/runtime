@@ -417,7 +417,7 @@ func (work *intake) direct(file *stored) (slot, *fault.Error) {
 	}
 
 	if !slices.Contains(file.lineage, key.scope) {
-		return key, fault.Conflict("scope_mismatch", "The file's application is not beneath the chosen scope.")
+		return key, fault.Conflict("scope_mismatch", "The file's application is not beneath the chosen application, group, or workspace.")
 	}
 
 	if key.environment != uuid.Nil && key.environment != file.spot.environment {

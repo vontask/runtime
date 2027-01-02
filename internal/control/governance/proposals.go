@@ -846,7 +846,7 @@ func (handler *Handler) performChange(
 		err = handler.webhooks.RemoveWebhook(ctx, tx, workspace, resource)
 	case change.Action == generated.ActionMirrorUpdate && change.Mirror != nil:
 		if change.Mirror.Credential != nil {
-			return fault.Invalid("A proposal cannot hold a credential. Send it to the mirror after the change was applied.")
+			return fault.Invalid("A change request cannot hold a credential. Send it to the mirror after the change was applied.")
 		}
 
 		_, err = handler.mirrors.ChangeMirror(ctx, tx, workspace, resource, *change.Mirror)
@@ -1030,7 +1030,7 @@ func describeBlockers(review configuration.Review) []generated.Blocker {
 		message := "%s was published by someone else in revision %d."
 
 		if conflict.EntryID == nil {
-			message = "%s has another effect since a scope moved in revision %d."
+			message = "%s has another effect since an application or group moved in revision %d."
 		}
 
 		blockers = append(blockers, generated.Blocker{
@@ -1197,14 +1197,14 @@ func requireSubmitter(ctx context.Context, tx pgx.Tx, found record) error {
 	}
 
 	if !author {
-		return fault.Forbidden("Only the person who submitted the proposal or wrote its draft can do this.")
+		return fault.Forbidden("Only the person who submitted the change request or wrote its draft can do this.")
 	}
 
 	return nil
 }
 
 func closedProposal() error {
-	return fault.Conflict("proposal_closed", "This proposal is no longer open.")
+	return fault.Conflict("proposal_closed", "This change request is no longer open.")
 }
 
 func changedMatter() error {

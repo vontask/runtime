@@ -1,16 +1,20 @@
 import {useMutation} from "@tanstack/react-query";
-import {useId, useState} from "react";
+import {useId, useRef, useState} from "react";
 import type {ClipboardEvent, FormEvent, KeyboardEvent, ReactElement} from "react";
 
 import {api, isCode, settle} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
+import {Heading, Item, Menu} from "@/ui/menu";
 
 import {explainSession} from "./session-text";
 
 const BYTE_LIMIT = 4096;
 
 const RECALL_LIMIT = 100;
+
+/** How many earlier commands the menu lists. The arrow keys reach all of them. */
+const MENU_LIMIT = 12;
 
 /** Adds a command to those that can be recalled. Sending one twice in a row keeps it once. */
 export function rememberCommand(commands: readonly string[], command: string): readonly string[] {
@@ -43,6 +47,7 @@ export function CommandField({instanceId, commands, onSent}: FieldProps): ReactE
     /** How many commands back the reader has gone, and what they had typed before. */
     const [recalled, setRecalledStep] = useState({steps: 0, draft: ""});
     const note: string = useId();
+    const field = useRef<HTMLInputElement>(null);
 
     const mutation = useMutation({
         mutationFn: (command: string) => settle(api.POST(
@@ -112,11 +117,12 @@ export function CommandField({instanceId, commands, onSent}: FieldProps): ReactE
         ?? (mutation.error === null ? undefined : describeFailure(mutation.error));
 
     return (
-        <form onSubmit={submit} className="mt-2">
-            <div className="flex gap-2">
-                <div className="flex h-9 min-w-0 flex-1 items-center rounded-sm bg-raised font-mono text-code inset-ring inset-ring-edge focus-within:inset-ring-2 focus-within:inset-ring-here pointer-coarse:h-10">
+        <form onSubmit={submit} className="border-t border-line bg-sunk">
+            <div className="flex items-center gap-1 pr-1.5 focus-within:inset-ring-2 focus-within:inset-ring-here">
+                <div className="flex h-10 min-w-0 flex-1 items-center font-mono text-code pointer-coarse:h-12 pointer-coarse:text-lead">
                     <span aria-hidden="true" className="pl-3 text-ink-mute select-none">&gt;</span>
                     <input
+                        ref={field}
                         type="text"
                         aria-label="Command"
                         aria-describedby={note}
@@ -134,12 +140,32 @@ export function CommandField({instanceId, commands, onSent}: FieldProps): ReactE
                         className="h-full min-w-0 flex-1 bg-transparent px-2 text-ink outline-none placeholder:text-ink-mute"
                     />
                 </div>
-                <Button type="submit" className="h-9" busy={mutation.isPending} disabled={text === ""}>Send</Button>
+                {commands.length > 0 && (
+                    <Menu
+                        trigger={<Button small tone="quiet" icon="up" aria-label="Earlier commands" />}
+                    >
+                        <Heading>Sent since you opened this page</Heading>
+                        {[...new Set(commands.toReversed())].slice(0, MENU_LIMIT).map(command => (
+                            <Item
+                                key={command}
+                                onSelect={() => {
+                                    change(command);
+
+                                    // The menu returns the focus to its button when it closes, which comes later.
+                                    setTimeout(() => field.current?.focus());
+                                }}
+                            >
+                                <span className="font-mono text-code break-all">{command}</span>
+                            </Item>
+                        ))}
+                    </Menu>
+                )}
+                <Button small type="submit" busy={mutation.isPending} disabled={text === ""}>Send</Button>
             </div>
             <p
                 id={note}
                 role="status"
-                className={problem === undefined ? "sr-only" : "mt-1.5 max-w-3xl text-note text-fail"}
+                className={problem === undefined ? "sr-only" : "max-w-3xl px-3 pb-2 text-note text-fail"}
             >
                 {problem ?? (commands.length > 0 ? "Press the up arrow to recall earlier commands." : "")}
             </p>

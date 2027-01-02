@@ -220,7 +220,7 @@ func (handler *Handler) CreateInstanceMigration(
 		}
 
 		if found.agent == nil || found.severed {
-			return fault.Conflict("instance_unplaced", "The instance is not placed on a reachable agent.")
+			return fault.Conflict("instance_unplaced", "The instance is not placed on a reachable machine.")
 		}
 
 		if _, err := lockTarget(ctx, tx, found.target, false); err != nil {
@@ -280,7 +280,7 @@ func (handler *Handler) CreateInstanceMigration(
 		targetAgent := body.TargetAgentID
 
 		if body.Kind == generated.Relocate && targetAgent == sourceAgent {
-			return fault.Invalid("A relocation needs a destination agent that differs from the source.")
+			return fault.Invalid("A relocation needs a destination machine that differs from the source.")
 		}
 
 		able, err := transfersAble(ctx, tx, workspaceID, targetAgent)
@@ -290,7 +290,7 @@ func (handler *Handler) CreateInstanceMigration(
 		}
 
 		if !able {
-			return fault.Conflict("agent_cannot_transfer", "The destination agent cannot take part in transfers.")
+			return fault.Conflict("agent_cannot_transfer", "The destination machine cannot take part in transfers.")
 		}
 
 		var sourcePlacement int64
@@ -1564,7 +1564,7 @@ func (handler *Handler) reserveAt(ctx context.Context, tx pgx.Tx, found migratio
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return true, handler.failMigration(
-			ctx, tx, found, "agent_missing", "The destination agent is not available.", true,
+			ctx, tx, found, "agent_missing", "The destination machine is not available.", true,
 		)
 	}
 

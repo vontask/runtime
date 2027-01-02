@@ -139,7 +139,7 @@ func (trial *trial) confirm(ctx context.Context) error {
 // guard answers only whether the process lives while a trial lasts.
 func (server *Server) guard(next http.Handler) http.Handler {
 	refusal := fault.New(
-		http.StatusServiceUnavailable, "updating", "The control plane is being updated. Try again in a moment.",
+		http.StatusServiceUnavailable, "updating", "The Runtime server is being updated. Try again in a moment.",
 	)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -61,7 +61,7 @@ const SLOW: Overrides = {
     ),
 };
 
-/** Every screen of Loop and discovery, in the states that they can be in. */
+/** Every screen of live changes and discovery, in the states that they can be in. */
 export const LOOP_SCREENS: readonly Screen[] = [
     {name: "loop-unused", path: `${base}/loop`},
     {name: "loop-changes", path: `${base}/loop`, overrides: LOOPED},
@@ -96,7 +96,7 @@ export const LOOP_SCREENS: readonly Screen[] = [
         path: changePath(loop.overtaken),
         overrides: LOOPED,
         act: async (page: Page): Promise<void> => {
-            await page.getByRole("button", {name: "Publish", exact: true}).click();
+            await page.getByRole("button", {name: "Publish to configuration"}).first().click();
             await page.getByLabel("Reason").fill("The shorter interval was agreed on after the crash on Friday.");
         },
     },
@@ -106,7 +106,7 @@ export const LOOP_SCREENS: readonly Screen[] = [
         overrides: DECIDED,
         act: async (page: Page): Promise<void> => {
             await mark(page, "config/server.yaml on northreach-production-1", "southmere-production-1");
-            await page.getByRole("button", {name: "Publish", exact: true}).click();
+            await page.getByRole("button", {name: "Publish to configuration"}).first().click();
             await page.getByLabel("Reason").fill("Agreed with the operators.");
             await page.getByRole("dialog").getByRole("button", {name: /^Publish/}).click();
             await expect(page.getByText("Look at the newer change.")).toBeVisible();
@@ -120,7 +120,8 @@ export const LOOP_SCREENS: readonly Screen[] = [
         path: `${base}/loop/applications?state=suspended`,
         overrides: LOOPED,
         act: async (page: Page): Promise<void> => {
-            await page.getByRole("button", {name: /End suspension of/}).click();
+            await page.getByRole("button", {name: /^Actions for/}).first().click();
+            await page.getByRole("menuitem", {name: "Resume live changes"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -130,7 +131,7 @@ export const LOOP_SCREENS: readonly Screen[] = [
         path: changePath(loop.edited),
         overrides: ENTRIES,
         act: async (page: Page): Promise<void> => {
-            await page.getByText("Source text").click();
+            await page.getByText("Whole file").click();
         },
     },
     {name: "loop-change-unreadable", path: changePath(loop.edited), overrides: READING},

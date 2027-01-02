@@ -8,9 +8,10 @@ import {useWorkspace} from "@/app/workspace";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {describePath, PlaceField, type PlaceValue} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
+import {DataTable} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Select} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
@@ -46,37 +47,49 @@ export function MappingSection(): ReactElement {
                 </Empty>
             )}
             {data !== undefined && data.length > 0 && (
-                <Ledger label="Group mappings" columns={["Group", "Provider", "Role", "Where", ""]}>
-                    {data.map(mapping => {
-                        const {scopeId, environmentId} = mapping;
-                        const node = findScope(scopeId);
-                        const environment: string | undefined = findEnvironment(environmentId)?.name;
+                <DataTable
+                    label="Group mappings"
+                    rows={data}
+                    identify={mapping => mapping.id}
+                    describe={mapping => mapping.group}
+                    order="group"
+                    columns={[
+                        {
+                            key: "group",
+                            label: "Group",
+                            sort: mapping => mapping.group,
+                            render: mapping => <span className="font-medium break-all">{mapping.group}</span>,
+                        },
+                        {
+                            key: "provider",
+                            label: "Provider",
+                            sort: mapping => mapping.providerName,
+                            render: mapping => mapping.providerName,
+                        },
+                        {key: "role", label: "Role", render: ({role, roleName}) => labelRole(role, roleName)},
+                        {
+                            key: "where",
+                            label: "Where",
+                            render: ({scopeId, environmentId}) => {
+                                const node = findScope(scopeId);
 
-                        return (
-                            <tr key={mapping.id}>
-                                <Cell><span className="font-medium break-all">{mapping.group}</span></Cell>
-                                <Cell label="Provider">{mapping.providerName}</Cell>
-                                <Cell label="Role">{labelRole(mapping.role, mapping.roleName)}</Cell>
-                                <Cell label="Where">
-                                    {node === undefined ? "A scope you cannot see" : describePath(node, name)}
-                                    {environmentId !== undefined && `, ${environment ?? "one environment"} only`}
-                                </Cell>
-                                <Cell>
-                                    {can("access.manage", {scopeId, environmentId}) && (
-                                        <Button
-                                            small
-                                            tone="quiet"
-                                            aria-label={`Delete the mapping for ${mapping.group}`}
-                                            onClick={() => setRemovedMapping(mapping)}
-                                        >
-                                            Delete
-                                        </Button>
-                                    )}
-                                </Cell>
-                            </tr>
-                        );
-                    })}
-                </Ledger>
+                                return (
+                                    <>
+                                        {node === undefined ? "Something you cannot see" : describePath(node, name)}
+                                        {environmentId !== undefined
+                                            && `, ${findEnvironment(environmentId)?.name ?? "one environment"} only`}
+                                    </>
+                                );
+                            },
+                        },
+                    ]}
+                    menu={mapping => can("access.manage", {
+                        scopeId: mapping.scopeId,
+                        environmentId: mapping.environmentId,
+                    }) && (
+                        <Item danger icon="remove" onSelect={() => setRemovedMapping(mapping)}>Delete mapping</Item>
+                    )}
+                />
             )}
             {adding && <MappingDialog onClose={() => setMappingOpen(false)} />}
             {removing !== undefined && (

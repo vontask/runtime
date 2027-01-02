@@ -34,7 +34,7 @@ func DerivePatch(format Format, before []byte, after []byte) (Patch, error) {
 	}
 
 	if !equalNodes(written.tree(), target.tree()) {
-		return Patch{}, newError(CodeDocument, nil, "no patch can express the difference")
+		return Patch{}, newError(CodeDocument, nil, "no override can express the difference")
 	}
 
 	return patch, nil

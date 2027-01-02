@@ -1,91 +1,107 @@
 import {Link} from "@tanstack/react-router";
 import {useMemo, useState} from "react";
-import type {ReactElement} from "react";
+import type {ReactElement, ReactNode} from "react";
 
-import type {Schema} from "@/api/client";
-import {useWorkspace} from "@/app/workspace";
 import {formatBytes} from "@/features/configuration/layers";
+import {pickIcon} from "@/features/files/file-icon";
+import {compareNodes} from "@/features/files/file-nodes";
 import {Button} from "@/ui/button";
-import {Checkbox, Input} from "@/ui/field";
+import {DataTable, type Column} from "@/ui/data-table";
 import {Icon} from "@/ui/icon";
-import {Cell, Ledger} from "@/ui/ledger";
-import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty} from "@/ui/notice";
-import {Status} from "@/ui/status";
+import {SelectionBar} from "@/ui/toolbar";
 
-import {
-    CompressDialog,
-    CopyDialog,
-    DeleteDialog,
-    ExtractDialog,
-    ModeDialog,
-    MoveDialog,
-    SELECTION_LIMIT,
-    type FilePlace,
-} from "./file-dialogs";
-import {checkArchive, joinPath, writeSearch} from "./file-path";
-
-type Entry = Schema<"FileEntry">;
+import type {FileAction} from "./file-actions";
+import {SELECTION_LIMIT, type FilePlace} from "./file-dialogs";
+import {containsPath, formatMode, joinPath} from "./file-path";
+import type {Entry} from "./live-tree";
 
 /** Drawing thousands of rows at once makes the page slow, so a large folder is shown in parts. */
 const CHUNK_SIZE = 200;
 
-/** A folder with fewer entries than this can be taken in at a glance. */
-const FILTER_THRESHOLD = 12;
-
-const ORDER = new Intl.Collator("en-AU", {numeric: true});
-
 export function sortEntries(entries: readonly Entry[]): readonly Entry[] {
-    return entries.toSorted((left, right) => Number(right.kind === "folder") - Number(left.kind === "folder")
-        || ORDER.compare(left.name, right.name));
-}
-
-type Action = "move" | "copy" | "mode" | "delete" | "compress" | "extract";
-
-interface Intent {
-    readonly action: Action;
-    readonly entries: readonly Entry[];
+    return entries.toSorted((left, right) => compareNodes(
+        {...left, path: left.name, value: left},
+        {...right, path: right.name, value: right},
+    ));
 }
 
 interface ListProps {
     readonly place: FilePlace;
-    readonly listing: Schema<"FileListing">;
+    readonly entries: readonly Entry[];
+    readonly truncated: boolean;
+    readonly filter: string;
+    /** Whether the file at a path has text that was not saved. */
+    readonly unsaved: (path: string) => boolean;
+    readonly menu: (entry: Entry) => ReactNode;
+    readonly onAct: (action: FileAction, entries: readonly Entry[]) => void;
 }
 
-export function FileList({place, listing}: ListProps): ReactElement {
-    const {access} = place;
-    const [filter, setNameFilter] = useState("");
+/** One live folder with where each entry comes from, and what can be done to several of them. */
+export function FileList(props: ListProps): ReactElement {
+    const {place, entries, truncated, filter, unsaved, menu, onAct} = props;
+    const {instance: {observed: {drifted}}, access, folder, volume} = place;
     const [limit, setRowLimit] = useState(CHUNK_SIZE);
     const [marked, setMarkedNames] = useState<ReadonlySet<string>>(new Set());
-    const [intent, setDialogIntent] = useState<Intent>();
-    const entries: readonly Entry[] = useMemo(() => sortEntries(listing.entries), [listing.entries]);
     const needle: string = filter.trim().toLowerCase();
-    const matches: readonly Entry[] = entries.filter(({name}) => name.toLowerCase().includes(needle));
-    const shown: readonly Entry[] = matches.slice(0, limit);
+
+    const matches: readonly Entry[] = useMemo(
+        () => sortEntries(entries).filter(({name}) => name.toLowerCase().includes(needle)),
+        [entries, needle],
+    );
 
     // An entry that a filter hides or that has disappeared does not count, so nothing out of sight is ever changed.
     const chosen: readonly Entry[] = matches.filter(({name}) => marked.has(name));
+    const excessive: boolean = chosen.length > SELECTION_LIMIT;
 
-    function mark(name: string, added: boolean): void {
-        const next = new Set(marked);
+    const columns: readonly Column<Entry>[] = useMemo(() => [
+        {
+            key: "name",
+            label: "Name",
+            // Folders stay together at one end, in either direction.
+            sort: ({name, kind}) => `${kind === "folder" ? 0 : 1} ${name}`,
+            render: entry => <EntryName folder={folder} entry={entry} />,
+        },
+        ...(volume !== undefined ? [] : [{
+            key: "source",
+            label: "Source",
+            sort: entry => nameSource(entry),
+            render: entry => {
+                const path: string = joinPath(folder, entry.name);
 
-        if (added) {
-            next.add(name);
-        } else {
-            next.delete(name);
-        }
-
-        setMarkedNames(next);
-    }
-
-    function close(): void {
-        setDialogIntent(undefined);
-    }
-
-    function finish(): void {
-        setMarkedNames(new Set());
-    }
+                return (
+                    <EntrySource
+                        entry={entry}
+                        unsaved={unsaved(path)}
+                        edited={entry.kind === "folder" && containsPath(path, drifted)}
+                    />
+                );
+            },
+        } satisfies Column<Entry>]),
+        {
+            key: "size",
+            label: "Size",
+            numeric: true,
+            sort: ({kind, size}) => kind === "file" ? size : undefined,
+            render: ({kind, size}) => kind === "file" && (
+                <span className="whitespace-nowrap text-ink-soft">{formatBytes(size)}</span>
+            ),
+        },
+        {
+            key: "modified",
+            label: "Modified",
+            sort: ({modifiedAt}) => Date.parse(modifiedAt),
+            render: ({modifiedAt}) => <span className="text-ink-soft"><Moment at={modifiedAt} /></span>,
+        },
+        {
+            key: "mode",
+            label: "Mode",
+            above: "xl",
+            sort: ({mode}) => mode,
+            render: ({mode}) => <span className="text-ink-soft">{formatMode(mode)}</span>,
+        },
+    ], [folder, volume, unsaved, drifted]);
 
     if (entries.length === 0) {
         return (
@@ -95,209 +111,72 @@ export function FileList({place, listing}: ListProps): ReactElement {
         );
     }
 
+    if (matches.length === 0) {
+        return <p className="py-3 text-ink-mute">No name contains “{filter.trim()}”.</p>;
+    }
+
     return (
         <>
-            {(entries.length > FILTER_THRESHOLD || filter !== "") && (
-                <div className="mb-2 w-64 max-w-full">
-                    <Input
-                        type="search"
-                        aria-label="Filter by name"
-                        placeholder="Filter by name"
-                        value={filter}
-                        onChange={event => setNameFilter(event.target.value)}
-                    />
-                </div>
-            )}
-            {access.write && chosen.length > 0 && (
-                <div className="sticky top-0 z-10 mb-1 flex flex-wrap items-center gap-2 rounded-sm bg-here-wash px-3 py-1.5">
-                    <span role="status" className="mr-auto">
-                        {chosen.length} selected
-                        {chosen.length > SELECTION_LIMIT && `, but at most ${SELECTION_LIMIT} can be changed at once`}
-                    </span>
-                    <Button
-                        small
-                        disabled={chosen.length > SELECTION_LIMIT}
-                        onClick={() => setDialogIntent({action: "compress", entries: chosen})}
-                    >
+            {access.write && (
+                <SelectionBar
+                    count={chosen.length}
+                    noun="entry"
+                    plural="entries"
+                    onClear={() => setMarkedNames(new Set())}
+                >
+                    <Button small icon="archive" disabled={excessive} onClick={() => onAct("compress", chosen)}>
                         Compress
                     </Button>
-                    <Button
-                        small
-                        tone="danger"
-                        disabled={chosen.length > SELECTION_LIMIT}
-                        onClick={() => setDialogIntent({action: "delete", entries: chosen})}
-                    >
+                    <Button small tone="danger" disabled={excessive} onClick={() => onAct("delete", chosen)}>
                         Delete
                     </Button>
-                    <Button small tone="quiet" onClick={finish}>Clear selection</Button>
-                </div>
+                    {excessive && (
+                        <span className="text-note text-warn">At most {SELECTION_LIMIT} can be changed at once</span>
+                    )}
+                </SelectionBar>
             )}
-            {matches.length === 0 && <p className="py-3 text-ink-mute">No name contains “{filter.trim()}”.</p>}
-            {matches.length > 0 && (
-                <Ledger
-                    label="Files"
-                    columns={place.volume === undefined
-                        ? ["Name", "Source", "Size", "Modified", ""]
-                        : ["Name", "Size", "Modified", ""]}
-                >
-                    {shown.map(entry => (
-                        <FileRow
-                            key={entry.name}
-                            place={place}
-                            entry={entry}
-                            marked={marked.has(entry.name)}
-                            onMark={added => mark(entry.name, added)}
-                            onAct={action => setDialogIntent({action, entries: [entry]})}
-                        />
-                    ))}
-                </Ledger>
-            )}
+            <DataTable
+                label="Files"
+                rows={matches}
+                columns={columns}
+                identify={({name}) => name}
+                describe={({name}) => name}
+                memory="files"
+                limit={limit}
+                menu={menu}
+                {...(access.write ? {selected: marked, onSelect: setMarkedNames} : {})}
+            />
             {matches.length > limit && (
                 <Button className="mt-4" onClick={() => setRowLimit(limit + CHUNK_SIZE)}>
                     Show {Math.min(CHUNK_SIZE, matches.length - limit)} more of {matches.length}
                 </Button>
             )}
-            {listing.truncated && (
+            {truncated && (
                 <p className="mt-3 text-ink-soft">
                     This folder holds more than 5,000 entries, and only the first of them are listed.
                 </p>
             )}
-            {intent !== undefined && <EntryDialog place={place} intent={intent} onDone={finish} onClose={close} />}
         </>
     );
 }
 
-interface IntentProps {
-    readonly place: FilePlace;
-    readonly intent: Intent;
-    readonly onDone: () => void;
-    readonly onClose: () => void;
-}
-
-function EntryDialog({place, intent, onDone, onClose}: IntentProps): ReactElement | null {
-    const {action, entries} = intent;
-    const [entry] = entries;
-
-    if (entry === undefined) {
-        return null;
-    }
-
-    switch (action) {
-        case "move":
-            return <MoveDialog place={place} entry={entry} onDone={onDone} onClose={onClose} />;
-        case "copy":
-            return <CopyDialog place={place} entry={entry} onDone={onDone} onClose={onClose} />;
-        case "mode":
-            return <ModeDialog place={place} entry={entry} onDone={onDone} onClose={onClose} />;
-        case "delete":
-            return <DeleteDialog place={place} entries={entries} onDone={onDone} onClose={onClose} />;
-        case "compress":
-            return <CompressDialog place={place} entries={entries} onDone={onDone} onClose={onClose} />;
-        case "extract":
-            return <ExtractDialog place={place} entry={entry} onDone={onDone} onClose={onClose} />;
-    }
-}
-
-interface RowProps {
-    readonly place: FilePlace;
-    readonly entry: Entry;
-    readonly marked: boolean;
-    readonly onMark: (marked: boolean) => void;
-    readonly onAct: (action: Action) => void;
-}
-
-function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement {
-    const {access, folder, volume, download} = place;
-    const {name, kind, size, modifiedAt, drifted, rendered, protected: guarded} = entry;
-    const path: string = joinPath(folder, name);
-    const downloadable: boolean = kind === "file" && (!rendered || (access.reveal && entry.preview === undefined));
-    const offered: boolean = downloadable || kind === "folder" || access.write;
-
-    return (
-        <tr>
-            <Cell>
-                <span className="flex items-start">
-                    {access.write && (
-                        <Checkbox
-                            label={<span className="sr-only">Select {name}</span>}
-                            checked={marked}
-                            onChange={onMark}
-                        />
-                    )}
-                    <EntryName place={place} entry={entry} />
-                </span>
-            </Cell>
-            {volume === undefined && (
-                <Cell label="Source">
-                    <EntrySource entry={entry} />
-                    {drifted && (
-                        <span className="block"><Status tone="warning">Edited on the machine</Status></span>
-                    )}
-                    {guarded && (
-                        <span className="block"><Status tone="warning">Protected</Status></span>
-                    )}
-                </Cell>
-            )}
-            {kind === "file"
-                ? <Cell label="Size"><span className="whitespace-nowrap">{formatBytes(size)}</span></Cell>
-                : <Cell />}
-            <Cell label="Modified"><Moment at={modifiedAt} /></Cell>
-            <Cell>
-                {offered && (
-                    <Menu trigger={<Button small tone="quiet" icon="more" aria-label={`Actions for ${name}`} />}>
-                        {downloadable && (
-                            <>
-                                <Item icon="download" onSelect={() => download({path, volume})}>Download</Item>
-                                <Item icon="copy" onSelect={() => download({path, volume, snapshot: true})}>
-                                    Download a snapshot
-                                </Item>
-                            </>
-                        )}
-                        {kind === "folder" && (
-                            <Item icon="download" onSelect={() => download({path, volume, archive: true})}>
-                                Download as .tar.gz
-                            </Item>
-                        )}
-                        {access.write && (
-                            <>
-                                <Item icon="draft" onSelect={() => onAct("move")}>Rename or move</Item>
-                                <Item icon="copy" onSelect={() => onAct("copy")}>Copy</Item>
-                                <Item icon="settings" onSelect={() => onAct("mode")}>Change mode</Item>
-                                <Item icon="archive" onSelect={() => onAct("compress")}>Compress</Item>
-                                {kind === "file" && checkArchive(name) && (
-                                    <Item icon="asset" onSelect={() => onAct("extract")}>Extract</Item>
-                                )}
-                                <Divider />
-                                <Item icon="remove" danger onSelect={() => onAct("delete")}>Delete</Item>
-                            </>
-                        )}
-                    </Menu>
-                )}
-            </Cell>
-        </tr>
-    );
-}
-
 interface NameProps {
-    readonly place: FilePlace;
+    readonly folder: string;
     readonly entry: Entry;
 }
 
-function EntryName({place, entry}: NameProps): ReactElement {
-    const {instance, folder, volume} = place;
-    const {slug} = useWorkspace();
-    const {name, kind, rendered, protected: guarded} = entry;
+function EntryName({folder, entry}: NameProps): ReactElement {
+    const {name, kind} = entry;
     const path: string = joinPath(folder, name);
+    const icon: ReactElement = <Icon name={pickIcon(name, kind)} className="text-ink-mute" />;
 
     if (kind === "link" || kind === "other") {
         return (
-            <span className="mt-0.5 flex min-w-0 gap-2 text-ink-soft">
-                <Icon name={kind === "link" ? "link" : "warning"} className="mt-0.5" />
-                <span className="min-w-0">
-                    <span className="font-mono text-code break-all">{name}</span>
-                    <span className="block text-note text-ink-mute">
-                        {kind === "link" ? "Link, which cannot be opened here" : "Special file"}
-                    </span>
+            <span className="flex min-w-0 items-center gap-2 text-ink-soft">
+                {icon}
+                <span className="min-w-0 break-all">{name}</span>
+                <span className="text-note text-ink-mute">
+                    {kind === "link" ? "Link, which cannot be opened here" : "Special file"}
                 </span>
             </span>
         );
@@ -305,35 +184,47 @@ function EntryName({place, entry}: NameProps): ReactElement {
 
     return (
         <Link
-            to="/$workspace/instances/$instanceId/$view"
-            params={{workspace: slug, instanceId: instance.id, view: "files"}}
-            search={previous => ({
-                env: previous.env,
-                ...(kind === "folder" ? writeSearch({path, volume}) : writeSearch({path: folder, volume}, name)),
-            })}
-            data-entry={name}
-            className="mt-0.5 flex min-w-0 gap-2 decoration-edge underline-offset-3 hover:underline"
+            to="."
+            search={previous => kind === "folder"
+                ? {...previous, path, file: undefined}
+                : {...previous, path: folder === "" ? undefined : folder, file: name}}
+            data-entry={path}
+            data-resource=""
+            className="flex min-w-0 items-center gap-2 decoration-edge underline-offset-3 hover:underline"
         >
-            <Icon name={kind === "folder" ? "group" : rendered || guarded ? "lock" : "file"} className="mt-0.5 text-ink-mute" />
-            <span className={`font-mono text-code break-all ${kind === "folder" ? "font-semibold" : ""}`}>
-                {name}{kind === "folder" && "/"}
-            </span>
+            {icon}
+            <span className={`min-w-0 break-all ${kind === "folder" ? "font-medium" : ""}`}>{name}</span>
         </Link>
     );
 }
 
-/** Says where a file comes from, which decides what happens to a change that is made to it. */
-function EntrySource({entry}: {readonly entry: Entry}): ReactElement {
-    const {kind, managed, rendered} = entry;
-
+/** Says where a live entry comes from, which decides what happens to a change that is made to it. */
+export function nameSource({kind, managed}: Entry): string {
     if (!managed) {
-        return <span className="text-ink-mute">Instance</span>;
+        return "Instance only";
     }
 
+    return kind === "folder" ? "Partly configuration" : "Configuration";
+}
+
+interface SourceProps {
+    readonly entry: Entry;
+    readonly unsaved: boolean;
+    /** Whether the entry is a folder with a file inside it that was edited on the machine. */
+    readonly edited: boolean;
+}
+
+function EntrySource({entry, unsaved, edited}: SourceProps): ReactElement {
+    const {managed, drifted, rendered, protected: guarded} = entry;
+
     return (
-        <>
-            {kind === "folder" ? "Partly configuration" : "Configuration"}
-            {rendered && <span className="block text-note text-ink-mute">May contain secrets</span>}
-        </>
+        <span className="flex flex-wrap items-center gap-x-2">
+            <span className={managed ? "" : "text-ink-mute"}>{nameSource(entry)}</span>
+            {unsaved && <span className="text-note text-warn">Unsaved</span>}
+            {drifted && !edited && <span className="text-note text-warn">Edited on the machine</span>}
+            {edited && <span className="text-note text-warn">Contains edited files</span>}
+            {guarded && <span className="text-note text-warn">Protected</span>}
+            {rendered && <span className="text-note text-ink-mute">May contain secrets</span>}
+        </span>
     );
 }

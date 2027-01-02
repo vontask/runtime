@@ -1,5 +1,5 @@
 import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {useNavigate} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -16,6 +16,8 @@ import {
 } from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {isFields} from "@/features/configuration/workload-layers";
+import {listLeftOut, useDraft} from "@/features/drafts/working-draft";
+import {countNoun} from "@/features/groups/group-text";
 import {MODES} from "@/features/hooks/hook-text";
 import {TargetDialog} from "@/features/scopes/target-dialog";
 import {Dialog, Form} from "@/ui/dialog";
@@ -104,6 +106,8 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
     const after = useQuery({...manifestQuery(id, choice), enabled: choice !== LATEST && choice !== ""});
     const client = useQueryClient();
     const navigate = useNavigate();
+    const {draft, changes} = useDraft();
+    const drafted: number = listLeftOut(changes, node, environment.id).length;
     const revision: number | undefined = workspace.data?.revision;
     const listed: readonly Schema<"Release">[] = releases.data?.pages.flatMap(page => page.items) ?? [];
 
@@ -190,6 +194,7 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
     return (
         <Form
             action={target.replicas === 0 ? "Set release" : "Deploy"}
+            tone={drafted > 0 ? "plain" : "primary"}
             busy={mutation.isPending}
             blocked={choice === "" || unresolved !== null || unpublished || workspace.isPending}
             error={mutation.error}
@@ -207,13 +212,34 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
                         )}
                         {options.map(release => (
                             <option key={release.id} value={release.id}>
-                                r{release.revision} {release.digest.slice(0, 7)}, {formatExact(release.createdAt)}
+                                Revision {release.revision} {release.digest.slice(0, 7)},{" "}
+                                {formatExact(release.createdAt)}
                                 {release.id === target.activeReleaseId ? " (active)" : ""}
                             </option>
                         ))}
                     </Select>
                 )}
             </Field>
+            {draft !== undefined && drafted > 0 && (
+                <Callout tone="warning">
+                    <p className="font-semibold">
+                        {countNoun(drafted, "draft change")} {drafted === 1 ? "is" : "are"} not included
+                    </p>
+                    <p>
+                        A deployment uses only published configuration.{" "}
+                        <Link
+                            to="/$workspace/drafts/$draftId"
+                            params={{workspace: slug, draftId: draft.id}}
+                            search={previous => ({env: previous.env})}
+                            onClick={onClose}
+                            className="underline underline-offset-3"
+                        >
+                            Review and publish the draft
+                        </Link>{" "}
+                        first if these changes should take effect.
+                    </p>
+                </Callout>
+            )}
             {unpublished && (
                 <Callout tone="warning">
                     Nothing has been published in this workspace. Publish a configuration first.
@@ -278,31 +304,29 @@ function describeRollout({replicas, maxUnavailable}: Schema<"Target">): string {
         return "The instance stops while its files change. If it does not become ready, the previous release returns.";
     }
 
-    return `${replicas} instances update, at most ${maxUnavailable} at a time. `
-        + "An instance that does not become ready returns to its previous release.";
+    return `${replicas} instances update, at most ${maxUnavailable} at a time, and each one stops `
+        + "while its files change. An instance that does not become ready returns to its previous release.";
 }
 
 interface PathProps {
     readonly verb: string;
-    readonly symbol: string;
     readonly paths: readonly string[];
 }
 
 const SHOWN = 6;
 
-function PathList({verb, symbol, paths}: PathProps): ReactElement {
+function PathList({verb, paths}: PathProps): ReactElement {
     return (
         <>
             {paths.slice(0, SHOWN).map(path => (
                 <li key={path} className="flex gap-2">
-                    <span aria-hidden="true" className="w-2.5 text-ink-mute">{symbol}</span>
-                    <span className="sr-only">{verb}</span>
+                    <span className="w-16 shrink-0 text-ink-mute">{verb}</span>
                     <span className="min-w-0 break-all">{path}</span>
                 </li>
             ))}
             {paths.length > SHOWN && (
-                <li className="pl-4.5 font-sans text-note text-ink-mute">
-                    {paths.length - SHOWN} more {verb.toLowerCase()}
+                <li className="pl-18 text-note text-ink-mute">
+                    {paths.length - SHOWN} more
                 </li>
             )}
         </>
@@ -332,14 +356,14 @@ export function ChangeSummary({comparison, first}: SummaryProps): ReactElement |
     return (
         <section aria-label="Changes from the active release">
             <h3 className="font-medium">Compared with the active release</h3>
-            <ul className="mt-1.5 max-h-52 overflow-y-auto rounded-sm bg-sunk px-3 py-2 font-mono text-code">
-                <PathList verb="Added" symbol="+" paths={added} />
-                <PathList verb="Changed" symbol="~" paths={changed} />
-                <PathList verb="Removed" symbol="−" paths={removed} />
-                <PathList verb="Variables changed" symbol="~" paths={variables.map(name => `\${${name}}`)} />
-                {workload && <li className="pl-4.5 font-sans text-base">How it runs changes</li>}
+            <ul className="mt-1.5 max-h-52 overflow-y-auto rounded-sm bg-sunk px-3 py-2">
+                <PathList verb="Added" paths={added} />
+                <PathList verb="Changed" paths={changed} />
+                <PathList verb="Removed" paths={removed} />
+                <PathList verb="Variable" paths={variables.map(name => `\${${name}}`)} />
+                {workload && <li>Container and resources change</li>}
                 {added.length + changed.length + removed.length + variables.length === 0 && !workload && (
-                    <li className="font-sans text-base">Only secret versions differ</li>
+                    <li>Only secret versions differ</li>
                 )}
             </ul>
         </section>

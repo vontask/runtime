@@ -201,7 +201,7 @@ func (cli *console) assets() *cobra.Command {
 	findings, allow := cli.assetFindings(named), cli.assetAllow(named)
 
 	for _, cmd := range []*cobra.Command{list, get, history, archive, download, upload, findings, allow} {
-		cmd.Flags().StringVar(&scope, "scope", "", "scope that holds the asset")
+		cmd.Flags().StringVar(&scope, "scope", "", "application, group, or workspace that holds the asset")
 	}
 
 	return group(

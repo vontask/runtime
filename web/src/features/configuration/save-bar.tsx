@@ -1,4 +1,4 @@
-import type {ReactElement} from "react";
+import type {ReactElement, ReactNode} from "react";
 
 import type {ScopeNode} from "@/api/access";
 import type {Schema} from "@/api/client";
@@ -13,6 +13,8 @@ export type Payload = Partial<Pick<Schema<"ChangePut">, "file" | "asset" | "patc
 export interface EditorBody {
     readonly node: ScopeNode;
     readonly item: Item;
+    /** Keeps what is written here while another file is open. */
+    readonly owner: string;
     /** The entry of this kind already held for the chosen environment. */
     readonly held: Held | undefined;
     readonly environmentId: string | undefined;
@@ -33,13 +35,37 @@ interface SaveProps {
 
 export function SaveBar({body, blocked = false, reason, onSave}: SaveProps): ReactElement {
     return (
-        <div className="sticky bottom-0 z-10 -mx-1 mt-4 flex items-center gap-2 bg-sheet px-1 py-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-rule bg-ground px-3 py-2">
             <Button tone="primary" busy={body.busy} disabled={blocked || body.blocked} onClick={onSave}>
-                Add to draft
+                Save to draft
             </Button>
             <Button tone="quiet" onClick={body.onClose}>Cancel</Button>
-            {body.blocked && <p className="text-ink-mute">Choose who it reaches first.</p>}
-            {!body.blocked && blocked && reason !== undefined && <p className="text-ink-mute">{reason}</p>}
+            <p className="min-w-0 text-note text-ink-mute">
+                {body.blocked && "Choose who it reaches first."}
+                {!body.blocked && blocked && reason}
+                {!body.blocked && !blocked && "Instances change only after you publish the draft and deploy."}
+            </p>
         </div>
+    );
+}
+
+interface AreaProps {
+    readonly bar: ReactElement;
+    /** The content takes the height itself, as the code editor does. */
+    readonly fill?: boolean;
+    readonly children: ReactNode;
+}
+
+/** The form of one entry above the bar that saves it, which stays in reach while the form scrolls. */
+export function EditorArea({bar, fill = false, children}: AreaProps): ReactElement {
+    return (
+        <>
+            <div
+                className={fill ? "flex min-h-0 flex-1 flex-col" : "relative min-h-0 flex-1 overflow-y-auto px-4 py-3"}
+            >
+                {children}
+            </div>
+            {bar}
+        </>
     );
 }

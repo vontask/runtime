@@ -48,11 +48,11 @@ interface DialogProps {
 /** Says what accepted decisions led to, in the few words of a toast. */
 function summarise(verdicts: readonly Verdict[]): string {
     if (verdicts.some(({state}) => state === "waiting")) {
-        return "Decision stored, waiting for the agent";
+        return "Decision stored, waiting for the machine";
     }
 
     if (verdicts.some(({proposalId}) => proposalId !== undefined)) {
-        return "Proposal opened";
+        return "Change request opened";
     }
 
     const revision: number | undefined = verdicts.find(verdict => verdict.revision !== undefined)?.revision;
@@ -142,7 +142,7 @@ export function CredentialDialog({change, digest, choice, credentials, onClose}:
             open
             title={title}
             summary={(
-                <span className="font-mono text-code break-all">
+                <span className="break-all">
                     {path}
                     {credentials.map(credential => (
                         <span key={identifyKey(credential.key)} className="block">{nameCredential(credential)}</span>
@@ -152,7 +152,7 @@ export function CredentialDialog({change, digest, choice, credentials, onClose}:
             onClose={onClose}
         >
             <Form
-                action={action === "propose" ? "Propose" : label}
+                action={action === "propose" ? "Ask for approval" : label}
                 busy={mutation.isPending}
                 blocked={blocked}
                 error={mutation.error}
@@ -181,7 +181,7 @@ export function CredentialDialog({change, digest, choice, credentials, onClose}:
                 )}
                 {choice === "except" && (
                     <Callout tone="warning">
-                        The value leaves the machine with the next report of the agent, and everyone who reads the
+                        The value leaves the machine with its next report, and everyone who reads the
                         configuration can read it.
                     </Callout>
                 )}
@@ -247,7 +247,7 @@ export function CredentialDialog({change, digest, choice, credentials, onClose}:
                             value={action}
                             options={[
                                 {value: "publish", label: choice === "except" ? "Add now" : "Publish now"},
-                                {value: "propose", label: "Propose"},
+                                {value: "propose", label: "Ask for approval"},
                             ]}
                             onChange={setAction}
                         />
@@ -256,7 +256,7 @@ export function CredentialDialog({change, digest, choice, credentials, onClose}:
                 {choice !== "except" && (
                     <p className="text-note text-ink-mute">
                         Whatever else changed in the file becomes part of the same{" "}
-                        {action === "publish" ? "revision" : "proposal"}.
+                        {action === "publish" ? "revision" : "change request"}.
                     </p>
                 )}
                 <RefusedList change={change} peers={peers} verdicts={mutation.data?.items ?? []} />

@@ -1,0 +1,82 @@
+/*
+ * The colours of code, which apply nowhere else in the interface. The dark values come from the JetBrains scheme
+ * "Primer Deep Ocean", and each comment names the attribute there. The light values keep the same hue for each role.
+ */
+.code-pane {
+    --code-ground: #fafbfd;
+    --code-text: #2b3247;
+    --code-key: #b8324a;
+    --code-keyword: #7c3aad;
+    --code-string: #45711a;
+    --code-literal: #b0481a;
+    --code-symbol: #0a6b86;
+    --code-function: #2d5bd0;
+    --code-type: #855c00;
+    --code-comment: #636c9a;
+    --code-link: #0a6b86;
+    --code-gutter: #667093;
+    --code-gutter-active: #3d4566;
+    --code-row: #f0f2f8;
+    --code-caret: #b36b00;
+    --code-selection: #cfd6ea;
+    --code-match: #d5e6f7;
+    --code-found: #ffe95c;
+    --code-found-text: #202433;
+    --code-brace: #dde1ee;
+    --code-panel: #f0f2f8;
+    --code-field: #ffffff;
+    --code-border: #d5daea;
+    --code-control: #848daa;
+    --code-added: #dcf1e0;
+    --code-added-strong: #b4dfbd;
+    --code-added-mark: #4f9a62;
+    --code-removed: #fbe3e5;
+    --code-removed-strong: #f3c0c5;
+    --code-removed-mark: #c8475a;
+    --code-error: #c8102e;
+    --code-warning: #a86f00;
+    --code-accent: #0a7c9a;
+    --code-thumb: #848daa80;
+}
+
+[data-theme="dark"] .code-pane {
+    --code-ground: #0a0c12; /* TEXT background */
+    --code-text: #c3cee3; /* TEXT */
+    --code-key: #f07178; /* YAML_SCALAR_KEY, DEFAULT_TAG */
+    --code-keyword: #c792ea; /* DEFAULT_KEYWORD, JSON.PROPERTY_KEY */
+    --code-string: #c3e88d; /* DEFAULT_STRING */
+    --code-literal: #f78c6c; /* DEFAULT_NUMBER, DEFAULT_CONSTANT, JSON.KEYWORD */
+    --code-symbol: #89ddff; /* DEFAULT_OPERATION_SIGN, DEFAULT_BRACES, YAML_SCALAR_VALUE */
+    --code-function: #82aaff; /* DEFAULT_FUNCTION_CALL, DEFAULT_PREDEFINED_SYMBOL */
+    --code-type: #ffcb6b; /* DEFAULT_CLASS_NAME, DEFAULT_ATTRIBUTE */
+    --code-comment: #717cb4; /* DEFAULT_LINE_COMMENT */
+    --code-link: #89ddf7; /* HYPERLINK_ATTRIBUTES */
+    --code-gutter: #6b868b; /* LINE_NUMBERS_COLOR, raised until the numbers reach the contrast of AA */
+    --code-gutter-active: #84ffff; /* SELECTED_INDENT_GUIDE */
+    --code-row: #12141c; /* CARET_ROW_COLOR */
+    --code-caret: #ffcc00; /* CARET_COLOR */
+    --code-selection: #3b3f51; /* SELECTION_BACKGROUND */
+    --code-match: #033e5d80; /* DEFAULT_HIGHLIGHTED_REFERENCE */
+    --code-found: #f8e71c; /* TEXT_SEARCH_RESULT_ATTRIBUTES */
+    --code-found-text: #202433;
+    --code-brace: #3b3f51; /* MATCHED_BRACE_ATTRIBUTES */
+    --code-panel: #101218; /* LOOKUP_COLOR */
+    --code-field: #06070a;
+    --code-border: #202433;
+    --code-control: #646b86;
+    --code-added: #14251d; /* DIFF_INSERTED, thinned to keep the syntax colours readable on it */
+    --code-added-strong: #264b33; /* DIFF_INSERTED */
+    --code-added-mark: #c3e88d; /* ADDED_LINES_COLOR */
+    --code-removed: #2a1318; /* DIFF_CONFLICT, thinned in the same way */
+    --code-removed-strong: #5a1f24;
+    --code-removed-mark: #f07178; /* DELETED_LINES_COLOR */
+    --code-error: #ff5370; /* ERRORS_ATTRIBUTES */
+    --code-warning: #ffcb6b; /* WARNING_ATTRIBUTES */
+    --code-accent: #84ffff; /* TAB_UNDERLINE */
+    --code-thumb: #84ffff50; /* ScrollBar.thumbColor */
+}
+
+.code-pane {
+    background: var(--code-ground);
+    color: var(--code-text);
+}

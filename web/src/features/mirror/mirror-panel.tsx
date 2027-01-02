@@ -10,9 +10,10 @@ import {Renewal} from "@/features/identity/renewal";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
+import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
-import {Callout, Empty, Failure, Pending, Refusal} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {Callout, CodeNote, Empty, Failure, Pending, Refusal} from "@/ui/notice";
+import {PageActions, PageSummary, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
@@ -22,7 +23,7 @@ import {OmissionList} from "./omission-list";
 import {RecoveryList} from "./recovery-list";
 
 type Mirror = Schema<"Mirror">;
-type Intent = "create" | "edit" | "delete" | "accept";
+type Intent = "create" | "edit" | "delete" | "accept" | "disable";
 
 export function MirrorPanel(): ReactElement {
     const {id, can} = useWorkspace();
@@ -66,7 +67,14 @@ export function MirrorPanel(): ReactElement {
                     values or assets and does not replace backups of the database.
                 </Empty>
             )}
-            {data !== null && <Overview mirror={data} manages={manages} stale={stale} onIntent={setIntent} />}
+            {data !== null && <Overview
+                mirror={data}
+                manages={manages}
+                stale={stale}
+                confirming={intent === "disable"}
+                onIntent={setIntent}
+                onCancel={close}
+            />}
             {data !== null && data.withheldEntries > 0 && <OmissionList />}
             {data !== null && recovers && <RecoveryList enabled={data.enabled} />}
             {intent === "create" && <MirrorForm mirror={undefined} onClose={close} />}
@@ -83,10 +91,13 @@ interface OverviewProps {
     readonly mirror: Mirror;
     readonly manages: boolean;
     readonly stale: boolean;
+    readonly confirming: boolean;
     readonly onIntent: (intent: Intent) => void;
+    readonly onCancel: () => void;
 }
 
-function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactElement {
+function Overview(props: OverviewProps): ReactElement {
+    const {mirror, manages, stale, confirming, onIntent, onCancel} = props;
     const {id} = useWorkspace();
     const client = useQueryClient();
     const announce = useToast();
@@ -126,28 +137,52 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
     });
 
     const actions: ReactNode = manages && (
-        <div className="flex flex-wrap gap-2">
-            <Button busy={test.isPending} onClick={() => test.mutate()}>Test</Button>
-            {mirror.enabled && (
-                <Button icon="restart" busy={sync.isPending} onClick={() => sync.mutate()}>Sync now</Button>
-            )}
-            <Button disabled={stale} onClick={() => onIntent("edit")}>Change</Button>
-            <Button
-                tone={mirror.enabled ? "plain" : "primary"}
-                disabled={stale}
-                busy={toggle.isPending}
-                onClick={() => toggle.mutate(!mirror.enabled)}
-            >
-                {mirror.enabled ? "Disable" : "Enable"}
-            </Button>
-            <Button tone="quiet" icon="remove" disabled={stale} onClick={() => onIntent("delete")}>Delete</Button>
-        </div>
+        <>
+            {mirror.enabled
+                ? (
+                    <Button tone="primary" icon="restart" busy={sync.isPending} onClick={() => sync.mutate()}>
+                        Sync now
+                    </Button>
+                )
+                : (
+                    <Button tone="primary" disabled={stale} busy={toggle.isPending} onClick={() => toggle.mutate(true)}>
+                        Enable
+                    </Button>
+                )}
+            <Menu trigger={<Button icon="more" aria-label="Mirror actions" busy={test.isPending} />}>
+                <Item onSelect={() => test.mutate()}>Test connection</Item>
+                <Item disabled={stale} onSelect={() => onIntent("edit")}>Change</Item>
+                {mirror.enabled && <Item disabled={stale} onSelect={() => onIntent("disable")}>Disable</Item>}
+                <Divider />
+                <Item danger icon="remove" disabled={stale} onSelect={() => onIntent("delete")}>Delete</Item>
+            </Menu>
+        </>
     );
 
     return (
-        <Section title="Repository" actions={actions}>
+        <Section title="Repository">
+            <PageActions>{actions}</PageActions>
+            <PageSummary>
+                <Status tone={stateTone(mirror.state)}>{stateLabel(mirror.state)}</Status>
+            </PageSummary>
             <p className="font-mono text-code break-all">{mirror.url}</p>
             <p className="mb-3 text-ink-mute">Branch {mirror.branch}</p>
+            {confirming && (
+                <Dialog open title="Disable the Git mirror?" onClose={onCancel}>
+                    <Form
+                        action="Disable mirror"
+                        busy={toggle.isPending}
+                        error={needsApproval(toggle.error) ? null : toggle.error}
+                        onSubmit={() => toggle.mutate(false, {onSettled: onCancel})}
+                        onCancel={onCancel}
+                    >
+                        <p>
+                            Published revisions stop being copied until you enable it again. The repository keeps what
+                            it already holds.
+                        </p>
+                    </Form>
+                </Dialog>
+            )}
             {needsApproval(toggle.error) && toggle.variables !== undefined ? (
                 <ProposeDialog
                     subject={{
@@ -175,7 +210,7 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
                                         ? "settled"
                                         : step.outcome === "failed" ? "failed" : "idle"}
                                 >
-                                    {step.outcome}
+                                    <span className="capitalize">{step.outcome}</span>
                                 </Status>
                                 {step.code !== undefined && (
                                     <span className="text-ink-soft">{step.message}</span>
@@ -246,35 +281,34 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
             {mirror.code !== undefined && mirror.state !== "credential_required" && (
                 <div className="mb-4 max-w-3xl">
                     <Callout tone="warning">
-                        {mirror.message}{" "}
-                        <span className="font-mono text-code">{mirror.code}</span>
+                        {mirror.message ?? "The last copy to the repository failed."}
+                        <CodeNote code={mirror.code} />
                     </Callout>
                 </div>
             )}
             <dl className="grid gap-4 border-y border-rule py-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Fact label="State"><Status tone={stateTone(mirror.state)}>{stateLabel(mirror.state)}</Status></Fact>
                 <Fact label="Revisions">{mirror.mirroredRevision} of {mirror.publishedRevision} mirrored</Fact>
-                <Fact label="Waiting">
-                    {mirror.pendingRevisions === 0
-                        ? "None"
-                        : `${mirror.pendingRevisions} revision${mirror.pendingRevisions === 1 ? "" : "s"}`}
-                </Fact>
-                <Fact label="Behind since">
-                    {mirror.behindSince === undefined ? "Not behind" : <Moment at={mirror.behindSince} />}
-                </Fact>
+                {mirror.pendingRevisions > 0 && (
+                    <Fact label="Waiting">
+                        {`${mirror.pendingRevisions} revision${mirror.pendingRevisions === 1 ? "" : "s"}`}
+                    </Fact>
+                )}
+                {mirror.behindSince !== undefined && (
+                    <Fact label="Behind since"><Moment at={mirror.behindSince} /></Fact>
+                )}
                 <Fact label="Last accepted">
                     {mirror.mirroredAt === undefined ? "Nothing yet" : <Moment at={mirror.mirroredAt} />}
                 </Fact>
-                <Fact label="Next attempt">
-                    {mirror.nextAttemptAt === undefined ? "None scheduled" : <Moment at={mirror.nextAttemptAt} />}
-                </Fact>
+                {mirror.nextAttemptAt !== undefined && (
+                    <Fact label="Next attempt"><Moment at={mirror.nextAttemptAt} /></Fact>
+                )}
                 <Fact label="Commit">
                     <span className="font-mono text-code">{mirror.commit?.slice(0, 12) ?? "None"}</span>
                 </Fact>
-                <Fact label="Withheld entries">
+                <Fact label="Excluded">
                     {mirror.withheldEntries === 0
                         ? "None"
-                        : <a href="#withheld" className="underline">{mirror.withheldEntries} withheld</a>}
+                        : <a href="#withheld" className="underline">{mirror.withheldEntries} entries</a>}
                 </Fact>
             </dl>
         </Section>

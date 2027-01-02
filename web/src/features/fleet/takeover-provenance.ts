@@ -3,10 +3,10 @@ import type {Schema} from "@/api/client";
 type Verification = Schema<"TakenVolume">["verification"];
 
 const VERIFICATIONS: Readonly<Record<Verification, string>> = {
-    pending: "Pending",
-    verified: "Verified",
-    unverified: "Unverified",
-    unavailable: "Unavailable",
+    pending: "Waiting for confirmation",
+    verified: "Confirmed",
+    unverified: "Not confirmed",
+    unavailable: "Cannot be confirmed",
 };
 
 /** How far the recorded provenance of a taken-over volume has been confirmed. */

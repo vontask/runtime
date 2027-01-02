@@ -1,141 +1,28 @@
-import {Link, Outlet, useMatches, useRouterState} from "@tanstack/react-router";
-import {Dialog as Primitive} from "radix-ui";
+import {Outlet, useMatches, useRouterState} from "@tanstack/react-router";
 import {useEffect, useRef, useState} from "react";
 import type {ReactElement} from "react";
 
-import {BrandLogo, BrandMark} from "@/features/branding/brand-image";
 import {useBranding} from "@/features/branding/branding";
 import {DraftBar} from "@/features/drafts/draft-bar";
-import {usePluginPageEntries} from "@/features/extensions/placement/plugin-slot";
-import {pointIcon} from "@/features/extensions/placement/placement-text";
 import {SafeModeBanner} from "@/features/extensions/safe-mode-banner";
 import {PreviewBar} from "@/features/extensions/theme/preview-bar";
-import {useUndecided, writeCount, type Undecided} from "@/features/loop/loop-use";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
+import {Shortcut} from "@/ui/menu";
 import {Empty} from "@/ui/notice";
+import {CrumbSlot} from "@/ui/page";
+import {PanelToggle, ResizeHandle, SideDrawer, SplitPane, usePanel, type PanelState} from "@/ui/split-pane";
 import {Glyph} from "@/ui/status";
 import {Tooltip} from "@/ui/tooltip";
 
 import {AccountMenu} from "./account-menu";
-import {AREAS} from "./areas";
+import {Breadcrumbs} from "./breadcrumbs";
 import {CommandPalette} from "./command-palette";
-import {EnvironmentTabs} from "./environment-tabs";
+import {EnvironmentSwitch} from "./environment-switch";
 import {ScopeTree} from "./scope-tree";
+import {SettingsFrame} from "./settings-frame";
+import {Sidebar} from "./sidebar";
 import {useWorkspace} from "./workspace";
-import {WorkspaceMenu} from "./workspace-menu";
-
-interface NavigationProps {
-    readonly wide?: boolean;
-    readonly onOpen?: () => void;
-}
-
-function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
-    const {slug, holds, tree} = useWorkspace();
-    const undecided: Undecided | undefined = useUndecided();
-    const pluginPages = usePluginPageEntries(tree.root?.scope.id);
-    const page: string = useRouterState({select: ({location}) => location.pathname.split("/")[2] ?? ""});
-
-    const shape: string = wide
-        ? "flex h-11 items-center gap-3 px-4"
-        : "relative flex h-[52px] min-h-11 flex-col items-center justify-center gap-1 text-tiny";
-
-    // In a short window the entries move closer together before they scroll. The page itself never grows.
-    return (
-        <nav aria-label="Workspace" className={wide ? "grid grid-cols-2" : "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]"}>
-            {AREAS.filter(area => (area.needs === undefined || holds(area.needs))
-                && (area.needsAny === undefined || area.needsAny.some(permission => holds(permission)))).map(area => (
-                <Link
-                    key={area.to}
-                    to={area.to}
-                    params={{workspace: slug}}
-                    search={previous => ({env: previous.env})}
-                    activeOptions={{exact: area.to === "/$workspace", includeSearch: false}}
-                    onClick={onOpen}
-                    className={`${shape} ${area.pages?.includes(page) === true ? "bg-rail-lift text-rail-ink" : "text-rail-mute"} -outline-offset-2 outline-rail-ink hover:text-rail-ink data-[status=active]:bg-rail-lift data-[status=active]:text-rail-ink ${area.label === "Settings" && !wide ? "mt-auto" : ""}`}
-                >
-                    <Icon name={area.icon} size={wide ? 16 : 18} />
-                    {area.label}
-                    {area.label === "Loop" && undecided !== undefined && undecided.count > 0 && (
-                        <CountBadge undecided={undecided} wide={wide} />
-                    )}
-                </Link>
-            ))}
-            {pluginPages.map(({placement, label}) => (
-                <Link
-                    key={`${placement.activation.id}:${placement.point.id}`}
-                    to="/$workspace/plugin-pages/$activationId/$pointId"
-                    params={{
-                        workspace: slug,
-                        activationId: placement.activation.id,
-                        pointId: placement.point.id,
-                    }}
-                    search={previous => ({env: previous.env})}
-                    onClick={onOpen}
-                    aria-label={`${label} (plugin ${placement.activation.manifest.name})`}
-                    className={`${shape} text-rail-mute -outline-offset-2 outline-rail-ink hover:text-rail-ink data-[status=active]:bg-rail-lift data-[status=active]:text-rail-ink`}
-                >
-                    <Icon name={pointIcon(placement.point.icon)} size={wide ? 16 : 18} />
-                    <span className="max-w-full truncate">{label}</span>
-                </Link>
-            ))}
-        </nav>
-    );
-}
-
-interface BadgeProps {
-    readonly undecided: Undecided;
-    readonly wide: boolean;
-}
-
-/** Counts what waits for a person, in words for anybody who does not see the number beside its icon. */
-function CountBadge({undecided, wide}: BadgeProps): ReactElement {
-    const count: string = writeCount(undecided);
-
-    return (
-        <span
-            className={`rounded-full bg-rail-ink px-1.5 text-tiny leading-4 font-semibold text-rail tabular-nums ${wide ? "ml-auto" : "absolute top-1 left-1/2 ml-1"}`}
-        >
-            <span aria-hidden>{count}</span>
-            <span className="sr-only">
-                {` ${count} ${undecided.count === 1 ? "change waits" : "changes wait"} for a decision`}
-            </span>
-        </span>
-    );
-}
-
-function Drawer(): ReactElement {
-    const [open, setDrawerOpen] = useState(false);
-    const {applicationName} = useBranding();
-
-    function close(): void {
-        setDrawerOpen(false);
-    }
-
-    return (
-        <Primitive.Root open={open} onOpenChange={setDrawerOpen}>
-            <Primitive.Trigger asChild>
-                <Button tone="quiet" icon="menu" aria-label="Open navigation" className="md:hidden" />
-            </Primitive.Trigger>
-            <Primitive.Portal>
-                <Primitive.Overlay className="fixed inset-0 z-40 bg-veil" />
-                <Primitive.Content
-                    aria-describedby={undefined}
-                    className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,88vw)] flex-col bg-ground shadow-float data-[state=open]:animate-slide"
-                >
-                    <Primitive.Title className="sr-only">Navigation</Primitive.Title>
-                    <div className="flex items-center gap-3 bg-rail px-4 py-3 text-rail-ink">
-                        <BrandMark />
-                        <span className="min-w-0 truncate font-semibold">{applicationName}</span>
-                    </div>
-                    <div className="bg-rail py-2 text-rail-ink"><Navigation wide onOpen={close} /></div>
-                    <div className="flex items-center justify-between py-2.5 pr-2.5"><WorkspaceMenu /></div>
-                    <ScopeTree onOpen={close} />
-                </Primitive.Content>
-            </Primitive.Portal>
-        </Primitive.Root>
-    );
-}
 
 function FeedStatus(): ReactElement {
     const {feed} = useWorkspace();
@@ -155,90 +42,194 @@ function FeedStatus(): ReactElement {
     );
 }
 
-export function Shell(): ReactElement {
-    const {tree} = useWorkspace();
-    const [palette, setPaletteOpen] = useState(false);
-    const layered: boolean = useMatches({select: matches => matches.some(match => match.staticData.environments)});
-    const pathname: string = useRouterState({select: state => state.location.pathname});
-    const sheet = useRef<HTMLElement>(null);
+interface KeyActions {
+    readonly onSearch: () => void;
+    readonly onSidebar: () => void;
+}
 
-    useEffect(() => {
-        sheet.current?.scrollTo({top: 0});
-    }, [pathname]);
-
+/** Shortcuts need a modifier, because one character would fire for people who dictate or press keys by accident. */
+function useShortcuts({onSearch, onSidebar}: KeyActions): void {
     useEffect(() => {
         function handle(event: KeyboardEvent): void {
-            // A shortcut of one character would fire for people who dictate or who press keys by accident.
-            if (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
+            if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) {
+                return;
+            }
+
+            const key: string = event.key.toLowerCase();
+
+            if (key === "k") {
                 event.preventDefault();
 
-                setPaletteOpen(true);
+                onSearch();
+            } else if (key === "b") {
+                event.preventDefault();
+
+                onSidebar();
             }
         }
 
         addEventListener("keydown", handle);
 
         return () => removeEventListener("keydown", handle);
-    }, []);
+    }, [onSearch, onSidebar]);
+}
+
+interface SearchProps {
+    readonly onOpen: () => void;
+}
+
+function SearchButton({onOpen}: SearchProps): ReactElement {
+    return (
+        <>
+            <button
+                type="button"
+                onClick={onOpen}
+                className="hidden h-7 w-48 items-center gap-2 rounded-sm bg-sunk px-2 text-ink-mute inset-ring inset-ring-rule transition-colors duration-100 hover:text-ink hover:inset-ring-line xl:flex"
+            >
+                <Icon name="search" size={14} />
+                Search
+                <span className="ml-auto flex"><Shortcut keys="Ctrl K" /></span>
+            </button>
+            <Button small tone="quiet" icon="search" aria-label="Search" onClick={onOpen} className="xl:hidden" />
+        </>
+    );
+}
+
+/** How long a page may take to load what its address points at, in milliseconds. */
+const ANCHOR_WAIT = 5_000;
+
+/** What shows that a person has taken over, so the page must not move any more. */
+const TAKEOVERS = ["wheel", "pointerdown", "keydown"] as const;
+
+/** Keeps the section that an address names in view while the lists above it and the section itself still load. */
+function followAnchor(sheet: HTMLElement, hash: string): () => void {
+    const observer = new MutationObserver(align);
+    const timer: number = window.setTimeout(stop, ANCHOR_WAIT);
+
+    function align(): void {
+        document.getElementById(hash)?.scrollIntoView();
+    }
+
+    function stop(): void {
+        observer.disconnect();
+
+        clearTimeout(timer);
+        TAKEOVERS.forEach(name => removeEventListener(name, stop));
+    }
+
+    sheet.scrollTo({top: 0});
+    observer.observe(sheet, {childList: true, subtree: true});
+
+    TAKEOVERS.forEach(name => addEventListener(name, stop, {passive: true}));
+
+    align();
+
+    return stop;
+}
+
+export function Shell(): ReactElement {
+    const {tree} = useWorkspace();
+    const [palette, setPaletteOpen] = useState(false);
+    const [slot, setCrumbSlot] = useState<HTMLElement | null>(null);
+    const pathname: string = useRouterState({select: state => state.location.pathname});
+    const hash: string = useRouterState({select: state => state.location.hash});
+    const [, , segment = "", , view] = pathname.split("/");
+    const layered: boolean = useMatches({select: matches => matches.some(match => match.staticData.environments)});
+    const settings: boolean = useMatches({select: matches => matches.some(match => match.staticData.settings)});
+    const applicable: boolean = useMatches({select: matches => matches.some(match => match.staticData.tree)});
+    const sidebar: PanelState = usePanel("sidebar", {initial: 208, minimum: 176, maximum: 320});
+    const applications: PanelState = usePanel("applications", {initial: 256, minimum: 192, maximum: 480});
+    const sheet = useRef<HTMLElement>(null);
+
+    // The configuration has a tree of files, and reaches the other applications through a switch above it.
+    const nested: boolean = applicable && view !== "configuration";
+
+    useShortcuts({onSearch: () => setPaletteOpen(true), onSidebar: sidebar.toggle});
+
+    useEffect(() => {
+        if (sheet.current === null) {
+            return;
+        }
+
+        if (hash === "") {
+            sheet.current.scrollTo({top: 0});
+
+            return;
+        }
+
+        return followAnchor(sheet.current, hash);
+    }, [pathname, hash]);
+
+    const page: ReactElement = (
+        <main
+            ref={sheet}
+            id="content"
+            tabIndex={-1}
+            className="relative min-h-0 flex-1 overflow-y-auto bg-sheet outline-none"
+        >
+            {tree.root === undefined && <Ungranted />}
+            {tree.root !== undefined && (settings
+                ? <SettingsFrame segment={segment}><Outlet /></SettingsFrame>
+                : <Outlet />)}
+        </main>
+    );
 
     return (
-        <div className="flex h-dvh flex-col bg-ground">
-            <SafeModeBanner />
-            <PreviewBar />
-            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[76px_minmax(13rem,17rem)_minmax(0,1fr)]">
-                <a
-                    href="#content"
-                    className="sr-only z-60 rounded-sm bg-raised px-3 py-2 shadow-float focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-                >
-                    Skip to content
-                </a>
-                <div className="hidden min-h-0 flex-col bg-rail pb-2 text-rail-ink md:flex">
-                    <span className="grid min-h-14 shrink-0 place-items-center px-1 py-2">
-                        <BrandLogo size="rail" />
-                    </span>
-                    <Navigation />
-                </div>
-                <aside aria-label="Applications" className="hidden min-h-0 flex-col md:flex">
-                    <div className="flex h-14 items-center"><WorkspaceMenu /></div>
-                    <ScopeTree />
-                </aside>
-                <div className="flex min-h-0 min-w-0 flex-col">
-                    <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 md:h-14 md:flex-nowrap">
-                        <div className="flex w-full items-center py-2 pl-2 md:hidden">
-                            <Drawer />
-                            <span className="min-w-0 flex-1"><WorkspaceMenu /></span>
-                            <Button
-                                tone="quiet"
-                                icon="search"
-                                aria-label="Search"
-                                onClick={() => setPaletteOpen(true)}
-                            />
-                            <FeedStatus />
-                            <AccountMenu />
-                        </div>
-                        {layered ? <EnvironmentTabs /> : <span />}
-                        <div className="hidden h-full shrink-0 items-center gap-1 pr-4 md:flex">
-                            <FeedStatus />
-                            <Button tone="quiet" icon="search" onClick={() => setPaletteOpen(true)}>
-                                Search
-                                <kbd className="ml-1 font-mono text-tiny text-ink-mute">Ctrl K</kbd>
-                            </Button>
-                            <AccountMenu />
-                        </div>
-                    </div>
-                    <main
-                        ref={sheet}
-                        id="content"
-                        tabIndex={-1}
-                        className="relative min-h-0 flex-1 overflow-y-auto border-t border-rule bg-sheet outline-none md:border-l"
+        <CrumbSlot value={slot}>
+            <div className="flex h-dvh flex-col bg-ground">
+                <SafeModeBanner />
+                <PreviewBar />
+                <div className="flex min-h-0 flex-1">
+                    <a
+                        href="#content"
+                        className="sr-only z-60 rounded-sm bg-raised px-3 py-2 shadow-float focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
                     >
-                        {tree.root === undefined ? <Ungranted /> : <Outlet />}
-                    </main>
-                    <DraftBar />
+                        Skip to content
+                    </a>
+                    <div
+                        className="hidden shrink-0 flex-col overflow-hidden md:flex"
+                        style={{width: sidebar.open ? `${sidebar.width}px` : "48px"}}
+                    >
+                        <Sidebar segment={segment} compact={!sidebar.open} />
+                    </div>
+                    <div className="hidden md:flex">
+                        {sidebar.open
+                            ? <ResizeHandle label="Resize sidebar" panel={sidebar} />
+                            : <span className="w-px bg-rule" />}
+                    </div>
+                    <SideDrawer label="Navigation" open={sidebar.drawn} onChange={sidebar.setDrawn}>
+                        <Sidebar segment={segment} onOpen={() => sidebar.setDrawn(false)} />
+                    </SideDrawer>
+                    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                        <header
+                            data-chrome
+                            className="flex h-11 shrink-0 items-center gap-1.5 border-b border-rule pr-2 pl-1.5"
+                        >
+                            <PanelToggle label="sidebar" icon="menu" panel={sidebar} />
+                            {nested && <PanelToggle label="applications" icon="tree" panel={applications} />}
+                            <Breadcrumbs segment={segment} compact={!sidebar.open} slot={setCrumbSlot} />
+                            <FeedStatus />
+                            {layered === true && <EnvironmentSwitch />}
+                            <SearchButton onOpen={() => setPaletteOpen(true)} />
+                            <AccountMenu />
+                        </header>
+                        {nested
+                            ? (
+                                <SplitPane
+                                    label="Applications"
+                                    panel={applications}
+                                    pane={<ScopeTree onOpen={() => applications.setDrawn(false)} />}
+                                >
+                                    {page}
+                                </SplitPane>
+                            )
+                            : page}
+                        <DraftBar />
+                    </div>
+                    <CommandPalette open={palette} onChange={setPaletteOpen} />
                 </div>
-                <CommandPalette open={palette} onChange={setPaletteOpen} />
             </div>
-        </div>
+        </CrumbSlot>
     );
 }
 
@@ -247,11 +238,12 @@ function Ungranted(): ReactElement {
     const {applicationName} = useBranding();
 
     return (
-        <div className="px-4 pt-7 sm:px-8">
+        <div className="px-4 pt-4 sm:px-6">
             <title>{`${name} · ${applicationName}`}</title>
+            <h1 className="sr-only">{name}</h1>
             <Empty title={`You have no access in ${name} yet`}>
-                You are a member of this workspace, but nobody has granted you a role. Ask an administrator for a grant
-                on the applications you work with.
+                You are a member of this workspace, but nobody has given you a role. Ask an administrator for access to
+                the applications you work with.
             </Empty>
         </div>
     );

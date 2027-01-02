@@ -203,7 +203,7 @@ func (agent *Agent) sample(ctx context.Context) {
 		cancel()
 
 		if err != nil && ctx.Err() == nil {
-			agent.logger.Warn("A provider could not measure its instances.", "provider", name, "error", err)
+			agent.logger.Warn("What an instance runs with could not measure its instances.", "provider", name, "error", err)
 		}
 
 		maps.Copy(samples, found)

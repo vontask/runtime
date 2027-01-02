@@ -541,7 +541,7 @@ func (task *errand) perform() error {
 	}
 
 	if task.provider == nil {
-		return fail(codeUnsupported, fmt.Errorf("this agent has no provider named %q", task.operation.Provider))
+		return fail(codeUnsupported, fmt.Errorf("this agent cannot run instances with %q", task.operation.Provider))
 	}
 
 	if err := task.screen(); err != nil {
@@ -586,7 +586,7 @@ func (task *errand) perform() error {
 	settled := task.item.settlement()
 
 	if settled.Provider != "" && settled.Provider != task.operation.Provider {
-		return fail(codeUnsupported, fmt.Errorf("the instance belongs to provider %q", settled.Provider))
+		return fail(codeUnsupported, fmt.Errorf("the instance runs with %q", settled.Provider))
 	}
 
 	if settled.Importing != "" && !endures(task.operation.Kind) {

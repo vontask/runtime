@@ -4,7 +4,7 @@ import type {ReactElement} from "react";
 import {policiesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Empty, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions} from "@/ui/page";
 
 import {AddPolicy} from "./add-policy";
 import {PolicyTable} from "./policy-table";
@@ -25,13 +25,10 @@ export function PolicyPanel(): ReactElement {
                 </Empty>
             )}
             {data !== undefined && data.length > 0 && (
-                <Section
-                    title="Policies"
-                    note="The closest policy of a kind decides, with every mandatory one above it."
-                    actions={create}
-                >
+                <>
+                    <PageActions>{create}</PageActions>
                     <PolicyTable policies={data} />
-                </Section>
+                </>
             )}
         </>
     );

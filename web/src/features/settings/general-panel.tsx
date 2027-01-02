@@ -7,10 +7,10 @@ import {api, unwrap} from "@/api/client";
 import {principalQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
+import {Input} from "@/ui/field";
 import {Refusal} from "@/ui/notice";
+import {SettingRow, SettingsSection} from "@/ui/settings-layout";
 import {useToast} from "@/ui/toast";
-
-import {IdentityFields} from "./identity-fields";
 
 export function GeneralPanel(): ReactElement {
     const {id, ...current} = useWorkspace();
@@ -42,20 +42,37 @@ export function GeneralPanel(): ReactElement {
 
     return (
         <form
-            className="grid max-w-md gap-4"
+            className="grid max-w-[56rem] gap-4"
             onSubmit={event => {
                 event.preventDefault();
 
                 mutation.mutate();
             }}
         >
-            <IdentityFields
-                name={name}
-                slug={slug}
-                hint="Used in addresses. Changing it breaks links people have saved."
-                onName={setWorkspaceName}
-                onSlug={setWorkspaceSlug}
-            />
+            <SettingsSection title="Workspace">
+                <SettingRow label={<label htmlFor="workspace-name">Name</label>}>
+                    <Input
+                        id="workspace-name"
+                        className="w-72 max-w-full"
+                        maxLength={100}
+                        value={name}
+                        onChange={event => setWorkspaceName(event.target.value)}
+                    />
+                </SettingRow>
+                <SettingRow
+                    label={<label htmlFor="workspace-slug">Slug</label>}
+                    note="Used in addresses. Changing it breaks links people have saved."
+                >
+                    <Input
+                        id="workspace-slug"
+                        code
+                        className="w-72 max-w-full"
+                        maxLength={63}
+                        value={slug}
+                        onChange={event => setWorkspaceSlug(event.target.value.toLowerCase())}
+                    />
+                </SettingRow>
+            </SettingsSection>
             <Refusal error={mutation.error} />
             <div>
                 <Button

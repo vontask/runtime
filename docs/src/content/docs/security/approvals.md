@@ -72,10 +72,10 @@ with a reason that lets the reviewer judge the change:
 runtime proposal submit "Raise the limits" --reason "Two outages this week ran out of memory" --ticket OPS-214
 ```
 
-In the dashboard, **Changes** lists the proposals that are open, with what each still needs.
+In the dashboard, **Changes**, then **Drafts and history**, lists the change requests that are open, with what each still needs.
 
 A reviewer needs the permission `proposal.review` everywhere the change applies. In the dashboard they see the
-difference and its effect on every application, and choose **Approve**. With the client they read the proposal first,
+difference and its effect on every application, and choose **Approve**. With the client they read the change request first,
 and then name the two digests that it shows:
 
 ```sh
@@ -84,14 +84,14 @@ runtime proposal approve <proposal-id> --content <digest> --impact <digest>
 ```
 
 The digests stand for exactly what was reviewed: the content of the change and its result in each application. If
-somebody edits the draft, or another publication alters the result, the approval no longer counts and the proposal needs
+somebody edits the draft, or another publication alters the result, the approval no longer counts and the change request needs
 a new one. An unrelated publication does not affect it. This is why an approval can be given early without becoming a
 blank cheque.
 
 An approval also stops counting when the reviewer leaves the workspace or loses the permission, or when the token they
 used is revoked.
 
-Once the proposal is approved, somebody with permission to publish runs `runtime proposal publish <proposal-id>`.
+Once the change request is approved, somebody with permission to publish runs `runtime proposal publish <proposal-id>`.
 Rejecting it reopens the draft for more work, and submitting it again begins a new round.
 
 ## Getting a deployment approved
@@ -115,7 +115,7 @@ somebody starts is a deployment like any other.
 
 Somebody with `file.write` can change a file on a machine without publishing anything. Where a publication or deployment
 policy applies, Runtime refuses this with `approval_required`, since it would otherwise be the easiest way around the
-policy. Edits made on the machine itself cannot be refused, and [Loop](/docs/runtime/loop) decides what happens to them.
+policy. Edits made on the machine itself cannot be refused, and [Live changes](/docs/runtime/loop) decides what happens to them.
 
 ## When it cannot wait
 

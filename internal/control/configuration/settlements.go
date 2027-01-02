@@ -303,7 +303,7 @@ func traceConversions(
 	}
 
 	for _, id := range taken {
-		report(protected[id], "secret_exists", "An unrelated secret of the same scope and environment has this name.")
+		report(protected[id], "secret_exists", "An unrelated secret of the same application, group, or workspace and environment has this name.")
 	}
 
 	return obstacles, nil

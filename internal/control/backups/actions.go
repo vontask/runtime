@@ -99,7 +99,7 @@ func (handler *Handler) createBackup(
 	}
 
 	if info.Agent == nil {
-		return nil, fault.Conflict("instance_unplaced", "The instance has not been placed on an agent yet.")
+		return nil, fault.Conflict("instance_unplaced", "The instance has not been placed on a machine yet.")
 	}
 
 	if err := handler.checkOpenBackups(ctx, workspace, instanceID); err != nil {

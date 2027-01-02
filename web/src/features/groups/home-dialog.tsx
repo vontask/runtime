@@ -8,10 +8,11 @@ import {moveAccessQuery} from "@/api/queries";
 import {useWorkspace, type Workspace} from "@/app/workspace";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {MoveImpact} from "@/features/scopes/move-impact";
-import {describePath} from "@/features/scopes/place-field";
+import {listChoices} from "@/features/scopes/place-field";
 import {Dialog, Form} from "@/ui/dialog";
-import {Field, Select} from "@/ui/field";
+import {Field} from "@/ui/field";
 import {Callout} from "@/ui/notice";
+import {Picker} from "@/ui/picker";
 import {useToast} from "@/ui/toast";
 
 import {GroupPreview} from "./group-preview";
@@ -54,7 +55,7 @@ export function HomeDialog({node, initial = "", onClose}: DialogProps): ReactEle
         onSuccess: async () => {
             await client.invalidateQueries({queryKey: [id]});
 
-            announce(`${scope.name} now lives in ${nameHome(chosen, root)}`);
+            announce(`${scope.name} now belongs to ${nameHome(chosen, root)}`);
 
             onClose();
         },
@@ -71,32 +72,31 @@ export function HomeDialog({node, initial = "", onClose}: DialogProps): ReactEle
     }
 
     return (
-        <Dialog open wide title={`Change the home of ${scope.name}`} onClose={onClose}>
+        <Dialog open wide title={`Move ${scope.name}`} onClose={onClose}>
             <Form
-                action="Change home"
+                action="Move"
                 busy={mutation.isPending}
                 blocked={home === "" || preview.data === undefined}
                 error={mutation.error}
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
             >
-                <Field label="New home" hint={`Lives in ${nameHome(parent, root)} now.`}>
+                <Field label="Move to" hint={`Belongs to ${nameHome(parent, root)} now.`}>
                     {links => (
-                        <Select {...links} autoFocus value={home} onChange={event => setHomeId(event.target.value)}>
-                            <option value="" disabled>Choose where it should live</option>
-                            {homes.map(item => (
-                                <option key={item.scope.id} value={item.scope.id}>
-                                    {item.scope.kind === "root" ? `${root} (workspace)` : describePath(item, root)}
-                                </option>
-                            ))}
-                        </Select>
+                        <Picker
+                            {...links}
+                            value={home === "" ? undefined : home}
+                            options={listChoices(homes, root)}
+                            placeholder="Choose a group"
+                            onChange={setHomeId}
+                        />
                     )}
                 </Field>
                 {chosen !== undefined && (
                     <>
                         <Callout tone="warning">
                             <span className="font-semibold">Settings change.</span> {scope.name}
-                            {scope.kind === "group" ? " and everything that lives in it" : ""} will use the settings
+                            {scope.kind === "group" ? " and everything that belongs to it" : ""} will use the settings
                             of {nameHome(chosen, root)} instead of those of {nameHome(parent, root)}. This publishes a
                             revision. Running instances keep their release until the next deployment.
                         </Callout>

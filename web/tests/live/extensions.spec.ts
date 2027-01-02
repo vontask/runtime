@@ -54,7 +54,7 @@ test("maintenance notes opens in a sandboxed frame and saves through the bridge"
     await expect(ada.getByRole("heading", {level: 1})).toBeVisible();
 
     await banner.getByRole("link", {name: "Extension settings"}).click();
-    await expect(ada.getByRole("heading", {level: 1, name: "Settings"})).toBeVisible();
+    await expect(ada.getByRole("heading", {level: 1, name: "Extension packages"})).toBeVisible();
     await expect(ada.getByRole("heading", {name: "Installed packages"})).toBeVisible();
     await expect(ada.getByRole("complementary", {name: "Safe mode"})).toBeVisible();
 });

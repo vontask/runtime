@@ -61,7 +61,7 @@ var messages = map[string]string{
 	codeForbidden:                            "The person who asked for the recovery no longer has the permissions that it needs.",
 	codeContent:                              "The repository lists this without its content. Add it to the draft by hand.",
 	codeArchived:                             "It was archived, so it is left out.",
-	codeDatastore:                            "Register the datastore in this workspace and bind it again.",
+	codeDatastore:                            "Register the database in this workspace and bind it again.",
 	codeDependency:                           "It needs something that is missing.",
 	codeRedirected:                           "The mirror has another address than the recovery. Create a new recovery.",
 	string(generated.MirrorForeignCommits):   "Somebody else added commits to the branch. Accept them, or choose another branch or repository.",

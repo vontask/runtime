@@ -7,7 +7,7 @@ import {POLICY_KINDS} from "./policy-text";
 
 type Change = Schema<"ProposalChange">;
 
-const HIDDEN_SCOPE = "a scope you cannot see";
+const HIDDEN_SCOPE = "a place you cannot see";
 
 /** Looks up names the reader can see. Each returns undefined for something hidden or already removed. */
 export interface Directory {
@@ -79,7 +79,7 @@ export function describeChange(change: Change, directory: Directory): string {
             const held: Schema<"Grant"> | undefined = findGrant(resourceId);
 
             return held === undefined
-                ? "Remove a grant"
+                ? "Remove someone's access"
                 : `Remove ${held.subject.name}'s ${nameRole(held.role, held.roleName)} access on `
                     + (nameScope(held.scopeId) ?? HIDDEN_SCOPE);
         }
@@ -102,7 +102,8 @@ export function describeChange(change: Change, directory: Directory): string {
         case "group_mapping.delete":
             return "Remove the access of an identity provider's group";
         case "scope.move":
-            return `Move ${nameScope(resourceId) ?? "a scope"} into ${nameContainer(parentId) ?? HIDDEN_SCOPE}`;
+            return `Move ${nameScope(resourceId) ?? "an application or group"} `
+                + `into ${nameContainer(parentId) ?? HIDDEN_SCOPE}`;
         case "scope.archive":
             return `Archive ${nameScope(resourceId) ?? HIDDEN_SCOPE}`;
         case "scope.restore":
@@ -129,7 +130,7 @@ export function describeChange(change: Change, directory: Directory): string {
             const held: Schema<"Grant"> | undefined = findGrant(resourceId);
 
             return held === undefined
-                ? "Change how a grant treats included instances"
+                ? "Change how someone's access treats included instances"
                 : `Change how ${held.subject.name}'s ${nameRole(held.role, held.roleName)} access on `
                     + `${nameScope(held.scopeId) ?? HIDDEN_SCOPE} treats included instances`;
         }

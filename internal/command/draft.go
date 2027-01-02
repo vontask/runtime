@@ -82,9 +82,9 @@ func (input *edit) bind(cmd *cobra.Command, kinds ...client.EntryKind) {
 	flags := cmd.Flags()
 
 	flags.StringVar(&input.env, "env", "", "apply to one environment only")
-	flags.BoolVar(&input.mandatory, "mandatory", false, "forbid more specific scopes from overriding")
-	flags.StringSliceVar(&input.include, "include", nil, "apply only beneath these scopes")
-	flags.StringSliceVar(&input.exclude, "exclude", nil, "skip these scopes")
+	flags.BoolVar(&input.mandatory, "mandatory", false, "forbid more specific applications and groups from overriding")
+	flags.StringSliceVar(&input.include, "include", nil, "apply only beneath these applications and groups")
+	flags.StringSliceVar(&input.exclude, "exclude", nil, "skip these applications and groups")
 
 	for _, kind := range kinds {
 		switch kind {
@@ -93,7 +93,7 @@ func (input *edit) bind(cmd *cobra.Command, kinds ...client.EntryKind) {
 			flags.BoolVar(&input.template, "template", false, "substitute ${name} variables")
 		case client.EntryKindPatch:
 			flags.BoolVar(&input.template, "template", false,
-				"substitute ${name} variables in the values (default as the patch it replaces)")
+				"substitute ${name} variables in the values (default as the override it replaces)")
 		case client.EntryKindVariable:
 			flags.StringVar(&input.value, "value", "", "public literal value, never a secret")
 			flags.StringVar(&input.secret, "secret", "", "secret name or ID to reference")
@@ -438,7 +438,7 @@ func (cli *console) summarise(result preview, progress bool) error {
 
 		if conflict.EntryID == nil {
 			line = fmt.Sprintf(
-				"Conflict: %s has another effect since a scope moved in revision %d", conflict.Path, conflict.Revision,
+				"Conflict: %s has another effect since an application or group moved in revision %d", conflict.Path, conflict.Revision,
 			)
 		}
 
@@ -776,7 +776,7 @@ func (cli *console) assignments() *cobra.Command {
 
 	file.Example = "  runtime draft set file \"Raise limits\" bukkit/practice config.yml -f config.yml"
 
-	patch := build(client.EntryKindPatch, "patch <draft> <scope> <path>", "Patch an inherited document.", 3)
+	patch := build(client.EntryKindPatch, "patch <draft> <scope> <path>", "Override an inherited document.", 3)
 
 	patch.Example = "  echo '{\"operations\":[{\"op\":\"set\",\"path\":[\"max\"],\"value\":50}]}' |\n" +
 		"    runtime draft set patch \"Raise limits\" bukkit/practice config.yml -f -"

@@ -26,8 +26,8 @@ const GROUPS: readonly Group[] = [
     {
         outcome: "unsupported",
         tone: "idle",
-        title: "Left out",
-        summary: ["left out", "left out"],
+        title: "Excluded",
+        summary: ["excluded", "excluded"],
         note: "Runtime has no equivalent for these parts, so they have no effect.",
     },
     {

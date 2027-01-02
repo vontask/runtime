@@ -40,6 +40,9 @@ These settings take effect at once and need no revision, so that you can react t
 runtime target scale storefront/web 3 --env production
 ```
 
+In the dashboard, **New instance** on the list of instances does the same, and can also create the application from a
+template first.
+
 A new instance starts with the release that is active in its environment. Fewer instances mean that the ones with the
 highest numbers are removed. **An instance that is removed takes its data with it.** Its files are kept on the machine
 for 30 days and its volumes until somebody deletes them, but a later instance starts empty.
@@ -48,7 +51,7 @@ for 30 days and its volumes until somebody deletes them, but a later instance st
 
 Runtime places an instance on an [agent](/docs/runtime/concepts/agents) that meets all of these conditions:
 
-- It reports to the server and is not cordoned, which means closed to new instances.
+- It reports to the server and is not paused for new instances.
 - It has every label that the target asks for.
 - Its provider can do everything that the workload needs.
 - It has enough memory and CPU that no other instance has reserved, and the fixed ports of the workload are free.
@@ -60,13 +63,13 @@ What counts is what the workload reserves in `resources`, not what applications 
 without reservations always fits, which can overload a machine. If no agent qualifies, the instance waits as `pending`,
 and `runtime capacity` says what is missing. Runtime never moves an instance to another machine by itself.
 
-## Wanted and observed state
+## Configured and running state
 
-Runtime records two things about every instance. The **desired** state is what you asked for: which release, and whether
-it should run. The **observed** state is what the agent last reported. They differ while something is in progress, and
+Runtime records two things about every instance. The **configured** state is what you asked for: which release, and whether
+it should run. The **running** state is what the agent last reported. They differ while something is in progress, and
 they stay different when something is wrong.
 
-| Observed state | Meaning |
+| Running state | Meaning |
 | --- | --- |
 | `pending` | No machine has been found yet |
 | `starting` | The application starts, or is waiting to be restarted after a crash |

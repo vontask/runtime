@@ -2,9 +2,17 @@ import type {Schema} from "@/api/client";
 import {assessAgent, assessInstance, needsAttention} from "@/features/fleet/condition";
 import type {StatusTone} from "@/ui/status";
 
+type Instance = Schema<"Instance">;
+
 export type ConcernSubject =
     | {readonly kind: "agent"; readonly agentId: string; readonly name: string}
-    | {readonly kind: "application"; readonly applicationId: string; readonly environmentId: string}
+    | {
+        readonly kind: "application";
+        readonly applicationId: string;
+        readonly environmentId: string;
+        /** The instances that are concerned, when the concern is about some of them. */
+        readonly instanceIds?: readonly string[];
+    }
     | {
         readonly kind: "deployment";
         readonly applicationId: string;
@@ -28,7 +36,7 @@ interface Evidence {
     /** Newest first. */
     readonly deployments: readonly Schema<"Deployment">[];
     readonly names: ReadonlyMap<string, string>;
-    /** Where Loop stopped by itself. */
+    /** Where live changes stopped by themselves. */
     readonly suspended: readonly Schema<"LoopTarget">[];
 }
 
@@ -67,11 +75,11 @@ function collectDemands({demands, names}: Evidence): readonly Concern[] {
     return demands.map(({applicationId, environmentId, instances, reasons}) => ({
         key: `demand/${applicationId}/${environmentId}`,
         tone: "warning",
-        title: `No agent can take ${count(instances, "instance")}`,
+        title: `No machine can take ${count(instances, "instance")}`,
         detail: reasons.length === 0
-            ? "No agent is enrolled."
+            ? "No machine has been added."
             : reasons.slice(0, 3)
-                .map(({agentId, message}) => `${names.get(agentId) ?? "An agent"}: ${message}`)
+                .map(({agentId, message}) => `${names.get(agentId) ?? "A machine"}: ${message}`)
                 .join(" "),
         subject: {kind: "application", applicationId, environmentId},
     }));
@@ -80,13 +88,13 @@ function collectDemands({demands, names}: Evidence): readonly Concern[] {
 /** Instances with the same problem in one place are one concern, so an outage does not bury everything else. */
 function collectInstances({instances, agents}: Evidence): readonly Concern[] {
     const silent = new Set(agents.filter(agent => agent.state !== "online").map(agent => agent.id));
-    const groups = new Map<string, {readonly concern: Concern; readonly names: string[]}>();
+    const groups = new Map<string, {readonly concern: Concern; readonly members: Instance[]}>();
 
     for (const instance of instances) {
-        const {applicationId, environmentId, agentId, observed, name} = instance;
+        const {applicationId, environmentId, agentId, observed} = instance;
         const {tone, label} = assessInstance(instance);
 
-        // A silent agent and unmet demand are already reported as their own concerns.
+        // A silent machine and unmet demand are already reported as their own concerns.
         const covered: boolean = observed.state === "pending"
             || (observed.state === "unknown" && agentId !== undefined && silent.has(agentId));
 
@@ -98,13 +106,13 @@ function collectInstances({instances, agents}: Evidence): readonly Concern[] {
         const group = groups.get(key);
 
         if (group !== undefined) {
-            group.names.push(name);
+            group.members.push(instance);
 
             continue;
         }
 
         groups.set(key, {
-            names: [name],
+            members: [instance],
             concern: {
                 key,
                 tone,
@@ -115,9 +123,15 @@ function collectInstances({instances, agents}: Evidence): readonly Concern[] {
         });
     }
 
-    return [...groups.values()].map(({concern, names}) => ({
+    return [...groups.values()].map(({concern, members}) => ({
         ...concern,
-        title: `${names.length === 1 ? names[0] : count(names.length, "instance")}: ${concern.title}`,
+        title: `${members.length === 1 ? members[0]?.name : count(members.length, "instance")}: ${concern.title}`,
+        subject: {
+            kind: "application",
+            applicationId: members[0]?.applicationId ?? "",
+            environmentId: members[0]?.environmentId ?? "",
+            instanceIds: members.map(({id}) => id),
+        },
     }));
 }
 
@@ -150,7 +164,7 @@ function collectSuspensions({suspended}: Evidence): readonly Concern[] {
     return suspended.map(({applicationId, environmentId, suspension}) => ({
         key: `suspension/${applicationId}/${environmentId}`,
         tone: "warning",
-        title: "Loop is suspended",
+        title: "Live changes are suspended",
         detail: suspension?.message,
         subject: {kind: "application", applicationId, environmentId},
     }));

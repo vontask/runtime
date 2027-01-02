@@ -43,16 +43,16 @@ export function LoopSummary({node, environmentId, live}: SummaryProps): ReactEle
     const {suspension, mode} = target;
 
     return (
-        <Section title="Live changes" note="How Loop treats files that change on running instances.">
+        <Section title="Live changes" note="What happens when someone edits files on running instances.">
             <dl className="border-t border-edge">
                 <SummaryRow label="When a file changes">
                     {suspension === undefined
                         ? <>{MODES[mode].label}. <span className="text-ink-soft">{MODES[mode].detail}</span></>
                         : (
                             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                                <Status tone="failed">Suspended. {suspension.message}</Status>
+                                <Status tone="failed">Paused. {suspension.message}</Status>
                                 {can("config.publish", {scopeId: scope.id, environmentId}) && (
-                                    <Button small onClick={() => setReleaseOpen(true)}>End suspension</Button>
+                                    <Button small onClick={() => setReleaseOpen(true)}>Resume</Button>
                                 )}
                             </span>
                         )}
@@ -63,7 +63,7 @@ export function LoopSummary({node, environmentId, live}: SummaryProps): ReactEle
                     </SummaryRow>
                 )}
                 <SummaryRow label="Undecided"><StateCounts target={target} /></SummaryRow>
-                <SummaryRow label="Agents"><Freshness target={target} /></SummaryRow>
+                <SummaryRow label="Machines"><Freshness target={target} /></SummaryRow>
             </dl>
             {releasing && <ReleaseDialog targets={[target]} onClose={() => setReleaseOpen(false)} />}
         </Section>

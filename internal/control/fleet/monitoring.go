@@ -491,7 +491,7 @@ func monitoringConcern(health generated.MonitoringHealth, usage generated.Usage)
 	case generated.MonitoringHealthUnreachable:
 		return concern(
 			generated.ConcernUnreachable, generated.Critical,
-			"The agent that holds the instance is not reporting, or its provider is unavailable.",
+			"The agent that holds the instance is not reporting, or what the instance runs with is unavailable.",
 		)
 	case generated.MonitoringHealthUnknown:
 		return concern(

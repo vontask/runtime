@@ -457,5 +457,5 @@ func chooseName(
 		}
 	}
 
-	return "", fault.Conflict("secret_exists", "Too many secrets of this scope already share this name.")
+	return "", fault.Conflict("secret_exists", "Too many secrets already share this name in this application, group, or workspace.")
 }

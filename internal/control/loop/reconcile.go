@@ -29,11 +29,11 @@ const (
 
 	lastDelay = time.Hour
 
-	extendedReason = "Live changes that policy does not let Loop publish by itself."
+	extendedReason = "Live changes that the policy does not let Runtime publish by itself."
 )
 
 // errClaim means that another server took the target over.
-var errClaim = errors.New("another server works on this Loop target")
+var errClaim = errors.New("another server works on this live change target")
 
 // claim is the right to reconcile one target until it expires.
 type claim struct {
@@ -763,7 +763,7 @@ func (handler *Handler) holdAll(ctx context.Context, claim claim, changes []chan
 			return err
 		}
 
-		if err := handler.retractDraft(ctx, tx, claim.target, "Loop was suspended."); err != nil {
+		if err := handler.retractDraft(ctx, tx, claim.target, "Live changes were suspended."); err != nil {
 			return err
 		}
 
@@ -773,7 +773,7 @@ func (handler *Handler) holdAll(ctx context.Context, claim claim, changes []chan
 			if change.State != generated.LoopObserved && change.State != generated.LoopWithheld {
 				moves = append(moves, move{change: change, verdict: verdict{
 					state: generated.LoopHeld, reason: "suspended",
-					message: "Loop is suspended for this application and environment.",
+					message: "Live changes are suspended for this application and environment.",
 				}})
 			}
 		}

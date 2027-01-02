@@ -80,7 +80,7 @@ that an egg rewrites at every start, and refuses a release that contains one.
   start it with half of them. Panel users are disconnected from its console and can return afterwards.
 - **To keep a server stopped, stop it in Runtime.** If you suspend it in the panel during a deployment, Runtime ends
   that suspension too, since the panel does not say who requested it.
-- **Files that panel users change** count as edits outside of Runtime. [Loop](/docs/runtime/loop) decides what happens
+- **Files that panel users change** count as edits outside of Runtime. [Live changes](/docs/runtime/loop) decides what happens
   to them.
 - **If the panel is down, no server can be started.** Running ones continue. Wings asks the panel before each start,
   which Runtime cannot avoid.

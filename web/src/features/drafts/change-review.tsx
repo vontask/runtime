@@ -44,8 +44,8 @@ export function ChangeReview({draftId, changes}: ReviewProps): ReactElement {
                             >
                                 <Icon name={open ? "down" : "right"} className="text-ink-mute" />
                                 <Icon name={KIND_ICONS[kind]} className="text-ink-mute" />
-                                <span className={`min-w-0 font-mono text-code font-semibold break-all ${change.delete ? "line-through" : ""}`}>
-                                    {kind === "workload" ? "How it runs" : path}
+                                <span className={`min-w-0 font-medium break-all ${change.delete ? "line-through" : ""}`}>
+                                    {kind === "workload" ? "Container and resources" : path}
                                 </span>
                                 <span className="shrink-0 text-ink-soft">{describeKind(change)}</span>
                             </button>
@@ -85,7 +85,7 @@ function Comparison({draftId, change}: ComparisonProps): ReactElement {
     if (change.delete) {
         return (
             <div className="grid gap-1.5">
-                <p className="text-ink-soft">Removes this from the scope. It held:</p>
+                <p className="text-ink-soft">Removes this. It held:</p>
                 {data !== undefined && <EntryContent entry={data} />}
             </div>
         );
@@ -148,10 +148,10 @@ function ReachChanges({before, after}: ReachProps): ReactElement | null {
 
     function describeScopes({include, exclude}: Reach): string {
         const chosen: readonly string[] = include.length > 0 ? include : exclude;
-        const names: string = chosen.map(id => findScope(id)?.scope.name ?? "a hidden scope").join(", ");
+        const names: string = chosen.map(id => findScope(id)?.scope.name ?? "a hidden place").join(", ");
 
         if (names === "") {
-            return "Everything below";
+            return "Everything inside";
         }
 
         return include.length > 0 ? `Only ${names}` : `All except ${names}`;
@@ -161,12 +161,12 @@ function ReachChanges({before, after}: ReachProps): ReactElement | null {
     const later: string = describeScopes(after);
 
     const lines: readonly string[] = [
-        ...(earlier === later || (earlier === undefined && later === "Everything below")
+        ...(earlier === later || (earlier === undefined && later === "Everything inside")
             ? []
             : [earlier === undefined ? `Applies to: ${later}` : `Applies to: ${earlier}, becomes ${later}`]),
         ...(after.mandatory === (before?.mandatory ?? false)
             ? []
-            : [after.mandatory ? "Becomes mandatory for everything below" : "Is no longer mandatory"]),
+            : [after.mandatory ? "Becomes mandatory for everything inside" : "Is no longer mandatory"]),
     ];
 
     if (lines.length === 0) {
@@ -187,13 +187,13 @@ function describeOperation({op, value}: Operation): string {
 /** Reads the difference between two patches by setting, so a reviewer does not have to compare two lists. */
 function PatchChanges({steps}: {readonly steps: readonly PatchStep[]}): ReactElement {
     if (steps.length === 0) {
-        return <p className="text-ink-soft">The patch sets the same values as before.</p>;
+        return <p className="text-ink-soft">The override sets the same values as before.</p>;
     }
 
     return (
         <ul aria-label="Settings that change" className="rounded-sm bg-sunk px-3 py-1.5">
             {steps.map(({key, path, before, after}) => (
-                <li key={key} className="flex flex-wrap items-baseline gap-x-2 py-1 font-mono text-code">
+                <li key={key} className="flex flex-wrap items-baseline gap-x-2 py-1">
                     <span className="font-semibold break-all">{path}</span>
                     {before !== undefined && (
                         <span className="break-all text-ink-mute line-through">
@@ -201,7 +201,7 @@ function PatchChanges({steps}: {readonly steps: readonly PatchStep[]}): ReactEle
                         </span>
                     )}
                     {after === undefined
-                        ? <span className="font-sans text-base text-ink-soft">no longer patched here</span>
+                        ? <span className="text-ink-soft">no longer overridden here</span>
                         : <span className="break-all">{describeOperation(after)}</span>}
                 </li>
             ))}
