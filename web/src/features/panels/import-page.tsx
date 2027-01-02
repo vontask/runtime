@@ -10,7 +10,7 @@ import {Button} from "@/ui/button";
 import {Select} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
-import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
+import {Callout, CodeNote, Failure, Pending, Refusal} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
@@ -158,8 +158,8 @@ export function PanelImportPage(): ReactElement {
             {plan.code !== undefined && (
                 <div className="mt-4 max-w-3xl">
                     <Callout tone="warning">
-                        <span className="font-mono text-code">{plan.code}</span>
-                        {plan.message !== undefined && <>: {plan.message}</>}
+                        {plan.message ?? "The import could not continue."}
+                        <CodeNote code={plan.code} />
                     </Callout>
                 </div>
             )}

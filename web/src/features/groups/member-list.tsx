@@ -70,10 +70,10 @@ export function MemberList({node}: {readonly node: ScopeNode}): ReactElement {
         },
         {
             key: "home",
-            label: "Lives in",
+            label: "Belongs to",
             render: ({home}) => (
                 <span className="text-ink-soft">
-                    {describeHome(home, root).replace("Lives in ", "").replace(/^a /, "A ")}
+                    {describeHome(home, root).replace("Belongs to ", "").replace(/^a /, "A ")}
                 </span>
             ),
             sort: ({home}) => home?.name,

@@ -11,7 +11,7 @@ import {Digest} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
 import {Choice, Field, Input} from "@/ui/field";
 import {formatExact, Moment} from "@/ui/moment";
-import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
+import {Callout, CodeNote, Failure, Pending, Refusal} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {SettingRow, SettingsSection} from "@/ui/settings-layout";
 import {Status} from "@/ui/status";
@@ -159,11 +159,12 @@ function VerificationResult({result}: {readonly result: Schema<"AuditVerificatio
                             ? `The first problem is at record ${problem.sequence.toLocaleString("en-AU")}`
                             : "The log failed its check"}
                     </p>
-                    <p>{problem.message} <code className="font-mono text-note">{problem.code}</code></p>
+                    <p>{problem.message}</p>
                     <p className="mt-1">
                         Keep the database as it is, and compare it with an export or a backup. Runtime does not repair a
                         broken log.
                     </p>
+                    <CodeNote code={problem.code} />
                 </Callout>
             )}
             <p className="text-ink-soft">

@@ -13,10 +13,10 @@ export function countNoun(count: number, noun: string): string {
 /** Names where something lives, which the reader may not be allowed to see. */
 export function describeHome(home: Schema<"ScopeReference"> | undefined, workspace: string): string {
     if (home === undefined) {
-        return "Lives in a group you cannot see";
+        return "Belongs to a group you cannot see";
     }
 
-    return `Lives in ${home.kind === "root" ? workspace : home.name}`;
+    return `Belongs to ${home.kind === "root" ? workspace : home.name}`;
 }
 
 export interface RuleNames {

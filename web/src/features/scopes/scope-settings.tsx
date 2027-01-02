@@ -66,7 +66,7 @@ function General({node, onIntend}: Omit<SettingsProps, "page">): ReactElement {
                     <span className="break-all">{name}</span>
                     {manageable && <Button small onClick={() => onIntend({kind: "edit", node})}>Rename</Button>}
                 </SettingRow>
-                <SettingRow label="Lives in" note="Settings are inherited from here.">
+                <SettingRow label="Belongs to" note="Settings are inherited from here.">
                     <span>{parent === undefined || parent.kind === "root" ? workspaceName : parent.name}</span>
                     {manageable && <Button small onClick={() => onIntend({kind: "home", node})}>Move</Button>}
                 </SettingRow>

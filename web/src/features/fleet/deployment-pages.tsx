@@ -23,7 +23,7 @@ import {Button} from "@/ui/button";
 import {Select} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment, formatExact, formatSpan, useClock} from "@/ui/moment";
-import {Callout, Failure, Pending} from "@/ui/notice";
+import {Callout, CodeNote, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Picker, type PickerOption} from "@/ui/picker";
 import {Status} from "@/ui/status";
@@ -122,7 +122,8 @@ export function DeploymentPage(): ReactElement {
     const {id, slug, can, findScope, findEnvironment} = useWorkspace();
     const {deploymentId = ""} = useParams({strict: false});
     const {data, error, refetch} = useQuery(deploymentQuery(id, deploymentId));
-    const [returning, setReturnOpen] = useState(false);
+    /** The release that the open dialog proposes. */
+    const [proposed, setProposedRelease] = useState<string>();
     const now: number = useClock(1000);
     const [cancelling, setCancelOpen] = useState(false);
 
@@ -186,7 +187,12 @@ export function DeploymentPage(): ReactElement {
                         </Button>
                     )}
                     {!live && previousReleaseId !== undefined && previousReleaseId !== releaseId && (
-                        <Button icon="revert" onClick={() => setReturnOpen(true)}>Roll back</Button>
+                        <Button icon="revert" onClick={() => setProposedRelease(previousReleaseId)}>Roll back</Button>
+                    )}
+                    {state === "failed" && !restart && node !== undefined && environment !== undefined && (
+                        <Button tone="primary" icon="deployment" onClick={() => setProposedRelease(releaseId)}>
+                            Deploy again
+                        </Button>
                     )}
                 </>
             )}
@@ -216,7 +222,7 @@ export function DeploymentPage(): ReactElement {
             )}
             {data.message !== undefined && data.message !== "" && state !== "awaiting_approval" && (
                 <div className="mt-3">
-                    <Callout tone={state === "failed" ? "warning" : "neutral"}>{data.message}</Callout>
+                    <Callout tone={state === "failed" ? "failed" : "neutral"}>{data.message}</Callout>
                 </div>
             )}
             {state === "awaiting_approval" && <DeploymentApproval deployment={data} />}
@@ -241,6 +247,7 @@ export function DeploymentPage(): ReactElement {
                             kind={data.kind}
                             step={step}
                             name={names.get(step.instanceId)}
+                            place={{scopeId: applicationId, environmentId}}
                         />
                     ))}
                 </ol>
@@ -249,12 +256,12 @@ export function DeploymentPage(): ReactElement {
             {cancelling && (
                 <CancelDialog deployment={data} onClose={() => setCancelOpen(false)} />
             )}
-            {returning && node !== undefined && environment !== undefined && previousReleaseId !== undefined && (
+            {proposed !== undefined && node !== undefined && environment !== undefined && (
                 <DeployDialog
                     node={node}
                     environment={environment}
-                    releaseId={previousReleaseId}
-                    onClose={() => setReturnOpen(false)}
+                    releaseId={proposed}
+                    onClose={() => setProposedRelease(undefined)}
                 />
             )}
         </Page>
@@ -306,10 +313,11 @@ interface StepProps {
     readonly kind: Schema<"DeploymentKind">;
     readonly step: Schema<"DeploymentStep">;
     readonly name: string | undefined;
+    readonly place: {readonly scopeId: string; readonly environmentId: string};
 }
 
-function DeploymentStep({kind, step, name}: StepProps): ReactElement {
-    const {id, slug} = useWorkspace();
+function DeploymentStep({kind, step, name, place}: StepProps): ReactElement {
+    const {id, slug, can} = useWorkspace();
     const {operationId, state, message, instanceId} = step;
     const {tone, label} = assessDeployment({kind, state, cancelling: false});
     const [expanded, setExpansion] = useState<boolean>();
@@ -335,6 +343,16 @@ function DeploymentStep({kind, step, name}: StepProps): ReactElement {
                         {name ?? "Removed or not visible"}
                     </Link>
                 </span>
+                {state === "failed" && name !== undefined && can("console.read", {...place, instanceId}) && (
+                    <Link
+                        to="/$workspace/instances/$instanceId/$view"
+                        params={{workspace: slug, instanceId, view: "console"}}
+                        search={previous => ({env: previous.env})}
+                        className="text-note text-ink-soft underline decoration-edge underline-offset-3 hover:text-ink"
+                    >
+                        Open console
+                    </Link>
+                )}
                 {operationId !== undefined && (
                     <>
                         <Link
@@ -386,7 +404,7 @@ const OUTCOMES: Readonly<Record<Schema<"OperationAttempt">["state"], string>> = 
 };
 
 /** What the agent recorded about an attempt whose result came too late, or never. */
-function describeEvidence({phase, status, code}: Schema<"AttemptEvidence">): string {
+function describeEvidence({phase, status}: Schema<"AttemptEvidence">): string {
     if (phase === "announced") {
         return "The machine began to change the instance and has not reported how that ended.";
     }
@@ -397,7 +415,7 @@ function describeEvidence({phase, status, code}: Schema<"AttemptEvidence">): str
         case "cancelled":
             return "The machine gave up before it changed the instance.";
         default:
-            return `The machine recorded a failure after losing contact${code === undefined ? "" : ` (${code})`}.`;
+            return "The machine recorded a failure after losing contact.";
     }
 }
 
@@ -468,9 +486,9 @@ export function OperationPage(): ReactElement {
             </div>
             {(data.message !== undefined && data.message !== "") && (
                 <div className="mt-3">
-                    <Callout tone={state === "failed" ? "warning" : "neutral"}>
+                    <Callout tone={state === "failed" ? "failed" : "neutral"}>
                         {data.message}
-                        {data.code !== undefined && <code className="ml-2 font-mono text-note">{data.code}</code>}
+                        {data.code !== undefined && <CodeNote code={data.code} />}
                     </Callout>
                 </div>
             )}
@@ -590,6 +608,9 @@ export function OperationPage(): ReactElement {
                                         <span className="text-ink-mute">
                                             Reported <Moment at={attempt.evidence.receivedAt} />.
                                         </span>
+                                        {attempt.evidence.status === "failed"
+                                            && attempt.evidence.code !== undefined
+                                            && <CodeNote code={attempt.evidence.code} />}
                                     </span>
                                 )}
                             </li>

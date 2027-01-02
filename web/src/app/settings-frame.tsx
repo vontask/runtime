@@ -23,9 +23,10 @@ export function SettingsFrame({segment, children}: FrameProps): ReactElement {
             label="Settings pages"
             groups={listSettings(workspace).map(({label, topics}) => ({
                 label,
-                items: topics.map(({key, label: text, to}) => ({
+                items: topics.map(({key, label: text, note, to}) => ({
                     key,
                     label: text,
+                    note,
                     selected: key === current,
                     link: to === undefined
                         ? {to: "/$workspace/settings/$section", params: {workspace: workspace.slug, section: key}}

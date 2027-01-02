@@ -188,7 +188,7 @@ const MIRROR_REASONS: Readonly<Record<string, string>> = {
     mirror_changed: "the mirror has another address now",
     content_withheld: "the repository does not hold the content",
     archived: "the item was archived",
-    datastore_required: "a datastore has to be registered",
+    datastore_required: "a database has to be registered",
     dependency_missing: "something it needs is missing",
 };
 

@@ -55,7 +55,7 @@ export function HomeDialog({node, initial = "", onClose}: DialogProps): ReactEle
         onSuccess: async () => {
             await client.invalidateQueries({queryKey: [id]});
 
-            announce(`${scope.name} now lives in ${nameHome(chosen, root)}`);
+            announce(`${scope.name} now belongs to ${nameHome(chosen, root)}`);
 
             onClose();
         },
@@ -81,13 +81,13 @@ export function HomeDialog({node, initial = "", onClose}: DialogProps): ReactEle
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
             >
-                <Field label="Move to" hint={`Lives in ${nameHome(parent, root)} now.`}>
+                <Field label="Move to" hint={`Belongs to ${nameHome(parent, root)} now.`}>
                     {links => (
                         <Picker
                             {...links}
                             value={home === "" ? undefined : home}
                             options={listChoices(homes, root)}
-                            placeholder="Choose where it should live"
+                            placeholder="Choose a group"
                             onChange={setHomeId}
                         />
                     )}
@@ -96,7 +96,7 @@ export function HomeDialog({node, initial = "", onClose}: DialogProps): ReactEle
                     <>
                         <Callout tone="warning">
                             <span className="font-semibold">Settings change.</span> {scope.name}
-                            {scope.kind === "group" ? " and everything that lives in it" : ""} will use the settings
+                            {scope.kind === "group" ? " and everything that belongs to it" : ""} will use the settings
                             of {nameHome(chosen, root)} instead of those of {nameHome(parent, root)}. This publishes a
                             revision. Running instances keep their release until the next deployment.
                         </Callout>

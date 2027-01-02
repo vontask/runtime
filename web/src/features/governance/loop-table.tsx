@@ -60,7 +60,7 @@ export function writeSetting(name: SettingName, settings: Settings): string {
         case "representation":
             return settings.representation === "file" ? "The whole file" : "Only the changed keys";
         case "assets":
-            return settings.assets === true ? "Included" : "Left out";
+            return settings.assets === true ? "Included" : "Excluded";
         case "settleSeconds":
             return `Used after ${countNoun(settleSeconds ?? 0, "second")} without a change`;
         case "volatile":

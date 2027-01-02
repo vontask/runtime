@@ -269,9 +269,10 @@ function Deviations({instance: {deviation, unenforced}}: {readonly instance: Ins
                     >
                         an operation
                     </Link>{" "}
-                    without contact, after Runtime had {deviation.state === "failed" ? "given it up" : "cancelled it"}.
-                    The instance therefore runs <ReleaseName releaseId={deviation.releaseId} /> instead of the
-                    configured release. Deploy the release that you want in order to settle this.
+                    while it was disconnected, after Runtime had{" "}
+                    {deviation.state === "failed" ? "recorded it as failed" : "cancelled it"}. The
+                    instance therefore runs <ReleaseName releaseId={deviation.releaseId} /> instead of the configured
+                    release. Deploy the release that you want in order to settle this.
                 </Callout>
             )}
             {unenforced !== undefined && (

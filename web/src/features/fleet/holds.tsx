@@ -7,6 +7,7 @@ import {holdsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
+import {DateField} from "@/ui/date-field";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
 import {Moment} from "@/ui/moment";
@@ -183,12 +184,7 @@ export function HoldDialog({target, activeHolds, onClose}: DialogProps): ReactEl
                 </Field>
                 <Field label="Expires (optional)" error={expiryValid ? undefined : "Choose a valid time."}>
                     {links => (
-                        <Input
-                            {...links}
-                            type="datetime-local"
-                            value={expires}
-                            onChange={event => setExpires(event.target.value)}
-                        />
+                        <DateField {...links} mode="moment" optional value={expires} onChange={setExpires} />
                     )}
                 </Field>
             </Form>

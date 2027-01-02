@@ -31,7 +31,7 @@ test("lists the sections of the current area, and marks the page", async ({page}
     await sidebar.getByRole("link", {name: "Applications"}).click();
     await page.waitForURL("**/scopes/**/state");
 
-    await expect(sidebar.locator("[aria-current=page]")).toHaveText("Configuration");
+    await expect(sidebar.locator("[aria-current=page]")).toHaveText("All applications");
     await expect(page.getByRole("tree", {name: "Applications"})).toBeVisible();
 
     await page.goBack();
@@ -153,6 +153,20 @@ test.describe("in a narrow window", () => {
 
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL(/activity/);
+    });
+
+    test("puts the pages of an application into a menu where the tabs do not fit", async ({page}) => {
+        await visit(page, north);
+
+        const pages = page.getByRole("navigation", {name: "Northreach pages"});
+
+        await expect(pages.getByRole("link")).toHaveCount(0);
+        await pages.getByRole("button", {name: /^Overview/}).click();
+        await capture(page, "narrow-pages");
+        await page.getByRole("menuitem", {name: "Settings"}).click();
+
+        await expect(page).toHaveURL(/settings/);
+        await expect(pages.getByRole("button", {name: /^Settings/})).toBeVisible();
     });
 });
 

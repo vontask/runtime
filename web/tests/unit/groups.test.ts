@@ -147,9 +147,9 @@ it("counts access to one instance as holding a permission, but not for its appli
 
 describe("texts", () => {
     it("say where something lives, even when that is hidden", () => {
-        expect(describeHome(GAMES, "Tidewater")).toBe("Lives in Games");
-        expect(describeHome({...GAMES, kind: "root"}, "Tidewater")).toBe("Lives in Tidewater");
-        expect(describeHome(undefined, "Tidewater")).toBe("Lives in a group you cannot see");
+        expect(describeHome(GAMES, "Tidewater")).toBe("Belongs to Games");
+        expect(describeHome({...GAMES, kind: "root"}, "Tidewater")).toBe("Belongs to Tidewater");
+        expect(describeHome(undefined, "Tidewater")).toBe("Belongs to a group you cannot see");
     });
 
     it("read a rule as one sentence", () => {

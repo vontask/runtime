@@ -45,14 +45,6 @@ export function ListPage(): ReactElement {
     const actions: ReactElement | false = holds("config.write") && (
         <>
             <Link
-                to="/$workspace/templates/new"
-                params={{workspace: slug}}
-                search={previous => ({env: previous.env})}
-                className={buttonClass("primary")}
-            >
-                New template
-            </Link>
-            <Link
                 to="/$workspace/templates/import"
                 params={{workspace: slug}}
                 search={previous => ({env: previous.env})}
@@ -60,6 +52,15 @@ export function ListPage(): ReactElement {
             >
                 <Icon name="download" />
                 Import an Egg
+            </Link>
+            <Link
+                to="/$workspace/templates/new"
+                params={{workspace: slug}}
+                search={previous => ({env: previous.env})}
+                className={buttonClass("primary")}
+            >
+                <Icon name="add" />
+                New template
             </Link>
         </>
     );
@@ -108,7 +109,7 @@ export function ListPage(): ReactElement {
                                     },
                                     {
                                         key: "place",
-                                        label: "Lives in",
+                                        label: "Belongs to",
                                         render: template => <ScopeLink scopeId={template.scopeId} />,
                                     },
                                     {

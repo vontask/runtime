@@ -54,9 +54,9 @@ defines this structure, and the sidebar, breadcrumbs, and command palette all re
 | --- | --- | --- |
 | Overview | | `/` |
 | Instances | All instances, Monitoring, Bulk actions, Retained data | `instances`, `instances/new`, `monitoring`, `bulk-operations`, `retained-data` |
-| Applications | Configuration, Templates, Secrets, Assets | `applications`, `scopes/…`, `templates`, `secrets`, `assets` |
+| Applications | All applications, Templates, Secrets, Assets | `applications`, `scopes/…`, `templates`, `secrets`, `assets` |
 | Changes | Drafts and history, Live changes | `changes`, `drafts/…`, `proposals/…`, `revisions/…`, `loop` |
-| Deployments | Deployments, Workflows | `deployments`, `operations/…`, `releases/…`, `workflows`, `workflow-runs/…` |
+| Deployments | All deployments, Workflows | `deployments`, `operations/…`, `releases/…`, `workflows`, `workflow-runs/…` |
 | Infrastructure | Machines, Databases, Backups, Transfers | `agents`, `datastores`, `backups`, `transfers` |
 | Activity | | `activity` |
 | Settings | Grouped pages, listed below | `settings/…`, `access`, `panels`, `extensions`, `policies/…`, `updates/…` |
@@ -149,7 +149,7 @@ permission keys don't change. Where a term is Runtime's own, introduce it once o
 | Bulk operation | Bulk action | |
 | Data kept after removal | Retained data | |
 | Takeover | Use data from a removed instance | |
-| Home, included in | Lives in, also in | |
+| Home, included in | Belongs to, also in | |
 | Administrative hold | Hold | |
 | Proposal | Change request | Draft → change request → published revision |
 | Release | Release | The exact files and settings built for deployment. Explain it once per page |
@@ -242,10 +242,12 @@ All of these are in `web/src/ui`. Extend one before writing another.
 | Need | Use |
 | --- | --- |
 | One main action, other actions, a toolbar action, something destructive | `Button` with `primary`, `plain`, `quiet`, `danger`. At most one `primary` per page or dialog |
+| An action that is not possible at the moment | `Button` with `reason`, and `Item` with `disabled` and `note` |
 | An icon without a label | `Button` with `icon` and `aria-label`. Its tooltip comes from the label |
 | Actions of one thing | `Menu` on a “more” button, and the same items in `ContextMenu` |
 | A short list of fixed options | `Choice` for up to four, and `Select` for more |
 | Choosing among many, such as instances or applications | `Picker`, which can be searched |
+| A day, a time of day, or both | `DateField`, never a native field, whose calendar ignores the theme |
 | On or off, effective at once | `Switch` |
 | On or off, saved with a form | `Checkbox` |
 | The main action of a settings panel | `PageActions`, which places it beside the title of the page |
@@ -253,13 +255,14 @@ All of these are in `web/src/ui`. Extend one before writing another.
 | Any list with columns | `DataTable`, with sorting and selection. `Ledger` for static rows with custom cells |
 | Actions for selected rows | `SelectionBar` |
 | A hierarchy | `TreeRow` inside an element with the role `tree` |
-| Pages of one subject | `ViewTabs`, up to six. Beyond that, `SettingsLayout` |
+| Pages of one subject | `ViewTabs`, up to six, which become a menu where they do not fit. Beyond that, `SettingsLayout` |
 | Settings of any level | `SettingsLayout` with `SettingsSection` and `SettingRow` |
 | Two areas side by side | `SplitPane` |
 | A decision or a form of a few fields | `Dialog` with `Form` |
 | Details of a row without leaving the list | `Popover` for a glance, or a `SplitPane` for work |
 | A result of an action | `useToast`. A failure also stays beside its control, in `Refusal` |
-| A condition that affects the page | `Callout` |
+| A condition that affects the page | `Callout`, with the tone `failed` for the reason of a failure |
+| The code of an error | `CodeNote`, below a sentence that explains it |
 | Nothing to show, loading, or failed | `Empty`, `Pending`, `Failure` |
 | State | `Status` with a word, or `Glyph` where the word is next to it |
 | A value that is configured and running | `Pair` |
@@ -339,8 +342,8 @@ continuously. Reduced motion removes all of it.
 - **Bulk actions.** List the instances, name those that will be refused, and show the list again if it changed. Report a
   result for each.
 - **Broken configuration.** List every reason, and show only what is set here. Never leave a stale result on screen.
-- **Applications in several groups.** Something lives in one place and can also be in other groups. Show that with the link
-  symbol and “Lives in”. Dragging asks whether to move it or add it.
+- **Applications in several groups.** Something belongs to one place and can also be in other groups. Show that with the link
+  symbol and “Belongs to”. Dragging asks whether to move it or add it.
 - **Console.** It fills the window and follows new output until someone scrolls or selects, then offers the way back. Draw
   only visible rows, show gaps where they are, and never store commands.
 - **Imported and quoted content.** Text from an Egg, an application, or a plugin is shown as text and attributed.

@@ -1,4 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
+import {useNavigate, useSearch} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -31,10 +32,13 @@ function describeSummary({covered, instances, inProgress, failed}: Schema<"Backu
 }
 
 export function BackupsPage(): ReactElement {
-    const {id, can, tree} = useWorkspace();
+    const {id, slug, can, tree} = useWorkspace();
     const [view, setView] = useState<View>("backups");
     const [dialog, setDialog] = useState<"create" | "import" | "policy">();
     const [actionError, setActionError] = useState<unknown>(undefined);
+    /** The one instance whose backups are listed, which links from its page set. */
+    const instanceId: string | undefined = useSearch({strict: false, select: search => search.item});
+    const navigate = useNavigate();
     const summary = useQuery(backupSummaryQuery(id));
     const instances = useQuery(instancesQuery(id));
     const restores = useQuery(restoresQuery(id));
@@ -55,7 +59,7 @@ export function BackupsPage(): ReactElement {
         <Page
             fill={view === "backups"}
             title="Backups"
-            summary={summary.data !== undefined && describeSummary(summary.data)}
+            summary={summary.data !== undefined && instanceId === undefined && describeSummary(summary.data)}
             actions={(
                 <>
                     {view === "backups" && creatable && (
@@ -79,7 +83,17 @@ export function BackupsPage(): ReactElement {
                 <Choice label="Show" value={view} options={views} onChange={setView} />
             </div>
             <Refusal error={actionError} />
-            {view === "backups" && <BackupList names={names} />}
+            {view === "backups" && (
+                <BackupList
+                    names={names}
+                    instanceId={instanceId}
+                    onWiden={() => void navigate({
+                        to: "/$workspace/backups",
+                        params: {workspace: slug},
+                        search: previous => ({env: previous.env}),
+                    })}
+                />
+            )}
             {view === "restores" && <RestoreSection names={names} onError={setActionError} />}
             {view === "policies" && <PolicyList instances={instances.data ?? []} />}
             {view === "batches" && <BatchList />}

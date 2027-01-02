@@ -12,7 +12,7 @@ import {Copy} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
 import {Select} from "@/ui/field";
 import {Cell, Ledger, More} from "@/ui/ledger";
-import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
+import {Callout, CodeNote, Failure, Pending, Refusal} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Status, type StatusTone} from "@/ui/status";
 import {useToast} from "@/ui/toast";
@@ -161,8 +161,8 @@ export function RecoveryPage(): ReactElement {
             {recovery.code !== undefined && (
                 <div className="mt-4 max-w-3xl">
                     <Callout tone="warning">
-                        <span className="font-mono text-code">{recovery.code}</span>
-                        {recovery.message !== undefined && <>: {recovery.message}</>}
+                        {recovery.message ?? "The recovery could not continue."}
+                        <CodeNote code={recovery.code} />
                     </Callout>
                 </div>
             )}
@@ -209,8 +209,8 @@ export function RecoveryPage(): ReactElement {
                         onCancel={() => setSkipping(false)}
                     >
                         <p>
-                            Every entry that needs a missing secret or asset is left out of the draft. The draft may not
-                            be valid until somebody completes it.
+                            Every entry that needs a missing secret or asset is excluded from the draft. The draft may
+                            not be valid until somebody completes it.
                         </p>
                     </Form>
                 </Dialog>

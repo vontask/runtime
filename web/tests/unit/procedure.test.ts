@@ -239,5 +239,5 @@ it("uses explicit procedure markers in preference to stages", () => {
     expect(describeProcedureEvent({name: "upgrade", phase: "succeeded"})).toBe("upgrade procedure completed");
 
     expect(describeProcedureEvent({name: "install", phase: "failed", code: "install_failed"}))
-        .toBe("install procedure failed with install_failed");
+        .toBe("install procedure failed because it reported an error");
 });

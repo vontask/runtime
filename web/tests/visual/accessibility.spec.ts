@@ -480,7 +480,7 @@ test("reads and opens included entries from the keyboard, one level at a time", 
     await page.goto(`${base}/scopes/${winter.id}/state`);
 
     const tree = page.getByRole("tree", {name: "Applications"});
-    const included = tree.getByRole("treeitem", {name: "Survival. Lives in Game servers"});
+    const included = tree.getByRole("treeitem", {name: "Survival. Belongs to Game servers"});
 
     await expect(included).toHaveAttribute("aria-expanded", "false");
     await tabTo(page, tree.getByRole("treeitem", {name: "Winter event"}));

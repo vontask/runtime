@@ -58,7 +58,7 @@ export function CreateDialog({onClose}: {readonly onClose: () => void}): ReactEl
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
             >
-                <Field label="Lives in" hint="Applications here and beneath it may use it.">
+                <Field label="Belongs to" hint="Applications here and beneath it may use it.">
                     {links => (
                         <Select {...links} value={scopeId} onChange={event => setScopeId(event.target.value)}>
                             <option value="" disabled>Choose a place</option>

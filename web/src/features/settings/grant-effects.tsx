@@ -33,7 +33,7 @@ export function GrantEffects({value, role, place, onChange}: EffectProps): React
     return (
         <div className="grid gap-px overflow-hidden rounded-sm bg-rule inset-ring inset-ring-rule sm:grid-cols-2">
             <section className="bg-raised p-3">
-                <h3 className="font-semibold">Lives in {place}</h3>
+                <h3 className="font-semibold">Belongs to {place}</h3>
                 <p className="mt-1">The whole {role} role</p>
                 <p className="mt-0.5 text-note text-ink-mute">
                     On applications and groups that live there, with their settings, and on whatever moves there later.

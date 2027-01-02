@@ -1,7 +1,7 @@
 # Groups
 
 A group organises applications and instances, and is a place to manage them together. It supplies configuration to what
-lives in it, and gives access, workflows, backups, monitoring, and bulk operations to everything it contains.
+belongs to it, and gives access, workflows, backups, monitoring, and bulk operations to everything it contains.
 [fleet-management.md](fleet-management.md) defines what those capabilities share. Homes, included members, access, and
 bulk operations exist. Workflows, backups, and monitoring for groups are contracts for planned work, and
 [ROADMAP.md](../ROADMAP.md#groups) records the status.
@@ -84,7 +84,7 @@ itself is refused with the path that would close the circle. Changes of the grap
 that are each valid alone can form a circle together.
 
 **Archiving and deleting.** A group is taken out of use as
-[domain-model.md](domain-model.md#archiving-and-deleting) defines, along with everything that lives in it. What it only
+[domain-model.md](domain-model.md#archiving-and-deleting) defines, along with everything that belongs to it. What it only
 includes is unaffected. An archived scope brings nothing to the groups that include it. The inclusion is kept, and
 counts again after a restoration, when access through it is assessed as for a new member. Deleting ends every inclusion
 that names the group.
@@ -169,26 +169,26 @@ policies as a request by a person. An instance that the workflow may not act on 
 
 ## Dashboard
 
-There is one kind of group and one tree. The words are always the same: something **lives in** its home and is **also
+There is one kind of group and one tree. The words are always the same: something **belongs to** its home and is **also
 in** other groups.
 
-- **In the tree,** a home entry looks ordinary. An included one carries a link symbol and the words "Lives in
+- **In the tree,** a home entry looks ordinary. An included one carries a link symbol and the words "Belongs to
   practice", never colour or an icon alone. Every appearance opens the same page. The tree expands one level at a time.
-- **On a group's page,** "Lives here" and "Also included" are separate parts of the member list, with a sentence each:
+- **On a group's page,** "Belongs here" and "Also included" are separate parts of the member list, with a sentence each:
   "Uses this group's settings" and "Managed here, settings come from elsewhere". A part without members is left out.
   The instances that need attention come before both, whichever way they belong to the group.
 - **On a group's list of instances,** each instance is under its application. Where something is included, a column says
-  whether an instance lives here or is included, and explains through what.
-- **A group's activity** lists the audit records of the group, of what lives in it, and of what it includes now, within
+  whether an instance belongs here or is included, and explains through what.
+- **A group's activity** lists the audit records of the group, of what belongs to it, and of what it includes now, within
   the limits that [audit-log.md](audit-log.md#retention-and-access) defines.
 - **On an application's page,** the path at the top is its home, followed by "Also in" and the other groups.
 - **In the configuration editor,** a group with included members says how far a setting reaches: "Applies to the 4
-  applications that live here. The 8 that are only included keep their own settings", with links to both lists. The
-  editor of a group in which nothing lives says that its settings currently reach nothing, before anyone writes one.
+  applications that belong here. The 8 that are only included keep their own settings", with links to both lists. The
+  editor of a group to which nothing belongs says that its settings currently reach nothing, before anyone writes one.
 - **Two actions, never one.** "Add to group" includes, and says that settings stay as they are. "Move" changes the home,
   opens the preview of changed settings and access, and has to be confirmed. Dragging asks which one is meant, with "Add
   to group" first.
-- **In access,** a grant on a group shows both effects beside each other: the whole role for what lives there, and
+- **In access,** a grant on a group shows both effects beside each other: the whole role for what belongs there, and
   instance permissions for what is included.
 - **Counts** include everything below and count each instance once, so a group can show fewer than its members do
   together. Members that wait for approval are marked. A viewer sees only what they can read, and is told if that leaves

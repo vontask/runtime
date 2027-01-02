@@ -114,7 +114,7 @@ function EntryList({label, entries}: EntryProps): ReactElement {
             {shown.length === 0
                 ? <Empty title="Nothing matches" action={<Button onClick={() => setSearch("")}>Clear search</Button>} />
                 : (
-                    <ul aria-label={label} className="max-h-[28rem] overflow-y-auto border-t border-rule">
+                    <ul aria-label={label} className="border-t border-rule">
                         {shown.map(({key, name, note, icon, link}) => (
                             <li key={key}>
                                 {link(

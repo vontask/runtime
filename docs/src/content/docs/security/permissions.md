@@ -56,10 +56,10 @@ Removing a member from the workspace removes all their grants and revokes the to
 
 ## Access through groups
 
-A group contains the applications that [live in it](/docs/runtime/concepts/groups) and may include others. A role on the
+A group contains the applications that [belong to it](/docs/runtime/concepts/groups) and may include others. A role on the
 group treats the two differently:
 
-- What lives in the group receives the whole role.
+- What belongs to the group receives the whole role.
 - What is only included receives the part that concerns running instances, such as restarting them, reading their
   console, and working with their files. Configuration, secrets, and deployments stay with the home.
 

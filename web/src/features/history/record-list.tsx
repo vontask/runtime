@@ -10,6 +10,7 @@ import {ScopeLink} from "@/features/fleet/scope-link";
 import {describePath} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
 import {DataTable, type Column} from "@/ui/data-table";
+import {DateField} from "@/ui/date-field";
 import {Choice, Field, Input, Select, type ChoiceOption} from "@/ui/field";
 import {More} from "@/ui/ledger";
 import {Item} from "@/ui/menu";
@@ -345,23 +346,25 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
             )}
             <Field label="From">
                 {links => (
-                    <Input
+                    <DateField
                         {...links}
-                        type="date"
+                        mode="date"
+                        optional
                         max={last === "" ? undefined : last}
                         value={first}
-                        onChange={event => onChange({first: event.target.value})}
+                        onChange={day => onChange({first: day})}
                     />
                 )}
             </Field>
             <Field label="Until" hint="Includes that day.">
                 {links => (
-                    <Input
+                    <DateField
                         {...links}
-                        type="date"
+                        mode="date"
+                        optional
                         min={first === "" ? undefined : first}
                         value={last}
-                        onChange={event => onChange({last: event.target.value})}
+                        onChange={day => onChange({last: day})}
                     />
                 )}
             </Field>

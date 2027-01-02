@@ -122,7 +122,7 @@ export function ScopeDialog({intent, onClose}: DialogProps): ReactElement {
                     )}
                 </Field>
                 {!editing && (
-                    <Field label="Lives in" hint="It uses everything that is set there.">
+                    <Field label="Belongs to" hint="It uses everything that is set there.">
                         {links => (
                             <Picker
                                 {...links}

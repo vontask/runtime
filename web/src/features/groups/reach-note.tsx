@@ -50,7 +50,7 @@ export function ReachNote({node}: {readonly node: ScopeNode}): ReactElement | nu
         return (
             <Callout tone="warning">
                 <span className="font-semibold">Settings here currently reach nothing,</span> because no application
-                lives in {name}.
+                belongs to {name}.
                 {included > 0 && (
                     <>
                         {" "}
@@ -73,7 +73,7 @@ export function ReachNote({node}: {readonly node: ScopeNode}): ReactElement | nu
         <Callout>
             Applies to{" "}
             <PartLink scopeId={scopeId} part="home">
-                {home === 1 ? "the application that lives here" : `the ${home} applications that live here`}
+                {home === 1 ? "the application that belongs here" : `the ${home} applications that belong here`}
             </PartLink>
             .{" "}
             <PartLink scopeId={scopeId} part="included">

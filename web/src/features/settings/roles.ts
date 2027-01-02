@@ -81,12 +81,12 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         ],
     },
     {
-        label: "Datastores",
+        label: "Databases",
         items: [
-            ["datastore.use", "Use datastores and their outputs"],
-            ["datastore.reveal", "Reveal datastore output values"],
-            ["datastore.create", "Register, configure, and rotate datastores"],
-            ["datastore.destroy", "Remove datastores and run destroying driver actions"],
+            ["datastore.use", "Use databases and their outputs"],
+            ["datastore.reveal", "Reveal database output values"],
+            ["datastore.create", "Register, configure, and rotate databases"],
+            ["datastore.destroy", "Remove databases and run destroying driver actions"],
         ],
     },
     {

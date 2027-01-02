@@ -8,7 +8,7 @@ import {agentsQuery, instanceQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {InstancePluginPanels} from "@/features/extensions/placement/plugin-slot";
 import {assessInstance} from "@/features/fleet/condition";
-import {useInstanceActions, useInstanceRights} from "@/features/fleet/instance-actions";
+import {explainPower, useInstanceActions, useInstanceRights} from "@/features/fleet/instance-actions";
 import {AgentLink} from "@/features/fleet/instance-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {RecordList} from "@/features/history/record-list";
@@ -93,6 +93,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
     const {power} = useInstanceRights()(instance);
     const {menu, run, dialogs} = useInstanceActions(false);
     const items = menu(instance);
+    const reason: string | undefined = explainPower(instance);
 
     return (
         <Page
@@ -103,12 +104,14 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
             actions={(
                 <>
                     {power && !instance.desired.running && (
-                        <Button icon="start" onClick={() => run(instance, "start")}>Start</Button>
+                        <Button icon="start" reason={reason} onClick={() => run(instance, "start")}>Start</Button>
                     )}
                     {power && instance.desired.running && (
                         <>
-                            <Button icon="restart" onClick={() => run(instance, "restart")}>Restart</Button>
-                            <Button icon="stop" onClick={() => run(instance, "stop")}>Stop</Button>
+                            <Button icon="restart" reason={reason} onClick={() => run(instance, "restart")}>
+                                Restart
+                            </Button>
+                            <Button icon="stop" reason={reason} onClick={() => run(instance, "stop")}>Stop</Button>
                         </>
                     )}
                     {items !== null && (

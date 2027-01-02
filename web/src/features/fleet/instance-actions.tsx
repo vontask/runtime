@@ -23,11 +23,17 @@ type DialogKind = "stop" | "restart" | "reinstall" | "include" | "access" | "hol
 
 const VERBS: Readonly<Record<PowerAction, string>> = {start: "Start", stop: "Stop", restart: "Restart"};
 
+/** Why the server would refuse every command for the process. Undefined where it accepts them. */
+export function explainPower({agentId}: Instance): string | undefined {
+    return agentId === undefined ? "Waiting for a machine" : undefined;
+}
+
 /** What the reader may do with one instance. A removed instance and files without a process have no power actions. */
 export interface InstanceRights {
     readonly power: boolean;
     readonly console: boolean;
     readonly files: boolean;
+    readonly backups: boolean;
     readonly access: boolean;
 }
 
@@ -42,6 +48,7 @@ export function useInstanceRights(): (instance: Instance) => InstanceRights {
             power: !desired.removed && !managed && can("instance.control", place),
             console: !desired.removed && !managed && can("console.read", place),
             files: !desired.removed && can("file.read", place),
+            backups: can("backup.read", place),
             access: !desired.removed && can("access.manage", place),
         };
     };
@@ -110,14 +117,25 @@ export function useInstanceActions(linked: boolean): Actions {
         });
     }
 
+    function openBackups({id: instanceId}: Instance): void {
+        void navigate({
+            to: "/$workspace/backups",
+            params: {workspace: slug},
+            search: previous => ({env: previous.env, item: instanceId}),
+        });
+    }
+
     function menu(instance: Instance): ReactNode {
-        const {power, access, ...rights} = findRights(instance);
+        const {power, backups, access, ...rights} = findRights(instance);
         const {desired} = instance;
         const console: boolean = linked && rights.console;
         const files: boolean = linked && rights.files;
+        const readable: boolean = console || files || backups;
+        const reason: string | undefined = explainPower(instance);
+        const blocked: boolean = reason !== undefined;
         const shared: boolean = access || (includable && !desired.removed);
 
-        if (!power && !console && !files && !shared) {
+        if (!power && !readable && !shared) {
             return null;
         }
 
@@ -125,21 +143,38 @@ export function useInstanceActions(linked: boolean): Actions {
             <>
                 {console && <Item icon="console" onSelect={() => openView(instance, "console")}>Console</Item>}
                 {files && <Item icon="folder" onSelect={() => openView(instance, "files")}>Files</Item>}
-                {power && (console || files) && <Divider />}
+                {backups && <Item icon="archive" onSelect={() => openBackups(instance)}>Backups</Item>}
+                {power && readable && <Divider />}
                 {power && !desired.running && (
-                    <Item icon="start" onSelect={() => run(instance, "start")}>Start</Item>
+                    <Item icon="start" disabled={blocked} note={reason} onSelect={() => run(instance, "start")}>
+                        Start
+                    </Item>
                 )}
                 {power && desired.running && (
                     <>
-                        <Item icon="restart" onSelect={() => run(instance, "restart")}>Restart</Item>
-                        <Item icon="stop" onSelect={() => run(instance, "stop")}>Stop</Item>
+                        <Item
+                            icon="restart"
+                            disabled={blocked}
+                            note={reason}
+                            onSelect={() => run(instance, "restart")}
+                        >
+                            Restart
+                        </Item>
+                        <Item icon="stop" disabled={blocked} note={reason} onSelect={() => run(instance, "stop")}>
+                            Stop
+                        </Item>
                         <Divider />
-                        <Item icon="run-hooks" onSelect={() => setOpenDialog({kind: "hooks", instance})}>
+                        <Item
+                            icon="run-hooks"
+                            disabled={blocked}
+                            note={reason}
+                            onSelect={() => setOpenDialog({kind: "hooks", instance})}
+                        >
                             Run hooks
                         </Item>
                     </>
                 )}
-                {power && desired.releaseId !== undefined && (
+                {power && !blocked && desired.releaseId !== undefined && (
                     <ReinstallItem
                         instance={instance}
                         onSelect={() => setOpenDialog({kind: "reinstall", instance})}
@@ -154,7 +189,7 @@ export function useInstanceActions(linked: boolean): Actions {
                         Hold
                     </Item>
                 )}
-                {shared && (power || console || files) && <Divider />}
+                {shared && (power || readable) && <Divider />}
                 {includable && (
                     <Item
                         icon="link"

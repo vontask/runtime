@@ -9,7 +9,7 @@ that concern a whole region, environment, or kind of application.
 
 ## Organising instances
 
-Groups are the tool for this. Every application lives in one group, from which it inherits configuration, and can in
+Groups are the tool for this. Every application belongs to one group, from which it inherits configuration, and can in
 addition be included in any number of others. A group such as `sydney` can thus contain everything that runs in Sydney,
 no matter where it is configured, and can collect new instances by a rule. [Groups](/docs/runtime/concepts/groups)
 explains both forms, and [Permissions](/docs/runtime/security/permissions) how access is given through them.

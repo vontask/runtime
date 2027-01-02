@@ -191,23 +191,23 @@ const PERMISSIONS: Readonly<Record<string, PermissionText>> = {
         sensitive: true,
     },
     "datastore.use": {
-        label: "Use datastores",
-        description: "Run datastore operations and request outputs.",
+        label: "Use databases",
+        description: "Run database operations and request outputs.",
         sensitive: false,
     },
     "datastore.reveal": {
-        label: "Reveal datastore outputs",
+        label: "Reveal database outputs",
         description: "Reveal outputs that are marked secret.",
         sensitive: true,
     },
     "datastore.create": {
-        label: "Register datastores",
-        description: "Register new datastores and their drivers.",
+        label: "Register databases",
+        description: "Register new databases and their drivers.",
         sensitive: true,
     },
     "datastore.destroy": {
-        label: "Remove datastores",
-        description: "Remove datastores and destroy their records.",
+        label: "Remove databases",
+        description: "Remove databases and destroy their records.",
         sensitive: true,
     },
     "group.manage": {

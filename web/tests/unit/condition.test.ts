@@ -64,7 +64,7 @@ it("describes a finished hook and stays quiet while one runs", () => {
         phase: "drain", kind: "http", state: "failed", code: "hook_timed_out", try: 2, milliseconds: 1500,
     } as const;
 
-    expect(describeHook(hook)).toBe("Failed after 1.5 s with hook_timed_out (HTTP request, run 2)");
+    expect(describeHook(hook)).toBe("Failed after 1.5 s because it took too long (HTTP request, run 2)");
     expect(describeHook({...hook, state: "started"})).toBeUndefined();
 });
 

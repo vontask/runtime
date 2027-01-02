@@ -16,7 +16,13 @@ import {Tooltip, TooltipProvider} from "@/ui/tooltip";
 
 import {formatMemory} from "./capacity-bar";
 import {assessInstance, rankTone} from "./condition";
-import {useInstanceActions, useInstanceRights, type InstanceRights, type PowerAction} from "./instance-actions";
+import {
+    explainPower,
+    useInstanceActions,
+    useInstanceRights,
+    type InstanceRights,
+    type PowerAction,
+} from "./instance-actions";
 import {BatchBar} from "./instance-batch";
 
 type Instance = Schema<"Instance">;
@@ -118,7 +124,7 @@ export function InstanceTable({query, hidden = [], usage, group, extra = [], emp
         {
             key: "state",
             label: "State",
-            render: instance => <InstanceState instance={instance} />,
+            render: instance => <InstanceState instance={instance} usage={usage?.get(instance.id)} />,
             // The ones that need a person come first.
             sort: instance => -rankTone(assessInstance(instance).tone),
         },
@@ -199,12 +205,16 @@ function Measure({usage, metric, format}: MeasureProps): ReactElement {
         : <span className="whitespace-nowrap tabular-nums">{format(value)}</span>;
 }
 
-interface StateProps {
+interface RowProps {
     readonly instance: Instance;
 }
 
-/** The state, and in a second line what explains it. */
-function InstanceState({instance}: StateProps): ReactElement {
+interface StateProps extends RowProps {
+    readonly usage: Usage | undefined;
+}
+
+/** The state, what explains it, and on phones the usage, which has columns of its own in wider windows. */
+function InstanceState({instance, usage}: StateProps): ReactElement {
     const {slug} = useWorkspace();
     const {observed, operationId} = instance;
     const {tone, label} = assessInstance(instance);
@@ -227,8 +237,23 @@ function InstanceState({instance}: StateProps): ReactElement {
             {observed.state === "unknown" && observed.reportedAt !== undefined
                 ? <Explanation>Last seen <Moment at={observed.reportedAt} /></Explanation>
                 : <Explanation>{explainState(instance)}</Explanation>}
+            <UsageLine usage={usage} />
         </span>
     );
+}
+
+function UsageLine({usage}: {readonly usage: Usage | undefined}): ReactElement | null {
+    const cores: number | undefined = readMetric(usage, "cpuMillis");
+    const memory: number | undefined = readMetric(usage, "memoryBytes");
+
+    const parts: readonly string[] = [
+        ...(cores === undefined ? [] : [`CPU ${countCores(cores)} cores`]),
+        ...(memory === undefined ? [] : [`memory ${formatMemory(memory)}`]),
+    ];
+
+    return parts.length === 0
+        ? null
+        : <span className="block text-note text-ink-soft tabular-nums md:hidden">{parts.join(", ")}</span>;
 }
 
 function Explanation({children}: {readonly children: ReactNode}): ReactElement | null {
@@ -291,7 +316,7 @@ function RevisionLink({releaseId}: RevisionProps): ReactElement {
     );
 }
 
-function RunningRevision({instance: {desired, observed}}: StateProps): ReactElement {
+function RunningRevision({instance: {desired, observed}}: RowProps): ReactElement {
     const {releaseId} = observed;
 
     if (desired.releaseId === releaseId) {
@@ -330,6 +355,7 @@ function InstanceControls({instance, rights, onRun}: ControlProps): ReactElement
                     tone="quiet"
                     icon={action}
                     aria-label={`${POWER[action]} ${name}`}
+                    reason={explainPower(instance)}
                     onClick={() => onRun(action)}
                 />
             ))}

@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 import {api, settle, type Schema} from "@/api/client";
 import {importSourcesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {DateField, writeMoment} from "@/ui/date-field";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input, Select} from "@/ui/field";
 
@@ -114,7 +115,7 @@ export function ImportDialog({instances, onClose}: CreationProps): ReactElement 
     const [name, setName] = useState("");
     const [size, setSize] = useState("0");
     const [checksum, setChecksum] = useState("");
-    const [completedAt, setCompletedAt] = useState(() => new Date().toISOString());
+    const [completedAt, setCompletedAt] = useState(() => writeMoment(new Date()));
     const [locked, setLocked] = useState(false);
     const [profile, setProfile] = useState("");
     const [key, setKey] = useState("");
@@ -210,11 +211,7 @@ export function ImportDialog({instances, onClose}: CreationProps): ReactElement 
                     </Field>
                     <Field label="Completed at">
                         {links => (
-                            <Input
-                                {...links}
-                                value={completedAt}
-                                onChange={event => setCompletedAt(event.target.value)}
-                            />
+                            <DateField {...links} mode="moment" value={completedAt} onChange={setCompletedAt} />
                         )}
                     </Field>
                     <Field

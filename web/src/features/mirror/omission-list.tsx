@@ -15,7 +15,7 @@ export function OmissionList(): ReactElement {
     return (
         <div id="withheld" className="mt-9">
             <Section
-                title="Left out of the repository"
+                title="Excluded from the repository"
                 note="The newest commit names these entries without their content, because a credential was detected in
                     it. A recovery cannot restore them, so keep another copy or turn the values into secrets."
             >

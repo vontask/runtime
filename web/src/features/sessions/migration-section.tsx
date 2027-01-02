@@ -6,12 +6,13 @@ import type {ReactElement} from "react";
 import {api, unwrap, type Schema} from "@/api/client";
 import {agentsQuery, instanceMigrationsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {explainCode} from "@/features/transfers/transfer-text";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Select} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
-import {Callout, Failure, Pending} from "@/ui/notice";
+import {Callout, CodeNote, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {Status, type StatusTone} from "@/ui/status";
 import {useToast} from "@/ui/toast";
@@ -92,9 +93,11 @@ export function MigrationSection({instance}: {readonly instance: Instance}): Rea
                             <tr key={item.id}>
                                 <Cell>{item.kind === "relocate" ? "Move" : "Clone"}</Cell>
                                 <Cell label="State">
-                                    <Status tone={tone}>{label}</Status>
+                                    <Status wrapping tone={tone}>{label}</Status>
                                     {item.code !== undefined && (
-                                        <span className="block font-mono text-note text-ink-mute">{item.code}</span>
+                                        <span className="block text-note text-ink-mute">
+                                            {explainCode(item.code) ?? <CodeNote code={item.code} />}
+                                        </span>
                                     )}
                                 </Cell>
                                 <Cell label="From">

@@ -59,7 +59,7 @@ export function SecretsPage(): ReactElement {
                 </>
             ),
         },
-        {key: "place", label: "Lives in", render: secret => <ScopeLink scopeId={secret.scopeId} />},
+        {key: "place", label: "Belongs to", render: secret => <ScopeLink scopeId={secret.scopeId} />},
         {
             key: "environment",
             label: "Environment",
@@ -323,7 +323,7 @@ function SecretDetail({secret, onClose}: SecretProps): ReactElement {
     return (
         <DetailPane
             title={name}
-            summary={<>Lives in <ScopeLink scopeId={scopeId} /></>}
+            summary={<>Belongs to <ScopeLink scopeId={scopeId} /></>}
             footer={can("secret.write", {scopeId, environmentId}) && (
                 <Button tone="primary" icon="add" onClick={() => setReplacementOpen(true)}>New version</Button>
             )}

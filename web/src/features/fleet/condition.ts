@@ -48,7 +48,7 @@ function assessProcess({desired, observed, operationId, deviation, unenforced}: 
 
         return {
             tone: "warning",
-            label: deviation === undefined ? "On another release" : "Changed without contact",
+            label: deviation === undefined ? "On another release" : "Changed while disconnected",
         };
     }
 

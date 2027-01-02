@@ -10,6 +10,7 @@ import {countNoun} from "@/features/groups/group-text";
 import {HookChooser} from "@/features/hooks/hook-chooser";
 import {PENDING_CHOICE, readSelection, type HookChoice} from "@/features/hooks/hook-text";
 import {Button} from "@/ui/button";
+import {DateField} from "@/ui/date-field";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
 import {More} from "@/ui/ledger";
@@ -167,11 +168,12 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
                                 error={expiryValid ? undefined : "Choose a valid time."}
                             >
                                 {links => (
-                                    <Input
+                                    <DateField
                                         {...links}
-                                        type="datetime-local"
+                                        mode="moment"
+                                        optional
                                         value={expires}
-                                        onChange={event => setExpires(event.target.value)}
+                                        onChange={setExpires}
                                     />
                                 )}
                             </Field>

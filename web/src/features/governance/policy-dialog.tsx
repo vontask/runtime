@@ -7,7 +7,7 @@ import {membersQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {PlaceField, type PlaceValue} from "@/features/scopes/place-field";
 import {Dialog, Form} from "@/ui/dialog";
-import {Checkbox, Choice, Field, Input} from "@/ui/field";
+import {Checkbox, Choice, Field, Input, Select} from "@/ui/field";
 import {Callout} from "@/ui/notice";
 import {useToast} from "@/ui/toast";
 
@@ -31,6 +31,8 @@ interface DialogProps {
 }
 
 const APPROVAL_LIMIT = 20;
+
+const KINDS: readonly Kind[] = [...APPROVAL_KINDS, "protected"];
 
 const NEW_SETTINGS: Schema<"PolicySettings"> = {
     mandatory: false,
@@ -133,18 +135,19 @@ export function PolicyDialog({policy, type = "publication", initial, onClose}: D
             >
                 {policy === undefined && (
                     <>
-                        <div className="grid gap-1.5">
-                            <Choice
-                                label="Policy type"
-                                value={kind}
-                                options={[...APPROVAL_KINDS, "protected" as const].map(value => ({
-                                    value,
-                                    label: POLICY_KINDS[value].label,
-                                }))}
-                                onChange={setPolicyKind}
-                            />
-                            <p className="text-note text-ink-mute">Applies before {POLICY_KINDS[kind].detail}.</p>
-                        </div>
+                        <Field label="Policy type" hint={`Applies before ${POLICY_KINDS[kind].detail}.`}>
+                            {links => (
+                                <Select
+                                    {...links}
+                                    value={kind}
+                                    onChange={event => setPolicyKind(event.target.value as Kind)}
+                                >
+                                    {KINDS.map(value => (
+                                        <option key={value} value={value}>{POLICY_KINDS[value].label}</option>
+                                    ))}
+                                </Select>
+                            )}
+                        </Field>
                         <PlaceField
                             value={place}
                             permission="policy.manage"
@@ -172,19 +175,19 @@ export function PolicyDialog({policy, type = "publication", initial, onClose}: D
                                         />
                                     )}
                                 </Field>
-                                <div className="grid gap-1.5">
-                                    <span className="font-medium">Where the path is</span>
-                                    <Choice
-                                        label="Where the path is"
-                                        value={reach}
-                                        options={[
-                                            {value: "everywhere", label: "Server files and volumes"},
-                                            {value: "live", label: "Server files"},
-                                            {value: "volume", label: "One volume"},
-                                        ]}
-                                        onChange={setReach}
-                                    />
-                                </div>
+                                <Field label="Where the path is">
+                                    {links => (
+                                        <Select
+                                            {...links}
+                                            value={reach}
+                                            onChange={event => setReach(event.target.value as Reach)}
+                                        >
+                                            <option value="everywhere">Server files and volumes</option>
+                                            <option value="live">Server files</option>
+                                            <option value="volume">One volume</option>
+                                        </Select>
+                                    )}
+                                </Field>
                                 {reach === "volume" && (
                                     <Field label="Volume">
                                         {links => (

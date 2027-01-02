@@ -20,7 +20,7 @@ import {Dialog} from "@/ui/dialog";
 import {Cell, Ledger, More} from "@/ui/ledger";
 import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment, formatExact} from "@/ui/moment";
-import {Callout, Failure, Pending} from "@/ui/notice";
+import {Callout, CodeNote, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
@@ -600,7 +600,9 @@ function ResultDetail({result}: {readonly result: Schema<"WorkflowInstanceResult
         <span className="flex max-w-xl flex-wrap gap-x-3">
             {message !== undefined && message !== ""
                 ? <span className="break-words">{message}</span>
-                : code !== undefined && code !== "" && <code className="font-mono text-note">{code}</code>}
+                : code !== undefined && code !== "" && (
+                    <span>No explanation was recorded.<CodeNote code={code} /></span>
+                )}
             {operationId !== undefined && (
                 <Link
                     to="/$workspace/operations/$operationId"

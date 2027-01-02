@@ -45,7 +45,7 @@ export function GroupState({node}: {readonly node: ScopeNode}): ReactElement {
             )}
             {scope.includes && children.length > 0 && (
                 <div id="home" className="mt-7 scroll-mt-6 first:mt-0">
-                    <Section title="Lives here" note="Uses this group's settings.">
+                    <Section title="Belongs here" note="Uses this group's settings.">
                         <HomeState node={node} />
                     </Section>
                 </div>

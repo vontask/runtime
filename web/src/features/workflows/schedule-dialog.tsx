@@ -8,11 +8,9 @@ import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input, Select} from "@/ui/field";
 import {useToast} from "@/ui/toast";
 
-import {describeCron} from "./workflow-text";
+import {CronField, RepeatField} from "./cron-field";
 
 type WorkflowSchedule = Schema<"WorkflowSchedule">;
-
-const EXAMPLES: readonly string[] = ["0 * * * *", "0 3 * * *", "0 3 * * 1", "0 3 1 * *"];
 
 const ZONES: readonly string[] = ["UTC", ...Intl.supportedValuesOf("timeZone").filter(zone => zone !== "UTC")];
 
@@ -71,30 +69,9 @@ export function ScheduleDialog({workflowId, schedule, onClose}: ScheduleProps): 
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
             >
-                <Field label="Repeats">
-                    {links => (
-                        <Select
-                            {...links}
-                            value={EXAMPLES.includes(cron) ? cron : ""}
-                            onChange={event => setCronText(event.target.value)}
-                        >
-                            <option value="" disabled>Custom</option>
-                            {EXAMPLES.map(item => <option key={item} value={item}>{describeCron(item)}</option>)}
-                        </Select>
-                    )}
-                </Field>
+                <RepeatField value={cron} onChange={setCronText} />
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Cron expression" hint="Minute, hour, day of the month, month, and day of the week.">
-                        {links => (
-                            <Input
-                                {...links}
-                                code
-                                maxLength={200}
-                                value={cron}
-                                onChange={event => setCronText(event.target.value)}
-                            />
-                        )}
-                    </Field>
+                    <CronField value={cron} onChange={setCronText} />
                     <Field label="Time zone" hint="For example, Europe/Berlin.">
                         {links => (
                             <>

@@ -409,7 +409,7 @@ const SCREENS: readonly Screen[] = [
         overrides: MIXED,
         act: async (page, size) => {
             if (size === "desktop") {
-                await page.getByRole("treeitem", {name: "Survival. Lives in Game servers"}).focus();
+                await page.getByRole("treeitem", {name: "Survival. Belongs to Game servers"}).focus();
                 await page.keyboard.press("ArrowRight");
             }
 
@@ -482,7 +482,7 @@ const SCREENS: readonly Screen[] = [
             await page.getByRole("button", {name: /^Actions for /}).nth(1).click();
             await page.getByRole("menuitem", {name: "Give access"}).click();
             await page.getByLabel("Application or group").selectOption("Winter event");
-            await expect(page.getByText("Lives in Winter event")).toBeVisible();
+            await expect(page.getByText("Belongs to Winter event")).toBeVisible();
         },
     },
     {
@@ -774,7 +774,7 @@ const SCREENS: readonly Screen[] = [
         path: PEER,
         overrides: {[SESSION]: DEVIATING},
         act: async page => {
-            await expect(page.getByText("Changed without contact")).toBeVisible();
+            await expect(page.getByText("Changed while disconnected")).toBeVisible();
             await expect(page.getByText("Runtime cannot do that here")).toBeVisible();
         },
     },
@@ -828,7 +828,8 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("Investigating a corrupted world").first()).toBeVisible();
 
             await page.getByRole("button", {name: "Apply hold"}).click();
-            await expect(page.getByRole("dialog", {name: /^Hold /})).toBeVisible();
+            await page.getByRole("dialog", {name: /^Hold /}).getByLabel("Expires (optional)").click();
+            await expect(page.getByRole("combobox", {name: "Hour"})).toBeVisible();
         },
     },
     {
@@ -1166,7 +1167,7 @@ const SCREENS: readonly Screen[] = [
         path: `${PEER}/console`,
         act: async page => {
             await expect(page.getByText("Autosave finished")).toBeVisible();
-            await page.getByRole("button", {name: "Times"}).click();
+            await page.getByRole("button", {name: "Timestamps"}).click();
             await page.getByRole("log").evaluate(element => element.scrollBy({top: -160}));
             await expect(page.getByRole("button", {name: "Newest output"})).toBeVisible();
 
@@ -1749,7 +1750,14 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("dialog", {name: /^Restart \d+ instances/})).toBeVisible();
         },
     },
-    {name: "deployment-failed", path: `${base}/deployments/${uuid("deployment/arena")}`},
+    {
+        name: "deployment-failed",
+        path: `${base}/deployments/${uuid("deployment/arena")}`,
+        act: async page => {
+            await expect(page.getByRole("button", {name: "Deploy again"})).toBeVisible();
+            await expect(page.getByRole("link", {name: "Open console"}).first()).toBeVisible();
+        },
+    },
     {name: "operation", path: `${base}/operations/${uuid("operation/2")}`},
     ...CREATE_SCREENS,
     ...FLEET_SCREENS,
@@ -1798,6 +1806,11 @@ const SCREENS: readonly Screen[] = [
     {name: "assets", path: `${base}/assets`},
     {name: "assets-empty", path: `${base}/assets`, overrides: {assets: EMPTY}},
     {name: "backups", path: `${base}/backups`},
+    {
+        name: "backups-of-instance",
+        path: `${base}/backups?item=${uuid("instance/north/production/1")}`,
+        act: page => expect(page.getByRole("button", {name: "Show all instances"})).toBeVisible(),
+    },
     {
         name: "backup-details",
         path: `${base}/backups`,
@@ -1874,6 +1887,8 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("0 3 * * *")).toBeVisible();
             await page.getByRole("button", {name: "Schedule"}).first().click();
             await expect(page.getByRole("dialog").getByLabel("Cron expression")).toHaveValue("0 3 * * *");
+            await page.getByRole("dialog").getByLabel("Repeats").selectOption("0 * * * *");
+            await expect(page.getByRole("dialog").getByLabel("Cron expression")).toHaveValue("0 * * * *");
         },
     },
     {
@@ -2443,6 +2458,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Add policy"}).first().click();
             await page.getByRole("menuitem", {name: "Protected path"}).click();
+            await expect(page.getByLabel("Policy type")).toHaveValue("protected");
             await page.getByLabel("File or folder path").fill("config/private");
         },
     },
@@ -2510,6 +2526,8 @@ const SCREENS: readonly Screen[] = [
             await page.getByRole("button", {name: "Filters"}).click();
             await page.getByLabel("Kind of actor").selectOption("token");
             await expect(page.getByRole("button", {name: "Filters (1)"})).toBeVisible();
+            await page.getByLabel("From", {exact: true}).click();
+            await expect(page.getByRole("button", {name: "Previous month"})).toBeVisible();
         },
     },
     {

@@ -4,6 +4,7 @@ import type {ReactElement} from "react";
 
 import {api, isCode, unwrap, type Schema} from "@/api/client";
 import {Button} from "@/ui/button";
+import {DateField} from "@/ui/date-field";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input, Select} from "@/ui/field";
 import {formatExact} from "@/ui/moment";
@@ -224,11 +225,11 @@ function SettingsDialog({settings, onClose}: DialogProps): ReactElement {
                                 <div className="w-32">
                                     <Field label="Start">
                                         {links => (
-                                            <Input
+                                            <DateField
                                                 {...links}
-                                                type="time"
+                                                mode="time"
                                                 value={window.start}
-                                                onChange={event => alter(index, {start: event.target.value})}
+                                                onChange={start => alter(index, {start})}
                                             />
                                         )}
                                     </Field>

@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 import {api, settle, type Schema} from "@/api/client";
 import {backupExemptionsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {CronField, RepeatField} from "@/features/workflows/cron-field";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input, Select} from "@/ui/field";
@@ -155,17 +156,8 @@ export function ScheduleDialog({policy, onClose}: PolicyProps): ReactElement {
                 onSubmit={() => save.mutate()}
                 onCancel={onClose}
             >
-                <Field label="Cron expression" hint="Minute, hour, day of month, month, day of week.">
-                    {links => (
-                        <Input
-                            {...links}
-                            code
-                            value={cron}
-                            placeholder="0 3 * * *"
-                            onChange={event => setCron(event.target.value)}
-                        />
-                    )}
-                </Field>
+                <RepeatField value={cron} onChange={setCron} />
+                <CronField value={cron} onChange={setCron} />
                 <Field label="Time zone" hint="Such as Australia/Brisbane or Europe/Berlin.">
                     {links => (
                         <Input
@@ -252,7 +244,7 @@ export function ExemptionDialog(
     });
 
     return (
-        <Dialog open title="Exemptions" summary={`Instances that ${policy.name} leaves out.`} onClose={onClose}>
+        <Dialog open title="Exemptions" summary={`Instances that ${policy.name} does not cover.`} onClose={onClose}>
             <div className="grid min-h-0 gap-4 overflow-y-auto px-5 pt-1 pb-5">
                 {exemptions.isPending && <Pending rows={2} />}
                 {exemptions.error !== null && <Failure error={exemptions.error} subject="exemptions" />}

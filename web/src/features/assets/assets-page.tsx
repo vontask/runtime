@@ -55,7 +55,7 @@ export function AssetsPage(): ReactElement {
                 </button>
             ),
         },
-        {key: "place", label: "Lives in", render: asset => <ScopeLink scopeId={asset.scopeId} />},
+        {key: "place", label: "Belongs to", render: asset => <ScopeLink scopeId={asset.scopeId} />},
         {
             key: "version",
             label: "Newest version",
@@ -227,7 +227,7 @@ function AssetDetail({asset, onClose}: DialogProps): ReactElement {
     return (
         <DetailPane
             title={name}
-            summary={<>Lives in <ScopeLink scopeId={scopeId} /></>}
+            summary={<>Belongs to <ScopeLink scopeId={scopeId} /></>}
             footer={can("config.write", {scopeId}) && (
                 <>
                     <Button tone="quiet" onClick={() => setDialogStep("archive")}>Archive</Button>

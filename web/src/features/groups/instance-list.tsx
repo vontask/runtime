@@ -152,13 +152,13 @@ interface MembershipProps {
     readonly onAsk: (item: Item) => void;
 }
 
-/** Whether an instance lives in the group or is included. The button explains through what. */
+/** Whether an instance belongs to the group or is included. The button explains through what. */
 function Membership({item, onAsk}: MembershipProps): ReactElement {
     if (item === undefined) {
-        return <>Lives here</>;
+        return <>Belongs here</>;
     }
 
-    const relation: string = item.relation === "home" ? "Lives here" : "Included";
+    const relation: string = item.relation === "home" ? "Belongs here" : "Included";
 
     return (
         <span className="inline-flex flex-wrap items-center gap-x-3">

@@ -1,6 +1,6 @@
 ---
 title: Groups
-description: Groups that share settings with what lives in them, and groups that only bring applications together for operation.
+description: Groups that share settings with what belongs to them, and groups that only bring applications together for operation.
 status: available
 sidebar:
     order: 2
@@ -10,12 +10,12 @@ import ScopeTree from "../../../components/diagrams/ScopeTree.astro";
 
 Applications are related in more than one way. A web service and its worker share most of their settings. The same web
 service may also be one of everything that runs in Sydney, which somebody there looks after. A folder tree can express
-only one of these relations. Runtime's groups express both, by distinguishing where an application **lives** from where
-it is **included**.
+only one of these relations. Runtime's groups express both, by distinguishing the group that an application **belongs
+to** from the groups in which it is **included**.
 
-## Living in a group
+## Belonging to a group
 
-Every application and every group has exactly one home. It lives in that place and uses everything that is set there and
+Every application and every group belongs to exactly one place, its home, and uses everything that is set there and
 further up. This is how settings are shared: a variable, file, or secret on `storefront` reaches `storefront/web`,
 `storefront/worker`, and whatever is added later.
 
@@ -29,7 +29,7 @@ access, and changes none of its settings.
 
 <ScopeTree />
 
-| | Lives in the group | Is included |
+| | Belongs to the group | Is included |
 | --- | --- | --- |
 | How many groups | Exactly one | Any number |
 | Uses the group's files, variables, secrets, and templates | Yes | No |
@@ -49,7 +49,7 @@ in two ways is listed once.
 
 ## Access through a group
 
-A role granted on a group applies to everything that lives in it. For included members the person who grants the role
+A role granted on a group applies to everything that belongs to it. For included members the person who grants the role
 chooses between three behaviours: they are not covered, they are covered at once, or they are covered after somebody has
 approved it. The last one exists because including something in a group could otherwise give people access to it
 unnoticed.
@@ -66,7 +66,7 @@ runtime scope preview storefront/worker --parent community
 ```
 
 The preview lists every application whose files or values would change. A move does not deploy anything. An earlier
-revision still resolves as it did at the time, because it remembers where everything lived.
+revision still resolves as it did at the time, because it records where everything belonged.
 
 ## Choosing a structure
 

@@ -88,12 +88,29 @@ export function MemberPanel(): ReactElement {
                         {
                             key: "access",
                             label: "Access",
-                            render: member => (
-                                <GrantList
-                                    grants={grants.data.filter(({subject}) => subject.kind === "user"
-                                        && subject.id === member.userId)}
-                                />
-                            ),
+                            render: member => {
+                                const held = grants.data.filter(({subject}) => subject.kind === "user"
+                                    && subject.id === member.userId);
+
+                                return (
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                        <GrantList grants={held} />
+                                        {held.length === 0 && (
+                                            <Button
+                                                small
+                                                aria-label={`Give access to ${member.name}`}
+                                                onClick={() => setGrantSubject({
+                                                    kind: "user",
+                                                    id: member.userId,
+                                                    name: member.name,
+                                                })}
+                                            >
+                                                Give access
+                                            </Button>
+                                        )}
+                                    </div>
+                                );
+                            },
                         },
                     ]}
                     menu={member => (

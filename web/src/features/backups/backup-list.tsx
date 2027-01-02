@@ -198,14 +198,27 @@ function BackupDetail({backup, instance, menu, onRestore, onClose}: DetailProps)
     );
 }
 
-export function BackupList({names}: {readonly names: ReadonlyMap<string, string>}): ReactElement {
+interface ListProps {
+    readonly names: ReadonlyMap<string, string>;
+    /** Limits the list to the backups of one instance. */
+    readonly instanceId: string | undefined;
+    /** Lists the backups of every instance again. */
+    readonly onWiden: () => void;
+}
+
+export function BackupList({names, instanceId, onWiden}: ListProps): ReactElement {
     const {id, can} = useWorkspace();
     const client = useQueryClient();
     const announce = useToast();
     const [state, setState] = useState<StateFilter>("all");
     const [search, setSearch] = useState("");
     const [intent, setIntent] = useState<Intent>();
-    const backups = useQuery(backupsQuery(id, state === "all" ? {} : {state}));
+
+    const backups = useQuery(backupsQuery(id, {
+        ...(state === "all" ? {} : {state}),
+        ...(instanceId === undefined ? {} : {instanceId}),
+    }));
+
     const [opened, setOpenedId] = useState<string>();
     const deletable: boolean = can("backup.delete") || can("backup.delete", {scopeId: ""});
 
@@ -269,6 +282,12 @@ export function BackupList({names}: {readonly names: ReadonlyMap<string, string>
                     onChange={setSearch}
                 />
                 <Choice label="State" value={state} options={STATE_FILTERS} onChange={setState} />
+                {instanceId !== undefined && (
+                    <span className="flex items-center gap-1 text-ink-soft">
+                        Only {names.get(instanceId) ?? "one instance"}
+                        <Button small tone="quiet" onClick={onWiden}>Show all instances</Button>
+                    </span>
+                )}
             </Toolbar>
             <ListDetail
                 name="backups"
@@ -288,7 +307,9 @@ export function BackupList({names}: {readonly names: ReadonlyMap<string, string>
                     && <Failure error={backups.error} subject="backups" retry={backups.refetch} />}
                 {backups.isPending && <Pending />}
                 {backups.isSuccess && all.length === 0 && state === "all" && (
-                    <Empty title="No backups yet">Back up an instance to keep a verified copy of its data.</Empty>
+                    <Empty title={instanceId === undefined ? "No backups yet" : "This instance has no backups yet"}>
+                        Back up an instance to keep a verified copy of its data.
+                    </Empty>
                 )}
                 {backups.isSuccess && list.length === 0 && (all.length > 0 || state !== "all") && (
                     <Empty

@@ -268,7 +268,7 @@ export function ConsoleView(props: ViewProps): ReactElement {
                     onClick={() => setTimesPreference(timed ? undefined : "shown")}
                     className="aria-pressed:bg-hover aria-pressed:text-ink"
                 >
-                    Times
+                    Timestamps
                 </Button>
                 <Menu trigger={<Button small tone="quiet" icon="more" aria-label="Output actions" />}>
                     <Item icon="copy" disabled={rows.length === 0} onSelect={copyOutput}>Copy loaded output</Item>

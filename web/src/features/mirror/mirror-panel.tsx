@@ -12,7 +12,7 @@ import {Snippet} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
 import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
-import {Callout, Empty, Failure, Pending, Refusal} from "@/ui/notice";
+import {Callout, CodeNote, Empty, Failure, Pending, Refusal} from "@/ui/notice";
 import {PageActions, PageSummary, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
@@ -281,8 +281,8 @@ function Overview(props: OverviewProps): ReactElement {
             {mirror.code !== undefined && mirror.state !== "credential_required" && (
                 <div className="mb-4 max-w-3xl">
                     <Callout tone="warning">
-                        {mirror.message}{" "}
-                        <span className="font-mono text-code">{mirror.code}</span>
+                        {mirror.message ?? "The last copy to the repository failed."}
+                        <CodeNote code={mirror.code} />
                     </Callout>
                 </div>
             )}
@@ -305,7 +305,7 @@ function Overview(props: OverviewProps): ReactElement {
                 <Fact label="Commit">
                     <span className="font-mono text-code">{mirror.commit?.slice(0, 12) ?? "None"}</span>
                 </Fact>
-                <Fact label="Left out">
+                <Fact label="Excluded">
                     {mirror.withheldEntries === 0
                         ? "None"
                         : <a href="#withheld" className="underline">{mirror.withheldEntries} entries</a>}

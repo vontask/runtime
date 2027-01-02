@@ -24,7 +24,7 @@ export function ScopeActivity({node}: {readonly node: ScopeNode}): ReactElement 
             {kind === "group" && (
                 <p className="mb-4 max-w-prose text-ink-soft">
                     {reachesIncluded(node)
-                        ? "What concerns this group, what lives in it, and what it includes now. Records of an "
+                        ? "What concerns this group, what belongs to it, and what it includes now. Records of an "
                             + "included member appear only if you may read the activity where it lives."
                         : "What concerns this group and everything in it."}
                 </p>

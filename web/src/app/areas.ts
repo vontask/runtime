@@ -63,7 +63,7 @@ export const AREAS: readonly Area[] = [
         label: "Applications",
         icon: "application",
         sections: [
-            {to: "/$workspace/applications", label: "Configuration", pages: ["applications", "scopes"]},
+            {to: "/$workspace/applications", label: "All applications", pages: ["applications", "scopes"]},
             {to: "/$workspace/templates", label: "Templates", pages: ["templates"], needs: "config.read"},
             {to: "/$workspace/secrets", label: "Secrets", pages: ["secrets"], needs: "secret.read"},
             {to: "/$workspace/assets", label: "Assets", pages: ["assets"], needs: "config.read"},
