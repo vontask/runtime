@@ -10,7 +10,8 @@ This page installs the Runtime server on a Linux machine with Docker Compose. Co
 PostgreSQL, the server, and Caddy as a reverse proxy that obtains a certificate. At the end you can sign in to the
 dashboard, and the machine is ready for its first agent.
 
-There are no published images yet, so the first step builds them.
+Only alpha releases have been published so far. This page builds the images from source instead, so that you can run the
+current state of the project.
 
 ## Requirements
 

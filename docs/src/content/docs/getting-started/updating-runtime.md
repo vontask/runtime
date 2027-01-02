@@ -10,8 +10,9 @@ Runtime updates its own server, which includes the dashboard, and its agents. Ap
 because only Runtime's own containers or programs are replaced. Consoles, file access, and deployments wait while the
 component that serves them is replaced.
 
-**No release of Runtime exists yet, so there is nothing to update to.** Updates have been tested with releases signed for
-the tests, and not yet with a published one. Until the first release, build and install a newer version as
+**Only alpha releases exist so far**, and the channel `stable` offers none of them. Updates have been tested with releases
+signed for the tests, and not yet from one published release to another. An installation that was built from source has no
+release to compare with, so build and install a newer version as
 [Back up and upgrade](/docs/runtime/getting-started/backup-and-upgrade#upgrade) describes.
 
 Only administrators of the installation can see or change updates. In the dashboard they are under **Settings**, then
