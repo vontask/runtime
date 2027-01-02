@@ -2,11 +2,11 @@ import {useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
 import type {ReactElement, ReactNode} from "react";
 
-import {traceLineage, type ScopeNode} from "@/api/access";
+import type {ScopeNode} from "@/api/access";
 import {ApiError, type Schema} from "@/api/client";
 import {effectiveQuery, releaseQuery} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
-import {useDraft} from "@/features/drafts/working-draft";
+import {listLeftOut, useDraft} from "@/features/drafts/working-draft";
 import {assessDeployment} from "@/features/fleet/condition";
 import {countNoun} from "@/features/groups/group-text";
 import {Button, buttonClass} from "@/ui/button";
@@ -52,7 +52,6 @@ export function PendingWork({node, environment, target, deployments, onDeploy}: 
     const effective = useQuery({...effectiveQuery(id, {scopeId, environmentId: environment.id}), enabled: readable});
     const active: string | undefined = target.activeReleaseId;
     const release = useQuery({...releaseQuery(id, active ?? ""), enabled: active !== undefined});
-    const lineage = new Set(traceLineage(node).map(({scope}) => scope.id));
 
     // Anything else, such as a lost connection, says nothing about the configuration.
     const unresolved: boolean = effective.error instanceof ApiError
@@ -60,8 +59,7 @@ export function PendingWork({node, environment, target, deployments, onDeploy}: 
 
     const deployable: boolean = can("deployment.create", {scopeId, environmentId: environment.id});
 
-    const drafted: number = changes.filter(change => lineage.has(change.scopeId)
-        && (change.environmentId === undefined || change.environmentId === environment.id)).length;
+    const drafted: number = listLeftOut(changes, node, environment.id).length;
 
     const underway: readonly Deployment[] = deployments
         .filter(({state}) => state === "awaiting_approval" || state === "pending" || state === "running");

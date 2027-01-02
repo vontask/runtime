@@ -23,10 +23,12 @@ export function DraftBar(): ReactElement | null {
             className="flex shrink-0 items-center gap-3 border-t border-rule bg-here-wash px-4 py-2 sm:px-8 md:border-l"
         >
             <Icon name="draft" className="text-here" />
-            <p className="min-w-0 flex-1 truncate">
-                <span className="font-semibold">{draft.title}</span>
-                <span className="ml-2 text-ink-soft">
-                    {changes.length === 1 ? "1 change" : `${changes.length} changes`} not published
+            {/* The title gives way first, so the number of changes stays readable on a phone. */}
+            <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                <span className="max-w-full truncate font-semibold">{draft.title}</span>
+                <span className="shrink-0 text-ink-soft">
+                    {changes.length === 1 ? "1 change" : `${changes.length} changes`}
+                    <span className="max-sm:sr-only"> not published</span>
                 </span>
             </p>
             <Link

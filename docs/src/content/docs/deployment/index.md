@@ -9,6 +9,9 @@ possible. Each agent prepares and verifies the complete release while the applic
 replaces a few instances at a time, and waits until each of them works before the next one follows. If an instance does
 not become ready, the previous release returns.
 
+A deployment uses only published configuration. If your draft still contains changes to the application, the dashboard
+says how many before you deploy, and links to the draft.
+
 [Deploy a web service](/docs/runtime/getting-started/first-deployment) leads through a first deployment step by step.
 The pages here explain the parts of it that you will want to adjust.
 

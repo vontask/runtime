@@ -1,5 +1,5 @@
 import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {useNavigate} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -16,6 +16,8 @@ import {
 } from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {isFields} from "@/features/configuration/workload-layers";
+import {listLeftOut, useDraft} from "@/features/drafts/working-draft";
+import {countNoun} from "@/features/groups/group-text";
 import {MODES} from "@/features/hooks/hook-text";
 import {TargetDialog} from "@/features/scopes/target-dialog";
 import {Dialog, Form} from "@/ui/dialog";
@@ -104,6 +106,8 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
     const after = useQuery({...manifestQuery(id, choice), enabled: choice !== LATEST && choice !== ""});
     const client = useQueryClient();
     const navigate = useNavigate();
+    const {draft, changes} = useDraft();
+    const drafted: number = listLeftOut(changes, node, environment.id).length;
     const revision: number | undefined = workspace.data?.revision;
     const listed: readonly Schema<"Release">[] = releases.data?.pages.flatMap(page => page.items) ?? [];
 
@@ -190,6 +194,7 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
     return (
         <Form
             action={target.replicas === 0 ? "Set release" : "Deploy"}
+            tone={drafted > 0 ? "plain" : "primary"}
             busy={mutation.isPending}
             blocked={choice === "" || unresolved !== null || unpublished || workspace.isPending}
             error={mutation.error}
@@ -215,6 +220,26 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
                     </Select>
                 )}
             </Field>
+            {draft !== undefined && drafted > 0 && (
+                <Callout tone="warning">
+                    <p className="font-semibold">
+                        {countNoun(drafted, "draft change")} {drafted === 1 ? "is" : "are"} not included
+                    </p>
+                    <p>
+                        A deployment uses only published configuration.{" "}
+                        <Link
+                            to="/$workspace/drafts/$draftId"
+                            params={{workspace: slug, draftId: draft.id}}
+                            search={previous => ({env: previous.env})}
+                            onClick={onClose}
+                            className="underline underline-offset-3"
+                        >
+                            Review and publish the draft
+                        </Link>{" "}
+                        first if these changes should take effect.
+                    </p>
+                </Callout>
+            )}
             {unpublished && (
                 <Callout tone="warning">
                     Nothing has been published in this workspace. Publish a configuration first.
@@ -336,7 +361,7 @@ export function ChangeSummary({comparison, first}: SummaryProps): ReactElement |
                 <PathList verb="Changed" paths={changed} />
                 <PathList verb="Removed" paths={removed} />
                 <PathList verb="Variable" paths={variables.map(name => `\${${name}}`)} />
-                {workload && <li>How it runs changes</li>}
+                {workload && <li>Container and resources change</li>}
                 {added.length + changed.length + removed.length + variables.length === 0 && !workload && (
                     <li>Only secret versions differ</li>
                 )}

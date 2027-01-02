@@ -8,6 +8,7 @@ import {ApiError} from "@/api/client";
 import {groupQuery} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {useBranding} from "@/features/branding/branding";
+import {listLeftOut, useDraft} from "@/features/drafts/working-draft";
 import {ScopePluginPanels} from "@/features/extensions/placement/plugin-slot";
 import {ConfigurationView} from "@/features/configuration/configuration-view";
 import {AlsoLine} from "@/features/groups/also-line";
@@ -20,7 +21,7 @@ import {LoopView} from "@/features/loop/loop-view";
 import {MonitoringPanel} from "@/features/monitoring/monitoring-page";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
-import {Button, buttonClass} from "@/ui/button";
+import {Button, buttonClass, type ButtonTone} from "@/ui/button";
 import {Item, Menu} from "@/ui/menu";
 import {Empty, Failure} from "@/ui/notice";
 import {Crumbs, Page} from "@/ui/page";
@@ -105,12 +106,15 @@ interface DeployProps {
     readonly places: readonly Environment[];
     /** Whether the page shows one environment, which the button then names. */
     readonly named: boolean;
+    /** Whether a draft holds changes that a deployment would leave out. Reviewing them then comes first. */
+    readonly drafted: boolean;
     readonly onChoose: (environment: Environment) => void;
 }
 
 /** Deploys where the page is, and asks for the environment on a page that shows all of them. */
-function DeployControl({places, named, onChoose}: DeployProps): ReactElement | null {
+function DeployControl({places, named, drafted, onChoose}: DeployProps): ReactElement | null {
     const [first] = places;
+    const tone: ButtonTone = drafted ? "plain" : "primary";
 
     if (first === undefined) {
         return null;
@@ -118,12 +122,12 @@ function DeployControl({places, named, onChoose}: DeployProps): ReactElement | n
 
     if (named || places.length === 1) {
         return (
-            <Button tone="primary" icon="deployment" onClick={() => onChoose(first)}>Deploy to {first.name}</Button>
+            <Button tone={tone} icon="deployment" onClick={() => onChoose(first)}>Deploy to {first.name}</Button>
         );
     }
 
     return (
-        <Menu trigger={<Button tone="primary" icon="deployment">Deploy</Button>}>
+        <Menu trigger={<Button tone={tone} icon="deployment">Deploy</Button>}>
             {places.map(item => (
                 <Item key={item.id} icon="environment" onSelect={() => onChoose(item)}>{item.name}</Item>
             ))}
@@ -135,6 +139,7 @@ export function ScopePage(): ReactElement {
     const {slug, name, environment, environments, findScope, can, holds} = useWorkspace();
     const {scopeId = "", view: segment} = useParams({strict: false});
     const {applicationName} = useBranding();
+    const {changes} = useDraft();
     const [deploying, setDeployPlace] = useState<Environment>();
     const [intent, setScopeIntent] = useState<ScopeAction>();
     const node: ScopeNode | undefined = findScope(scopeId);
@@ -231,6 +236,7 @@ export function ScopePage(): ReactElement {
                         <DeployControl
                             places={places}
                             named={environment !== undefined}
+                            drafted={places.some(place => listLeftOut(changes, node, place.id).length > 0)}
                             onChoose={setDeployPlace}
                         />
                     </div>

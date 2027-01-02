@@ -1,5 +1,6 @@
 import {useMutation, useQuery, useQueryClient, type UseMutationResult} from "@tanstack/react-query";
 
+import {traceLineage, type ScopeNode} from "@/api/access";
 import {api, settle, unwrap, type Schema} from "@/api/client";
 import {changesQuery, draftQuery} from "@/api/queries";
 import {usePreference} from "@/app/preference";
@@ -29,6 +30,18 @@ export function useDraft(): WorkingDraft {
     const changes = useQuery({...changesQuery(id, draft?.id ?? ""), enabled: draft !== undefined});
 
     return {draft, changes: draft === undefined ? NO_CHANGES : changes.data ?? NO_CHANGES, select};
+}
+
+/** The drafted changes that a deployment to one environment leaves out, because it uses only what is published. */
+export function listLeftOut(
+    changes: readonly Change[],
+    node: ScopeNode,
+    environmentId: string,
+): readonly Change[] {
+    const lineage: ReadonlySet<string> = new Set(traceLineage(node).map(({scope}) => scope.id));
+
+    return changes.filter(change => lineage.has(change.scopeId)
+        && (change.environmentId === undefined || change.environmentId === environmentId));
 }
 
 export interface Edit {
