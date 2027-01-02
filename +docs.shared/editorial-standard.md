@@ -11,7 +11,7 @@ source syntax, protocol values, and machine formats follow the relevant code and
 ## Annotated Contents
 
 - [Writing for colleagues](#writing-for-colleagues) - **Mandatory:** Choose familiar terms, introduce new ones, and vary voice in context.
-- [Connections and rhythm](#connections-and-rhythm) - **Mandatory:** Make the reasoning clear, and avoid habitual constructions.
+- [Connections and rhythm](#connections-and-rhythm) - **Mandatory:** Make the reasoning clear, and avoid habitual constructions and figurative verbs.
 - [Websites and releases](#websites-and-releases) - **Mandatory:** Distinguish product decisions from implementation.
 - [Evidence](#evidence) - **Mandatory:** Establish the scope and limits of each claim.
 - [Interfaces and instructions](#interfaces-and-instructions) - **Mandatory:** Preserve accessibility and explain risk.
@@ -105,6 +105,35 @@ Look for repetition at the scale where a reader meets it. Five feature descripti
 one shape, such as a capability followed by “so you can” and a benefit. Explanations can fall into the same habit by
 stating a rule, restating it with “this means”, and closing on what it avoids. Keep the version that carries
 information and let the others take the form their content suggests.
+
+### Figurative verbs and conversational phrasing
+
+Generated technical prose returns to a small set of verbs. Configuration “lives in” a directory, a product “offers”
+a feature, a tool “ships with” defaults, and a service “exposes” settings or “owns” a task. Used out of habit, they
+lend objects a life or an intention and leave the actual relationship vague. State that relationship directly: what
+a file contains, where a value is stored, what is included, or who is responsible.
+
+> **Habitual:** Source modules and toolchain configuration all live here.
+>
+> **Direct:** This repository contains the source modules and toolchain configuration.
+
+| Habitual | Possible edit |
+| --- | --- |
+| Configuration lives in `config/`. | Configuration files are stored in `config/`. |
+| Runtime offers scheduled backups. | Backups can be scheduled for each instance. |
+| The image ships with Java 25. | The image includes Java 25. |
+| The settings page exposes the retention period. | The retention period can be changed in the settings. |
+| The agent owns container restarts. | Containers are restarted by the agent. |
+
+The same words are correct where they carry their established meaning. A container exposes a port, a process owns
+a file lock, a company owns a trademark, an order ships on Monday, and a provider may offer a service under contract.
+Keep the word when it is the accepted term or the most precise one. Otherwise, rebuild the sentence around the fact
+it reports. Exchanging “lives in” for “resides in” or “offers” for “provides” throughout leaves the habit in place.
+
+Conversational phrasing becomes forced when it imitates speech without adding information. Openings such as “Think
+of it as” and “That’s where drafts come in”, and remarks such as “it just works” or “under the hood”, delay or replace
+the explanation. “Under the hood, Runtime talks to Docker” can read “Runtime manages containers through the Docker
+API”. An objective sentence can still be natural, so prefer ordinary words to stiff or bureaucratic ones.
 
 ### Time and availability
 
@@ -338,10 +367,11 @@ order, or a connection the reader has been left to infer. Remove repetition that
 
 Read the **whole piece aloud as continuous prose**, including the transitions between components. Would a competent
 infrastructure engineer or technical writer have written it this way for a colleague? For other audiences, apply
-the same test with a writer and reader familiar with that setting. Revise anything that sounds like a catalogue
-of API calls, a succession of slogans, or a simplified account that loses the technical point. Then look at how the
-sentences and paragraphs begin and end, where habits are easiest to see. Check the revised passage with its
-neighbours, since an edit made in several places can become a new habit. Passing lint cannot complete this review.
+the same test with a writer and reader familiar with that setting. Revise anything that sounds like a catalogue of
+API calls, a succession of slogans, or a simplified account that loses the technical point. Then look at how the
+sentences and paragraphs begin and end, where habits are easiest to see, and check whether each figurative verb
+says something a literal one would not. Check the revised passage with its neighbours, since an edit made in
+several places can become a new habit. Passing lint cannot complete this review.
 
 Apply the standard to new and changed work, leaving good copy alone. Preserve meaning, placeholders, tags, colours,
 configuration keys, and required line order, and update related references when a name changes.
