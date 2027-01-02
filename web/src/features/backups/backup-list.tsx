@@ -7,13 +7,14 @@ import {backupsQuery} from "@/api/queries";
 import {formatBytes} from "@/features/configuration/layers";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
-import {Choice, Input} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
-import {Divider, Item, Menu} from "@/ui/menu";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Choice} from "@/ui/field";
+import {Divider, Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Status, type StatusTone} from "@/ui/status";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {DeleteDialog, HandoverDialog, RestoreDialog, type Backup} from "./backup-dialogs";
 
@@ -51,6 +52,86 @@ function capitalise(word: string): string {
     return word.charAt(0).toUpperCase() + word.slice(1).replaceAll("_", " ");
 }
 
+function describeColumns(
+    nameOf: (backup: Backup) => string,
+    onRestore: (backup: Backup) => void,
+): readonly Column<Backup>[] {
+    return [
+        {
+            key: "instance",
+            label: "Instance",
+            sort: nameOf,
+            render: backup => (
+                <>
+                    <span className="font-medium">{nameOf(backup)}</span>
+                    {backup.protected && <span className="ml-2 text-note text-ink-mute">Protected</span>}
+                    {backup.label !== undefined && (
+                        <span className="block text-note text-ink-mute">{backup.label}</span>
+                    )}
+                    {backup.volumes !== undefined && backup.volumes.length > 0 && (
+                        <span className="block text-note text-ink-mute">Volumes: {backup.volumes.join(", ")}</span>
+                    )}
+                </>
+            ),
+        },
+        {
+            key: "state",
+            label: "State",
+            sort: backup => backup.state,
+            render: backup => (
+                <>
+                    <Status tone={toneOf(backup.state)}>{capitalise(backup.state)}</Status>
+                    {backup.code !== undefined && (
+                        <span className="block text-note text-ink-mute">{backup.code}</span>
+                    )}
+                </>
+            ),
+        },
+        {
+            key: "holder",
+            label: "Held by",
+            above: "lg",
+            sort: backup => backup.owner,
+            render: backup => {
+                const external: boolean = backup.owner === "external";
+
+                return (
+                    <>
+                        {external ? capitalise(backup.externalPanel ?? "panel") : "Runtime"}
+                        <span className="block text-note text-ink-mute">
+                            {external
+                                ? backup.externalName
+                                : (backup.running ? "Taken while running" : "Taken while stopped")}
+                        </span>
+                    </>
+                );
+            },
+        },
+        {
+            key: "size",
+            label: "Size",
+            numeric: true,
+            sort: backup => backup.archiveSize,
+            render: backup => backup.archiveSize === undefined
+                ? "Unknown"
+                : formatBytes(backup.archiveSize + (backup.manifestSize ?? 0)),
+        },
+        {
+            key: "created",
+            label: "Created",
+            sort: backup => backup.createdAt,
+            render: backup => <Moment at={backup.createdAt} />,
+        },
+        {
+            key: "restore",
+            label: "Restore",
+            render: backup => backup.state === "available" && (
+                <Button small onClick={() => onRestore(backup)}>Restore</Button>
+            ),
+        },
+    ];
+}
+
 export function BackupList({names}: {readonly names: ReadonlyMap<string, string>}): ReactElement {
     const {id, can} = useWorkspace();
     const client = useQueryClient();
@@ -79,21 +160,48 @@ export function BackupList({names}: {readonly names: ReadonlyMap<string, string>
         backup.externalName ?? "",
     ].some(text => text.toLowerCase().includes(needle)));
 
+    function nameOf(backup: Backup): string {
+        return names.get(backup.instanceId) ?? backup.instanceId;
+    }
+
+    function drawMenu(backup: Backup): ReactElement {
+        return (
+            <>
+                <Item icon="lock" onSelect={() => protection.mutate(backup)}>
+                    {backup.protected ? "Remove protection" : "Protect"}
+                </Item>
+                {backup.owner === "external" && backup.state === "available" && deletable && (
+                    <Item icon="copy" onSelect={() => setIntent({kind: "handover", backup})}>
+                        Hand over to Runtime
+                    </Item>
+                )}
+                <Divider />
+                <Item
+                    icon="remove"
+                    danger
+                    disabled={backup.protected}
+                    note={backup.protected ? "Remove protection first." : undefined}
+                    onSelect={() => setIntent({kind: "delete", backup})}
+                >
+                    Delete
+                </Item>
+            </>
+        );
+    }
+
     const Selected = intent === undefined ? undefined : DIALOGS[intent.kind];
 
     return (
         <>
-            <div className="mb-3 flex flex-wrap items-center gap-3">
-                <Input
-                    type="search"
-                    aria-label="Search backups"
-                    placeholder="Search by instance or label"
+            <Toolbar label="Find backups">
+                <SearchField
+                    label="Search backups"
+                    placeholder="Instance or label"
                     value={search}
-                    className="max-w-72"
-                    onChange={event => setSearch(event.target.value)}
+                    onChange={setSearch}
                 />
                 <Choice label="State" value={state} options={STATE_FILTERS} onChange={setState} />
-            </div>
+            </Toolbar>
             {backups.error !== null && all.length === 0
                 && <Failure error={backups.error} subject="backups" retry={backups.refetch} />}
             {backups.isPending && <Pending />}
@@ -116,96 +224,20 @@ export function BackupList({names}: {readonly names: ReadonlyMap<string, string>
                 />
             )}
             {list.length > 0 && (
-                <Ledger label="Backups" columns={["Instance", "State", "Held by", "Size", "Created", ""]}>
-                    {list.map(backup => {
-                        const instance: string = names.get(backup.instanceId) ?? backup.instanceId;
-                        const external: boolean = backup.owner === "external";
-                        const available: boolean = backup.state === "available";
-
-                        return (
-                            <tr key={backup.id}>
-                                <Cell>
-                                    <span className="font-medium">{instance}</span>
-                                    {backup.protected && (
-                                        <span className="ml-2 text-note text-ink-mute">Protected</span>
-                                    )}
-                                    {backup.label !== undefined && (
-                                        <span className="block text-note text-ink-mute">{backup.label}</span>
-                                    )}
-                                    {backup.volumes !== undefined && backup.volumes.length > 0 && (
-                                        <span className="block text-note text-ink-mute">
-                                            Volumes: {backup.volumes.join(", ")}
-                                        </span>
-                                    )}
-                                </Cell>
-                                <Cell label="State">
-                                    <Status tone={toneOf(backup.state)}>{capitalise(backup.state)}</Status>
-                                    {backup.code !== undefined && (
-                                        <span className="block text-note text-ink-mute">{backup.code}</span>
-                                    )}
-                                </Cell>
-                                <Cell label="Held by">
-                                    {external ? capitalise(backup.externalPanel ?? "panel") : "Runtime"}
-                                    <span className="block text-note text-ink-mute">
-                                        {external
-                                            ? backup.externalName
-                                            : (backup.running ? "Taken while running" : "Taken while stopped")}
-                                    </span>
-                                </Cell>
-                                <Cell label="Size">
-                                    {backup.archiveSize === undefined
-                                        ? "Unknown"
-                                        : formatBytes(backup.archiveSize + (backup.manifestSize ?? 0))}
-                                </Cell>
-                                <Cell label="Created"><Moment at={backup.createdAt} /></Cell>
-                                <Cell>
-                                    <div className="flex justify-end gap-1">
-                                        {available && (
-                                            <Button small onClick={() => setIntent({kind: "restore", backup})}>
-                                                Restore
-                                            </Button>
-                                        )}
-                                        <Menu trigger={(
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                icon="more"
-                                                aria-label={`Actions for the backup of ${instance}`}
-                                            />
-                                        )}>
-                                            <Item icon="lock" onSelect={() => protection.mutate(backup)}>
-                                                {backup.protected ? "Remove protection" : "Protect"}
-                                            </Item>
-                                            {external && available && deletable && (
-                                                <Item
-                                                    icon="copy"
-                                                    onSelect={() => setIntent({kind: "handover", backup})}
-                                                >
-                                                    Hand over to Runtime
-                                                </Item>
-                                            )}
-                                            <Divider />
-                                            <Item
-                                                icon="remove"
-                                                danger
-                                                disabled={backup.protected}
-                                                note={backup.protected ? "Remove protection first." : undefined}
-                                                onSelect={() => setIntent({kind: "delete", backup})}
-                                            >
-                                                Delete
-                                            </Item>
-                                        </Menu>
-                                    </div>
-                                </Cell>
-                            </tr>
-                        );
-                    })}
-                </Ledger>
+                <DataTable
+                    label="Backups"
+                    rows={list}
+                    columns={describeColumns(nameOf, backup => setIntent({kind: "restore", backup}))}
+                    identify={backup => backup.id}
+                    describe={backup => `the backup of ${nameOf(backup)}`}
+                    order="-created"
+                    menu={drawMenu}
+                />
             )}
             {intent !== undefined && Selected !== undefined && (
                 <Selected
                     backup={intent.backup}
-                    instance={names.get(intent.backup.instanceId) ?? intent.backup.instanceId}
+                    instance={nameOf(intent.backup)}
                     onClose={() => setIntent(undefined)}
                 />
             )}

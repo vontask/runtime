@@ -1632,7 +1632,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-restore-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByRole("button", {name: "Restore"}).first().click();
+            await page.getByRole("button", {name: "Restore", exact: true}).first().click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -1640,6 +1640,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-undo-dialog",
         path: `${base}/backups`,
         act: async page => {
+            await page.getByText("Restores").click();
             await page.getByRole("button", {name: "Undo", exact: true}).first().click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
@@ -1648,6 +1649,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-kept-dialog",
         path: `${base}/backups`,
         act: async page => {
+            await page.getByText("Restores").click();
             await page.getByRole("button", {name: "Delete kept data"}).first().click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
@@ -1656,7 +1658,8 @@ const SCREENS: readonly Screen[] = [
         name: "backups-delete-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByRole("button", {name: "Delete"}).first().click();
+            await page.getByRole("row", {name: /Before migration/}).getByRole("button", {name: /^Actions for/}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -1664,6 +1667,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-policy-form",
         path: `${base}/backups`,
         act: async page => {
+            await page.getByText("Policies").click();
             await page.getByRole("button", {name: "New policy"}).click();
             await expect(page.getByLabel("Name", {exact: true}).last()).toBeVisible();
         },
@@ -1672,6 +1676,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-schedule-dialog",
         path: `${base}/backups`,
         act: async page => {
+            await page.getByText("Policies").click();
             await expect(page.getByText("0 3 * * *")).toBeVisible();
             await page.getByRole("button", {name: "Schedule"}).first().click();
             await expect(page.getByRole("dialog").getByLabel("Cron expression")).toHaveValue("0 3 * * *");
@@ -1690,7 +1695,9 @@ const SCREENS: readonly Screen[] = [
         name: "backups-handover-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByRole("button", {name: "Hand over"}).click();
+            await page.getByRole("row", {name: /Before migration/}).getByRole("button", {name: /^Actions for/}).click();
+            await page.getByRole("menuitem", {name: "Hand over to Runtime"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -2466,8 +2473,8 @@ const SCREENS: readonly Screen[] = [
         name: "datastore-create",
         path: `${base}/datastores`,
         act: async page => {
-            await page.getByRole("button", {name: "Add datastore"}).click();
-            await expect(page.getByRole("dialog", {name: "Register a datastore"})).toBeVisible();
+            await page.getByRole("button", {name: "Add database"}).click();
+            await expect(page.getByRole("dialog", {name: "Add a database"})).toBeVisible();
         },
     },
     {
@@ -2513,8 +2520,8 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/datastores`,
         act: async page => {
             await page.getByRole("button", {name: "main-db", exact: true}).click();
-            await page.getByRole("button", {name: "Bind outputs"}).click();
-            await expect(page.getByRole("dialog", {name: "Bind outputs"})).toBeVisible();
+            await page.getByRole("button", {name: "Give access"}).click();
+            await expect(page.getByRole("dialog", {name: "Give an application access"})).toBeVisible();
         },
     },
     {
@@ -2523,7 +2530,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "main-db", exact: true}).click();
             await page.getByRole("button", {name: "Run operation"}).click();
-            await expect(page.getByRole("dialog", {name: "Run driver operation"})).toBeVisible();
+            await expect(page.getByRole("dialog", {name: "Run a driver operation"})).toBeVisible();
         },
     },
     {name: "access", path: `${base}/access`},

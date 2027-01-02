@@ -4,12 +4,13 @@ import type {ReactElement} from "react";
 
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
-import {Input, Select} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
-import {Divider, Item, Menu} from "@/ui/menu";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Select} from "@/ui/field";
+import {Divider, Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {DetailDialog} from "./datastore-detail";
 import {CreateDialog, DeleteDialog} from "./datastore-dialogs";
@@ -26,6 +27,54 @@ function describeEndpoint({host, port, database}: Datastore["endpoint"]): string
     return database === undefined ? address : `${address}/${database}`;
 }
 
+function describeColumns(onOpen: (datastore: Datastore) => void): readonly Column<Datastore>[] {
+    return [
+        {
+            key: "name",
+            label: "Name",
+            sort: datastore => datastore.name,
+            render: datastore => (
+                <button
+                    type="button"
+                    onClick={() => onOpen(datastore)}
+                    className="font-medium break-all decoration-edge underline-offset-3 hover:underline"
+                >
+                    {datastore.name}
+                </button>
+            ),
+        },
+        {
+            key: "engine",
+            label: "Engine",
+            sort: datastore => datastore.engine,
+            render: datastore => (
+                <>
+                    {datastore.engine}
+                    {datastore.driver !== "external" && (
+                        <span className="ml-2 text-note text-ink-mute">{datastore.driver}</span>
+                    )}
+                </>
+            ),
+        },
+        {
+            key: "address",
+            label: "Address",
+            above: "lg",
+            render: datastore => (
+                <span className="font-mono text-code break-all">{describeEndpoint(datastore.endpoint)}</span>
+            ),
+        },
+        {key: "owner", label: "Lives in", sort: datastore => datastore.ownerName, render: ({ownerName}) => ownerName},
+        {
+            key: "added",
+            label: "Added",
+            above: "xl",
+            sort: datastore => datastore.createdAt,
+            render: datastore => <Moment at={datastore.createdAt} />,
+        },
+    ];
+}
+
 export function DatastoresPage(): ReactElement {
     const {id, can} = useWorkspace();
     const {data, error, refetch} = useQuery(datastoresQuery(id));
@@ -40,8 +89,23 @@ export function DatastoresPage(): ReactElement {
     const shown: readonly Datastore[] = items
         .filter(item => engine === "" || item.engine === engine)
         .filter(item => [item.name, item.ownerName, describeEndpoint(item.endpoint)]
-            .some(text => text.toLowerCase().includes(needle)))
-        .toSorted((left, right) => left.name.localeCompare(right.name));
+            .some(text => text.toLowerCase().includes(needle)));
+
+    function drawMenu(datastore: Datastore): ReactElement {
+        return (
+            <>
+                <Item icon="right" onSelect={() => setIntent({kind: "open", datastore})}>Open</Item>
+                {can("datastore.destroy", {scopeId: datastore.scopeId}) && (
+                    <>
+                        <Divider />
+                        <Item icon="remove" danger onSelect={() => setIntent({kind: "delete", datastore})}>
+                            Delete database
+                        </Item>
+                    </>
+                )}
+            </>
+        );
+    }
 
     const create: ReactElement | false = writable && (
         <Button tone="primary" icon="add" onClick={() => setIntent({kind: "create"})}>Add database</Button>
@@ -59,14 +123,12 @@ export function DatastoresPage(): ReactElement {
             )}
             {items.length > 0 && (
                 <>
-                    <div className="mb-3 flex flex-wrap items-center gap-3">
-                        <Input
-                            type="search"
-                            aria-label="Search databases"
-                            placeholder="Search by name or address"
+                    <Toolbar label="Find databases">
+                        <SearchField
+                            label="Search databases"
+                            placeholder="Name, place, or address"
                             value={search}
-                            className="max-w-72"
-                            onChange={event => setSearch(event.target.value)}
+                            onChange={setSearch}
                         />
                         <Select
                             aria-label="Engine"
@@ -77,7 +139,7 @@ export function DatastoresPage(): ReactElement {
                             <option value="">Every engine</option>
                             {engines.map(name => <option key={name} value={name}>{name}</option>)}
                         </Select>
-                    </div>
+                    </Toolbar>
                     {shown.length === 0
                         ? (
                             <Empty
@@ -95,66 +157,15 @@ export function DatastoresPage(): ReactElement {
                             />
                         )
                         : (
-                            <Ledger
+                            <DataTable
                                 label="Databases"
-                                columns={["Name", "Engine", "Address", "Lives in", "Added", ""]}
-                            >
-                                {shown.map(datastore => (
-                                    <tr key={datastore.id}>
-                                        <Cell>
-                                            <button
-                                                type="button"
-                                                onClick={() => setIntent({kind: "open", datastore})}
-                                                className="font-medium break-all decoration-edge underline-offset-3 hover:underline"
-                                            >
-                                                {datastore.name}
-                                            </button>
-                                        </Cell>
-                                        <Cell label="Engine">
-                                            {datastore.engine}
-                                            {datastore.driver !== "external" && (
-                                                <span className="ml-2 text-note text-ink-mute">{datastore.driver}</span>
-                                            )}
-                                        </Cell>
-                                        <Cell label="Address">
-                                            <span className="font-mono text-code break-all">
-                                                {describeEndpoint(datastore.endpoint)}
-                                            </span>
-                                        </Cell>
-                                        <Cell label="Lives in">{datastore.ownerName}</Cell>
-                                        <Cell label="Added"><Moment at={datastore.createdAt} /></Cell>
-                                        <Cell>
-                                            <Menu trigger={(
-                                                <Button
-                                                    small
-                                                    tone="quiet"
-                                                    icon="more"
-                                                    aria-label={`Actions for ${datastore.name}`}
-                                                />
-                                            )}>
-                                                <Item
-                                                    icon="right"
-                                                    onSelect={() => setIntent({kind: "open", datastore})}
-                                                >
-                                                    Open
-                                                </Item>
-                                                {can("datastore.destroy", {scopeId: datastore.scopeId}) && (
-                                                    <>
-                                                        <Divider />
-                                                        <Item
-                                                            icon="remove"
-                                                            danger
-                                                            onSelect={() => setIntent({kind: "delete", datastore})}
-                                                        >
-                                                            Delete database
-                                                        </Item>
-                                                    </>
-                                                )}
-                                            </Menu>
-                                        </Cell>
-                                    </tr>
-                                ))}
-                            </Ledger>
+                                rows={shown}
+                                columns={describeColumns(datastore => setIntent({kind: "open", datastore}))}
+                                identify={datastore => datastore.id}
+                                describe={datastore => datastore.name}
+                                order="name"
+                                menu={drawMenu}
+                            />
                         )}
                 </>
             )}

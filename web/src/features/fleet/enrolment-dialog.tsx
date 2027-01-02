@@ -63,7 +63,7 @@ export function EnrolmentDialog({onClose}: {readonly onClose: () => void}): Reac
         <Dialog
             open
             title="Add a machine"
-            summary="Creates a setup token that one machine can use once to join this workspace."
+            summary="Creates a token that one machine can use once to join this workspace."
             onClose={onClose}
         >
             <Form
