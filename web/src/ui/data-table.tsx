@@ -33,6 +33,8 @@ interface TableProps<Row> {
     readonly order?: string;
     /** Remembers the order under this name. Lists with the same columns can share it. */
     readonly memory?: string;
+    /** Draws only the first rows in the current order, because thousands at once make the page slow. */
+    readonly limit?: number;
     readonly selected?: ReadonlySet<string>;
     readonly onSelect?: (selected: ReadonlySet<string>) => void;
     /** The entries of a row's menu, shown behind its button and on a right click. */
@@ -59,7 +61,7 @@ function classCell<Row>({numeric = false, above}: Column<Row>): string {
 
 /** A list with columns that sorts, selects, and offers each row's actions. On a phone each row becomes a block. */
 export function DataTable<Row>(props: TableProps<Row>): ReactElement {
-    const {label, rows, columns, identify, describe, order = "", memory, selected, onSelect, menu} = props;
+    const {label, rows, columns, identify, describe, order = "", memory, limit, selected, onSelect, menu} = props;
     const [stored, storeOrder] = usePreference(`order.${memory ?? label}`);
     const anchor = useRef<string>(undefined);
     const current: string = stored ?? order;
@@ -69,10 +71,12 @@ export function DataTable<Row>(props: TableProps<Row>): ReactElement {
     const sorted: readonly Row[] = useMemo(() => {
         const sort = columns.find(column => column.key === sorting)?.sort;
 
-        return sort === undefined
+        const ordered: readonly Row[] = sort === undefined
             ? rows
             : rows.toSorted((left, right) => compareValues(sort(left), sort(right), falling ? -1 : 1));
-    }, [rows, columns, sorting, falling]);
+
+        return limit === undefined ? ordered : ordered.slice(0, limit);
+    }, [rows, columns, sorting, falling, limit]);
 
     const keys: readonly string[] = sorted.map(identify);
     const count: number = keys.filter(key => selected?.has(key) === true).length;

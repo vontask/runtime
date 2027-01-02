@@ -71,12 +71,14 @@ interface SelectionProps {
     readonly count: number;
     /** The singular, such as "instance". */
     readonly noun: string;
+    /** Needed where the plural takes more than an "s". */
+    readonly plural?: string;
     readonly children: ReactNode;
     readonly onClear: () => void;
 }
 
 /** Actions for the selected rows. The region stays in the page, so that a changed count is announced. */
-export function SelectionBar({count, noun, children, onClear}: SelectionProps): ReactElement {
+export function SelectionBar({count, noun, plural = `${noun}s`, children, onClear}: SelectionProps): ReactElement {
     return (
         <div
             className={count === 0
@@ -84,7 +86,7 @@ export function SelectionBar({count, noun, children, onClear}: SelectionProps): 
                 : "mb-2 flex min-h-9 flex-wrap items-center gap-2 rounded-sm bg-here-wash py-1 pr-1 pl-3"}
         >
             <span role="status" className="font-medium">
-                {count > 0 && `${count} ${noun}${count === 1 ? "" : "s"} selected`}
+                {count > 0 && `${count} ${count === 1 ? noun : plural} selected`}
             </span>
             {count > 0 && (
                 <>

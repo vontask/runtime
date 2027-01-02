@@ -179,3 +179,37 @@ export function useUndo(): UseMutationResult<void, Error, Change> {
         onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),
     });
 }
+
+export interface Withdrawal {
+    readonly items: readonly Held[];
+    /** Drops the drafted changes and keeps what is published, or removes the published entries as well. */
+    readonly depth: "draft" | "entry";
+}
+
+/** Withdraws several entries together. They share one draft, which is created first if there is none. */
+export function useWithdrawal(): UseMutationResult<void, Error, Withdrawal> {
+    const {id} = useWorkspace();
+    const {draft, select} = useDraft();
+    const client = useQueryClient();
+    const announce = useToast();
+
+    return useMutation({
+        mutationFn: async ({items, depth}) => {
+            const destination: Schema<"Draft"> = draft ?? await unwrap(api.POST("/workspaces/{workspaceId}/drafts", {
+                params: {path: {workspaceId: id}},
+                body: {title: `Remove ${items.length} entries`},
+            }));
+
+            select(destination.id);
+
+            for (const held of items) {
+                await withdraw(id, destination.id, depth === "entry" ? held : {...held, entry: undefined});
+            }
+        },
+        onSuccess: (_, {items, depth}) => announce(depth === "draft"
+            ? `${items.length} changes dropped from your draft`
+            : `Removal of ${items.length} entries added to your draft`),
+        onError: error => announce(error.message, true),
+        onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),
+    });
+}

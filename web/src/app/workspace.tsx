@@ -55,6 +55,19 @@ export function useWorkspace(): Workspace {
     return workspace;
 }
 
+interface ScopeProps {
+    readonly environment: Environment | undefined;
+    readonly children: ReactNode;
+}
+
+/** Views one environment whatever the address says, such as the one that an instance belongs to. */
+export function EnvironmentScope({environment, children}: ScopeProps): ReactElement {
+    const workspace: Workspace = useWorkspace();
+    const value: Workspace = useMemo(() => ({...workspace, environment}), [workspace, environment]);
+
+    return <WorkspaceContext value={value}>{children}</WorkspaceContext>;
+}
+
 /** Changes the viewed environment and keeps the rest of the address. */
 export function useEnvironment(): (environment: Environment | undefined) => void {
     const navigate = useNavigate();
