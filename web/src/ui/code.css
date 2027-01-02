@@ -14,7 +14,7 @@
     --code-type: #855c00;
     --code-comment: #636c9a;
     --code-link: #0a6b86;
-    --code-gutter: #7d87a8;
+    --code-gutter: #667093;
     --code-gutter-active: #3d4566;
     --code-row: #f0f2f8;
     --code-caret: #b36b00;
@@ -51,7 +51,7 @@
     --code-type: #ffcb6b; /* DEFAULT_CLASS_NAME, DEFAULT_ATTRIBUTE */
     --code-comment: #717cb4; /* DEFAULT_LINE_COMMENT */
     --code-link: #89ddf7; /* HYPERLINK_ATTRIBUTES */
-    --code-gutter: #475f63; /* LINE_NUMBERS_COLOR */
+    --code-gutter: #6b868b; /* LINE_NUMBERS_COLOR, raised until the numbers reach the contrast of AA */
     --code-gutter-active: #84ffff; /* SELECTED_INDENT_GUIDE */
     --code-row: #12141c; /* CARET_ROW_COLOR */
     --code-caret: #ffcc00; /* CARET_COLOR */
