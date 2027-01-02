@@ -10,6 +10,7 @@ them.
 - [Identity providers](#identity-providers) - **Mandatory:** OpenID Connect sign-in, linking, and new accounts.
 - [Groups](#groups) - **Mandatory:** How a provider's groups give and remove access.
 - [Second factors](#second-factors) - **Mandatory:** Challenges, passkeys, recovery codes, and replay.
+- [Passwords](#passwords) - **Mandatory:** Stored hashes, imported ones, and what timing can reveal.
 - [Account recovery](#account-recovery) - **Mandatory:** Reset codes, and signing in when a provider is down.
 - [Caller addresses](#caller-addresses) - **Mandatory:** Trusted proxies and token networks.
 - [Request limits](#request-limits) - **Mandatory:** Budgets, and why they cannot lock an owner out.
@@ -84,6 +85,47 @@ an IP address, which browsers do not accept for passkeys.
 
 Adding the first factor returns 10 recovery codes that are never shown again. Each replaces a second factor for one
 sign-in, and generating a new set invalidates the old one. Changes to factors and recovery codes are audited.
+
+## Passwords
+
+Runtime stores the argon2id hash of a password. Somebody with access to the server can give an account the bcrypt hash
+of a password that the person already uses elsewhere, for example in a Pterodactyl panel:
+
+```sh
+runtime-server import-password [--replace-password] <email> < hash
+```
+
+The command reads the hash from standard input, and neither its output, an error, nor the audit log repeats it. It
+accepts the variants `$2a$`, `$2b$`, and `$2y$` with a cost from 10 to 12. At 12 an attempt takes four times as long as
+at 10, and a higher cost would let a few attempts occupy the server.
+
+An import ends every session of the account, and like a reset it is recorded for the installation and for every
+workspace the account belongs to. Second factors, SSH keys, linked identities, and API tokens stay as they are. An
+account with a password from its administrator can receive an import. One whose password the person has changed,
+recovered, or already converted is refused with `password_set` unless `--replace-password` is given. The audit log is
+what distinguishes the two, so an account is refused as well when records from the time since its creation have been
+pruned.
+
+**Conversion.** The first correct password, at sign-in, over SFTP, or as the current password of a change, replaces the
+imported hash with an argon2id one and is recorded as `password.converted`. This happens before a second factor is
+asked for, because the password has been proven by then. The replacement applies only while the stored hash is still
+the one that was checked. Otherwise the password is checked against the newer hash, so a conversion never undoes a
+change, and several first sign-ins at once all succeed.
+
+**Long passwords.** Bcrypt reads 72 bytes and ignores the rest. Runtime refuses a longer password for an imported hash,
+because it could not tell whether the rest is right and would store it unverified. The same applies to a password that
+contains a zero byte. Somebody whose password is longer needs a reset code.
+
+**Timing.** An address without an account, or an account without a password, costs the same computation as a wrong
+password. The two kinds of hash take different times, so while any account has an imported hash, every refused attempt
+does the work of both, with the bcrypt part at the highest cost that is still stored. An account with a lower cost
+makes up the difference with further computations. Attempts cost a single argon2id hash again once the last imported
+one has been converted. What remains visible:
+
+- A correct password takes a little longer than a wrong one, because it opens a session. Its answer says so anyway.
+- Anybody can notice that some account has an imported hash, but not which one.
+- Differences of a database query or of the load on the server remain, and the limits on attempts bound how often they
+  can be measured.
 
 ## Account recovery
 

@@ -108,7 +108,7 @@ func (handler *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	matches, err := verify(ctx, body.Password, hash)
+	matches, hash, err := handler.check(ctx, user.ID, user.Name, body.Password, hash)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)

@@ -26,6 +26,32 @@ password on yourself and ask the person to change it. Without `--create`, only a
 A new member belongs to the workspace but has no permission in it until you grant a role. People who already have
 accounts at an identity provider can [sign in there](/docs/runtime/security/identity-providers) instead.
 
+### Keeping a password from another panel
+
+People who come from Pterodactyl or Pelican can keep the password they have there. Those panels store it as a bcrypt
+hash in the column `password` of their table `users`. Whoever can run commands on the server gives the hash to an existing
+account, and pipes it straight from the database so that it is never displayed or saved:
+
+```sh
+cd /opt/runtime
+read-hash-from-panel | docker compose exec -T server runtime-server import-password bo@example.com
+```
+
+Replace `read-hash-from-panel` with the query for your panel's database. It has to print only the hash of this one person,
+which must have a cost from 10 to 12. Laravel, on which both panels are built, uses 10 or 12 by default.
+
+The person then signs in with the password from the panel, and the one the account had before no longer works. Runtime
+replaces the hash with its own, stronger kind at the first sign-in. A later change in the panel has no effect here. The
+import ends all sessions of the account.
+
+Some things are not carried over:
+
+- **Second factors** from the panel have to be [added again](#adding-a-second-factor).
+- **Passwords longer than 72 bytes** are refused, because bcrypt ignores everything after that. The person needs
+  [a reset code](#a-forgotten-password) instead.
+- **A password that the person has already set or used in Runtime** stays in place, and the command reports
+  `password_set`. Add `--replace-password` only if they want the one from the panel.
+
 ## Adding a second factor
 
 A stolen or reused password is enough to open an account that has nothing else. With a second factor, signing in also

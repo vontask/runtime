@@ -323,7 +323,9 @@ func (handler *Handler) AuthenticateSftpPassword(
 	const read = "SELECT id, name, administrator, coalesce(password_hash, $2) FROM users WHERE email = $1"
 
 	var user generated.User
-	var hash string
+
+	// Stays in place when no account uses the address, which then costs as much as a wrong password.
+	hash := decoy
 
 	lookupErr := handler.pool.QueryRow(ctx, read, normalised, decoy).
 		Scan(&user.ID, &user.Name, &user.Administrator, &hash)
@@ -342,7 +344,7 @@ func (handler *Handler) AuthenticateSftpPassword(
 		return access.Principal{}, "", err
 	}
 
-	matches, err := verify(ctx, password, hash)
+	matches, hash, err := handler.check(ctx, user.ID, user.Name, password, hash)
 
 	if err != nil {
 		return access.Principal{}, "", err
