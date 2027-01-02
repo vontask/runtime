@@ -15,6 +15,8 @@ import {More} from "@/ui/ledger";
 import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
+import {Status} from "@/ui/status";
+import {SearchField} from "@/ui/toolbar";
 
 import {useCriteria} from "./address";
 import {describeAudit, describeOutcome, type AuditRecord} from "./audit-text";
@@ -67,7 +69,20 @@ export function RecordList({chain, place}: ListProps): ReactElement {
     const query = chain === undefined ? general : local;
     const records: readonly AuditRecord[] = query.data?.pages.flatMap(page => page.items) ?? [];
     const actions: readonly string[] = [...new Set(records.map(record => record.action))].sort();
-    const {findEnvironment} = useWorkspace();
+    const {findScope, findEnvironment} = useWorkspace();
+    const text: string = criteria.text.trim().toLowerCase();
+
+    const found: readonly AuditRecord[] = text === ""
+        ? records
+        : records.filter(record => {
+            const {title, subject = "", detail = ""} = describeAudit(record);
+            const place: string = findScope(record.scopeId ?? "")?.scope.name ?? "";
+
+            return [record.actor.name, record.owner?.name ?? "", title, subject, detail, place]
+                .join(" ")
+                .toLowerCase()
+                .includes(text);
+        });
 
     const columns: readonly Column<AuditRecord>[] = [
         {
@@ -116,15 +131,20 @@ export function RecordList({chain, place}: ListProps): ReactElement {
             />
             {query.error !== null && <Failure error={query.error} subject="activity" retry={query.refetch} />}
             {query.isPending && <Pending rows={8} />}
-            {query.isSuccess && records.length === 0 && (
+            {query.isSuccess && found.length === 0 && (
                 <p className="py-2 text-ink-mute">
-                    {countCriteria(criteria) > 0 ? "Nothing matches these filters." : "Nothing has been recorded yet."}
+                    {records.length > 0 && query.hasNextPage && (
+                        "No match among the newest entries. Load more to search older ones."
+                    )}
+                    {(records.length === 0 || !query.hasNextPage) && (countCriteria(criteria) > 0
+                        ? "Nothing matches these filters."
+                        : "Nothing has been recorded yet.")}
                 </p>
             )}
-            {records.length > 0 && (
+            {found.length > 0 && (
                 <DataTable
                     label="Activity"
-                    rows={records}
+                    rows={found}
                     columns={columns}
                     identify={record => record.id}
                     describe={record => `${describeAudit(record).title}, by ${record.actor.name}`}
@@ -163,7 +183,7 @@ export function RecordList({chain, place}: ListProps): ReactElement {
 }
 
 function ActionCell({record, onOpen}: {readonly record: AuditRecord; readonly onOpen: () => void}): ReactElement {
-    const {title, subject} = describeAudit(record);
+    const {title, subject, detail} = describeAudit(record);
     const result: string | undefined = describeOutcome(record);
 
     return (
@@ -175,13 +195,14 @@ function ActionCell({record, onOpen}: {readonly record: AuditRecord; readonly on
                 className="text-left decoration-edge underline-offset-3 hover:underline pointer-coarse:min-h-6"
             >
                 {title}
-                {subject !== undefined && <span className="text-ink-soft"> {subject}</span>}
+                {subject !== undefined && <span className="font-medium"> {subject}</span>}
+                {detail !== undefined && <span className="text-ink-soft"> {detail}</span>}
             </button>
             {result !== undefined && (
-                <span
-                    className={`block text-note ${record.outcome === "succeeded" ? "text-ink-mute" : "font-medium text-warn"}`}
-                >
-                    {result}
+                <span className="block text-note text-ink-mute">
+                    {record.outcome === "succeeded"
+                        ? result
+                        : <Status tone={record.outcome === "denied" ? "warning" : "failed"}>{result}</Status>}
                 </span>
             )}
         </>
@@ -197,14 +218,20 @@ interface BarProps extends ListProps {
 }
 
 function FilterBar({chain, place, criteria, actions, onChange, onExport}: BarProps): ReactElement {
-    const {outcome, resource, request} = criteria;
+    const {text, outcome, resource, request} = criteria;
     const count: number = countCriteria(criteria);
-    const hidden: number = count - [outcome, resource, request].filter(value => value !== "").length;
+    const hidden: number = count - [text, outcome, resource, request].filter(value => value !== "").length;
     const [expanded, setFiltersExpanded] = useState(hidden > 0);
 
     return (
         <div className="mb-2 grid gap-3">
             <div className="flex flex-wrap items-center gap-2">
+                <SearchField
+                    label="Search activity"
+                    className="w-full sm:w-60"
+                    value={text}
+                    onChange={value => onChange({text: value})}
+                />
                 <Choice
                     label="Outcome"
                     value={outcome}

@@ -50,6 +50,39 @@ export function holdsOutput(
     return PROCEDURES.has(stage) && !REPORTS.test(message);
 }
 
+/** What each stage that an agent reports is for. A newer agent may know others, which appear under their own name. */
+const STAGES: Readonly<Record<string, string>> = {
+    prepare: "Prepare",
+    stage: "Download",
+    provision: "Create instance",
+    takeover: "Take over data",
+    import: "Import data",
+    snapshot: "Back up",
+    drift: "Live changes",
+    settings: "Settings",
+    hook: "Hook",
+    hooks: "Hooks",
+    change: "Change hook",
+    drain: "Drain players",
+    stop: "Stop",
+    promote: "Put in place",
+    install: "Install",
+    upgrade: "Upgrade",
+    start: "Start",
+    ready: "Health check",
+    restore: "Restore data",
+    rollback: "Roll back",
+    remove: "Remove",
+    erase: "Delete data",
+    failed: "Failed",
+};
+
+function nameStage(stage: string): string {
+    const words: string = stage.replaceAll("_", " ");
+
+    return STAGES[stage] ?? `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
 const CLOCK = new Intl.DateTimeFormat("en-AU", {
     hour: "2-digit",
     minute: "2-digit",
@@ -82,7 +115,7 @@ export function EventList({events, live}: ListProps): ReactElement {
                         )}
                         <li className="flex items-baseline gap-x-4 py-0.5 max-sm:flex-wrap">
                             <time dateTime={at} className="shrink-0 text-ink-mute tabular-nums">{CLOCK.format(new Date(at))}</time>
-                            <span className="w-20 shrink-0 truncate text-ink-soft" title={stage}>{stage}</span>
+                            <span className="w-28 shrink-0 truncate text-ink-soft">{nameStage(stage)}</span>
                             <span className="min-w-0 break-words max-sm:basis-full">
                                 {outcome !== undefined && <span className="block font-medium">{outcome}</span>}
                                 {reported !== undefined && <span className="block font-medium">{reported}</span>}

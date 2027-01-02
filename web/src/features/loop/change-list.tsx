@@ -29,6 +29,7 @@ import {
     type LoopAction,
 } from "./loop-actions";
 import {
+    assessState,
     CHANGE_VIEWS,
     describeForm,
     explainState,
@@ -218,12 +219,12 @@ export function ChangeList({place, hidden = [], general = false, empty}: ListPro
 
 function ChangeState({change}: {readonly change: LiveChange}): ReactElement {
     const {state, dueAt, action} = change;
-    const {label, tone} = STATES[state];
+    const explanation: string = explainState(change);
 
     return (
         <>
-            <Status tone={tone}>{label}</Status>
-            <span className="block max-w-md text-note text-ink-soft">{explainState(change)}</span>
+            <Status tone={assessState(change)}>{STATES[state].label}</Status>
+            <span className="block max-w-80 truncate text-note text-ink-soft" title={explanation}>{explanation}</span>
             {dueAt !== undefined && state !== "restored" && (
                 <span className="block text-note text-ink-soft">
                     {action === "restore" ? "Undone" : "Raises an alert"} <Moment at={dueAt} />

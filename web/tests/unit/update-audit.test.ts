@@ -55,7 +55,7 @@ describe("update records", () => {
         const details = {from: "1.0.0", to: "1.1.0", state: "failed", code: "migration_failed"};
 
         expect(describeAudit({action: "update.finished", details}))
-            .toEqual({title: "Could not update Runtime: a migration failed", subject: "1.1.0"});
+            .toEqual({title: "Could not update Runtime: a migration failed", subject: undefined, detail: "1.1.0"});
 
         const restored = {action: "agent.update_finished", code: "update_failed", details: {state: "restored"}};
 

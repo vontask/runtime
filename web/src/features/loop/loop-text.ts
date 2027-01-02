@@ -30,7 +30,7 @@ export const STATES: Readonly<Record<LiveState, StateText>> = {
     },
     conflict: {
         label: "Conflict",
-        tone: "warning",
+        tone: "failed",
         detail: "Two sides changed the same place, so a person has to choose one.",
     },
     proposed: {
@@ -122,6 +122,26 @@ export function explainReason(reason: string | undefined, message?: string): str
 
 export function explainState({state, reason, message}: Pick<LiveChange, "state" | "reason" | "message">): string {
     return explainReason(reason, message) ?? STATES[state].detail;
+}
+
+/** Reasons that go away by themselves, so that nobody has to act on them. */
+const PASSING: ReadonlySet<string> = new Set([
+    "settling",
+    "churn",
+    "slowed",
+    "upload_pending",
+    "state_invalid",
+    "restart_required",
+    "policy_changed",
+    "restore_requested",
+    "reconciliation_failed",
+]);
+
+/** Keeps the warning for what a person has to decide. */
+export function assessState({state, reason = ""}: Pick<LiveChange, "state" | "reason">): StatusTone {
+    const {tone} = STATES[state];
+
+    return tone === "warning" && PASSING.has(reason) ? "waiting" : tone;
 }
 
 /** What the change consists of, which a list shows without the content itself. */

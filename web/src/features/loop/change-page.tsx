@@ -23,7 +23,7 @@ import {DecisionDialog} from "./decision-dialog";
 import {EventLog} from "./event-log";
 import {InstanceComparison} from "./instance-comparison";
 import {ACTIONS, listActions, type LoopAction} from "./loop-actions";
-import {explainState, isBinary, STATES, type LiveChange} from "./loop-text";
+import {assessState, explainState, isBinary, STATES, type LiveChange} from "./loop-text";
 import {useOperations} from "./source-values";
 
 export function ChangePage(): ReactElement {
@@ -110,12 +110,11 @@ function ChangeReview({change}: {readonly change: LiveChange}): ReactElement {
 function ChangeSummary({change}: {readonly change: LiveChange}): ReactElement {
     const {findEnvironment} = useWorkspace();
     const {applicationId, environmentId, state, instanceName, latestAt, origin} = change;
-    const {label, tone} = STATES[state];
 
     return (
         <>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <Status tone={tone}>{label}</Status>
+                <Status tone={assessState(change)}>{STATES[state].label}</Status>
                 <span>
                     <ScopeLink scopeId={applicationId} environmentId={environmentId} />
                     {" in "}

@@ -7,6 +7,8 @@ interface AuditText {
     readonly title: string;
     /** The name of what was acted on, when the record carries one. */
     readonly subject: string | undefined;
+    /** The version or target that follows the name. */
+    readonly detail: string | undefined;
 }
 
 const RESOURCES: Readonly<Record<string, string>> = {
@@ -190,6 +192,19 @@ const MIRROR_REASONS: Readonly<Record<string, string>> = {
     dependency_missing: "something it needs is missing",
 };
 
+/** Common codes whose own words would not explain them. Others read well enough without their underscores. */
+const REASONS: Readonly<Record<string, string>> = {
+    forbidden: "missing permission",
+    unauthenticated: "not signed in",
+    invalid_credentials: "wrong name or password",
+    internal: "unexpected error",
+    internal_error: "unexpected error",
+    not_found: "it no longer exists",
+    validation_failed: "invalid input",
+    version_conflict: "somebody else changed it first",
+    quota_exceeded: "a quota is used up",
+};
+
 const NAMING_KEYS: readonly string[] = ["name", "title", "path", "role", "message"];
 
 function capitalise(text: string): string {
@@ -215,7 +230,6 @@ export function describeAudit(
     const target: unknown = details["to"];
 
     const parts: readonly string[] = [
-        ...(typeof naming === "string" ? [naming] : []),
         ...(typeof version === "number" ? [`${resource === "revision" ? "r" : "v"}${version}`] : []),
         ...(isUpdate(action) && typeof target === "string" ? [target] : []),
     ];
@@ -232,7 +246,8 @@ export function describeAudit(
 
     return {
         title: reason === undefined ? title : `${title}: ${reason}`,
-        subject: parts.length === 0 ? undefined : parts.join(" "),
+        subject: typeof naming === "string" ? naming : undefined,
+        detail: parts.length === 0 ? undefined : parts.join(" "),
     };
 }
 
@@ -263,7 +278,11 @@ export function describeOutcome({action, outcome, code, occurrences}: AuditRecor
     const verb: string = outcome === "denied" ? "Refused" : "Failed";
 
     // A code that the title already puts into words would only repeat it.
-    const raw: string = code === undefined || findReason(action, code) !== undefined ? "" : ` (${code})`;
+    const hidden: boolean = code === "failed" || findReason(action, code) !== undefined;
 
-    return `${verb}${raw}${repeats}`;
+    const reason: string = code === undefined || hidden
+        ? ""
+        : `: ${REASONS[code] ?? code.replaceAll("_", " ")}`;
+
+    return `${verb}${reason}${repeats}`;
 }

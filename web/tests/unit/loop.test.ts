@@ -9,6 +9,7 @@ import {explainKeys, findFormer, findValue, joinKey, readOperations} from "@/fea
 import {describePlace, explainEvidence} from "@/features/loop/finding-text";
 import {describeLive} from "@/features/loop/live-text";
 import {
+    assessState,
     describeEvent,
     describeForm,
     explainState,
@@ -290,4 +291,10 @@ describe("whether Loop concerns a place", () => {
         expect(concernsPlace(policy({instanceId: "i2"}), {node: north, instanceId: "i1"})).toBe(false);
         expect(concernsPlace(policy({kind: "detection"}), {node: north})).toBe(false);
     });
+});
+
+it("keeps the warning for edits that wait for a person", () => {
+    expect(assessState({state: "conflict"})).toBe("failed");
+    expect(assessState({state: "held", reason: "credentials_detected"})).toBe("warning");
+    expect(assessState({state: "held", reason: "upload_pending"})).toBe("waiting");
 });

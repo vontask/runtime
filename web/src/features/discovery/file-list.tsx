@@ -11,7 +11,7 @@ import {useAddress} from "@/features/loop/address";
 import {FilterBar} from "@/features/loop/list-filter";
 import {Button} from "@/ui/button";
 import {DataTable, type Column} from "@/ui/data-table";
-import {Choice} from "@/ui/field";
+import {Select} from "@/ui/field";
 import type {IconName} from "@/ui/icon";
 import {More} from "@/ui/ledger";
 import {Divider, Item} from "@/ui/menu";
@@ -95,7 +95,9 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
             label: "Application",
             render: ({applicationId, environmentId}: FoundFile) => (
                 <>
-                    <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+                    <span className="pointer-coarse:[&_a]:inline-block pointer-coarse:[&_a]:py-1">
+                        <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+                    </span>
                     <span className="block text-note text-ink-mute">{findEnvironment(environmentId)?.name}</span>
                 </>
             ),
@@ -110,12 +112,16 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
     return (
         <>
             <FilterBar general={general}>
-                <Choice
-                    label="Files to show"
+                <Select
+                    aria-label="Files to show"
+                    className="sm:max-w-48"
                     value={view}
-                    options={VIEWS}
-                    onChange={value => updateAddress({state: value === "candidate" ? undefined : value})}
-                />
+                    onChange={event => updateAddress({
+                        state: event.target.value === "candidate" ? undefined : event.target.value,
+                    })}
+                >
+                    {VIEWS.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
+                </Select>
             </FilterBar>
             {query.error !== null && (
                 <Failure error={query.error} subject="files outside the configuration" retry={query.refetch} />

@@ -40,8 +40,7 @@ export function LoopPage(): ReactElement {
     return (
         <Page
             title="Live changes"
-            summary={"Edits that someone made to files on running instances. Publish each one to the "
-                + "configuration, undo it, or keep it on that instance."}
+            summary="Files edited on running instances that need a decision."
             actions={manageable && (
                 <Link
                     to="/$workspace/policies/$policyId"

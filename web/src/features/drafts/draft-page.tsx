@@ -166,10 +166,7 @@ export function DraftPage(): ReactElement {
             {open && existing.length > 0 && (
                 <Violations title="Problems that already exist without this draft" violations={existing} />
             )}
-            <Section
-                title="Changes"
-                note={open ? "What publishing this draft writes into the configuration." : undefined}
-            >
+            <Section title="Changes">
                 {changes.error !== null
                     && <Failure error={changes.error} subject="the changes" retry={changes.refetch} />}
                 {changes.isPending && <Pending rows={3} />}
@@ -186,10 +183,7 @@ export function DraftPage(): ReactElement {
                 )}
             </Section>
             {open && items.length > 0 && (
-                <Section
-                    title="Affected applications"
-                    note="What will differ for each application once this is published and then deployed."
-                >
+                <Section title="Affected applications">
                     {preview.error !== null
                         && <Failure error={preview.error} subject="the impact" retry={preview.refetch} />}
                     {preview.isPending && <Pending rows={3} label="Working out the impact" />}

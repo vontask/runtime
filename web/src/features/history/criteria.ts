@@ -6,6 +6,8 @@ export type AuditPlace = Pick<AuditFilter, "scopeId" | "groupId" | "instanceId">
 
 /** What the filter controls hold. An empty text means that the control does not narrow the list. */
 export interface Criteria {
+    /** Narrows the records that have loaded. The server cannot search for words. */
+    readonly text: string;
     readonly outcome: Schema<"AuditOutcome"> | "";
     readonly person: string;
     readonly actor: Schema<"ActorKind"> | "";
@@ -20,6 +22,7 @@ export interface Criteria {
 }
 
 export const NO_CRITERIA: Criteria = {
+    text: "",
     outcome: "",
     person: "",
     actor: "",
@@ -34,6 +37,7 @@ export const NO_CRITERIA: Criteria = {
 
 /** The name of every filter in the address. */
 export const KEYS: Readonly<Record<keyof Criteria, string>> = {
+    text: "search",
     outcome: "state",
     person: "person",
     actor: "actor",
@@ -108,5 +112,5 @@ export function createFilter(criteria: Criteria): AuditFilter {
 }
 
 export function countCriteria(criteria: Criteria): number {
-    return Object.keys(createFilter(criteria)).length;
+    return Object.keys(createFilter(criteria)).length + (criteria.text === "" ? 0 : 1);
 }

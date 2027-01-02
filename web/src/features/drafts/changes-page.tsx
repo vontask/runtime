@@ -115,14 +115,15 @@ function DraftList({choice}: ListProps): ReactElement {
     return (
         <>
             <Toolbar label="Lists and search">
-                {choice}
                 {drafts.length > 0 && (
                     <SearchField
                         label="Search drafts"
+                        className="w-full sm:w-60"
                         value={search}
                         onChange={value => updateAddress({search: value})}
                     />
                 )}
+                {choice}
             </Toolbar>
             {query.error !== null && <Failure error={query.error} subject="drafts" retry={query.refetch} />}
             {query.isPending && <Pending rows={3} />}
@@ -230,14 +231,15 @@ function RevisionList({choice}: ListProps): ReactElement {
     return (
         <>
             <Toolbar label="Lists and search">
-                {choice}
                 {revisions.length > 0 && (
                     <SearchField
                         label="Search revisions"
+                        className="w-full sm:w-60"
                         value={search}
                         onChange={value => updateAddress({search: value})}
                     />
                 )}
+                {choice}
             </Toolbar>
             {query.error !== null && <Failure error={query.error} subject="revisions" retry={query.refetch} />}
             {query.isPending && <Pending />}

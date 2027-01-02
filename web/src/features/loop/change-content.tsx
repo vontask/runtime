@@ -103,8 +103,8 @@ function describeAbsence({form, withheld = []}: LiveChange): string {
         + "nothing to compare.";
 }
 
-const EFFECTS: Readonly<Record<KeyEffect, {readonly label: string; readonly detail: string}>> = {
-    sets: {label: "Sets a value", detail: "The application gets a value of its own."},
+const EFFECTS: Readonly<Record<KeyEffect, {readonly label: string; readonly detail?: string}>> = {
+    sets: {label: "Sets a value"},
     appends: {label: "Adds to the list", detail: "The rest of the list stays inherited."},
     removes: {label: "Removes the key", detail: "The application drops a key that it would inherit."},
     inherits: {label: "Restores inheritance", detail: "The application’s own setting goes away."},
@@ -186,7 +186,7 @@ function EffectMark({effect, detached}: EffectProps): ReactElement {
     return (
         <>
             <span className="font-medium">{label}</span>
-            {!detached && <span className="block text-note text-ink-mute">{detail}</span>}
+            {!detached && detail !== undefined && <span className="block text-note text-ink-mute">{detail}</span>}
         </>
     );
 }

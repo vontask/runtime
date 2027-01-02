@@ -36,10 +36,10 @@ export function RecordDialog({record, onFilter, onClose}: DialogProps): ReactEle
     const {slug, findEnvironment} = useWorkspace();
     const {actor, owner, action, code, scopeId, resourceKind, resourceId, requestId, revision} = record;
     const {policies = [], details = {}} = record;
-    const {title, subject} = describeAudit(record);
+    const {title, subject, detail} = describeAudit(record);
 
     return (
-        <Dialog open title={title} summary={subject} onClose={onClose}>
+        <Dialog open title={title} summary={[subject, detail].filter(Boolean).join(" ") || undefined} onClose={onClose}>
             <div className="overflow-y-auto px-5 pt-1 pb-5">
                 <dl className="border-t border-edge">
                     <Fact label="When">{formatExact(record.at)}</Fact>
@@ -54,7 +54,7 @@ export function RecordDialog({record, onFilter, onClose}: DialogProps): ReactEle
                     <Fact label="Action"><code className="font-mono text-code">{action}</code></Fact>
                     <Fact label="Outcome">
                         {describeOutcome(record) ?? "Succeeded"}
-                        {code !== undefined && record.outcome === "succeeded" && ` (${code})`}
+                        {code !== undefined && <> <code className="font-mono text-code text-ink-mute">{code}</code></>}
                     </Fact>
                     {scopeId !== undefined && (
                         <Fact label="Where">

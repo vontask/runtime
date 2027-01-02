@@ -31,6 +31,8 @@ interface TableProps {
     };
     readonly hidden?: readonly DeploymentColumn[];
     readonly empty: string;
+    /** Narrows the deployments that have loaded to those that contain this text. */
+    readonly search?: string;
     /** Shows only the newest. Without it, older pages can be loaded. */
     readonly limit?: number;
 }
@@ -41,11 +43,24 @@ export function describeProgress({total, succeeded, failed}: Schema<"DeploymentP
     return total === 0 ? "No instances" : `${succeeded} of ${total}${failures}`;
 }
 
-export function DeploymentTable({query, hidden = [], empty, limit}: TableProps): ReactElement {
+export function DeploymentTable({query, hidden = [], empty, search = "", limit}: TableProps): ReactElement {
     const {slug, can, findScope, findEnvironment} = useWorkspace();
     const [cancelled, setCancelledDeployment] = useState<Deployment>();
     const navigate = useNavigate();
     const {data, error, refetch} = query;
+
+    /** What a row shows, as far as somebody could search for it. */
+    function listWords(deployment: Deployment): readonly string[] {
+        const {applicationId, environmentId, author, message = ""} = deployment;
+
+        return [
+            assessDeployment(deployment).label,
+            findScope(applicationId)?.scope.name ?? "",
+            findEnvironment(environmentId)?.name ?? "",
+            author.name,
+            message,
+        ];
+    }
 
     if (error !== null) {
         return <Failure error={error} subject="deployments" retry={refetch} />;
@@ -55,10 +70,24 @@ export function DeploymentTable({query, hidden = [], empty, limit}: TableProps):
         return <Pending />;
     }
 
-    const items: readonly Deployment[] = data.pages.flatMap(page => page.items).slice(0, limit);
+    const text: string = search.trim().toLowerCase();
+
+    const items: readonly Deployment[] = data.pages
+        .flatMap(page => page.items)
+        .filter(deployment => text === "" || listWords(deployment).join(" ").toLowerCase().includes(text))
+        .slice(0, limit);
 
     if (items.length === 0) {
-        return <p className="py-3 text-ink-mute">{empty}</p>;
+        const partial: boolean = text !== "" && query.hasNextPage;
+
+        return (
+            <>
+                <p className="py-3 text-ink-mute">
+                    {partial ? "No match among the newest deployments. Load more to search older ones." : empty}
+                </p>
+                {partial && <More query={query} />}
+            </>
+        );
     }
 
     const columns: readonly Column<Deployment>[] = [

@@ -27,7 +27,7 @@ import {Callout, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Picker, type PickerOption} from "@/ui/picker";
 import {Status} from "@/ui/status";
-import {Toolbar} from "@/ui/toolbar";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {countNoun} from "@/features/groups/group-text";
 import {OUTCOMES as HOOK_OUTCOMES} from "@/features/hooks/hook-text";
@@ -53,9 +53,9 @@ const STATES: readonly {readonly value: DeploymentState; readonly label: string}
 
 export function DeploymentsPage(): ReactElement {
     const {id, name, tree, environment} = useWorkspace();
-    const [{state: wanted, scope}, updateAddress] = useAddress();
+    const [{state: wanted, scope, search = ""}, updateAddress] = useAddress();
     const state: DeploymentState | undefined = STATES.find(({value}) => value === wanted)?.value;
-    const filtered: boolean = state !== undefined || scope !== undefined;
+    const filtered: boolean = state !== undefined || scope !== undefined || search !== "";
 
     const applications: readonly PickerOption[] = [...tree.nodes.values()]
         .filter(node => node.scope.kind === "application")
@@ -73,6 +73,12 @@ export function DeploymentsPage(): ReactElement {
             summary="A deployment makes running instances use the published configuration, a few at a time."
         >
             <Toolbar label="Deployment filters">
+                <SearchField
+                    label="Search deployments"
+                    className="w-full sm:w-60"
+                    value={search}
+                    onChange={value => updateAddress({search: value})}
+                />
                 <Picker
                     aria-label={`Application: ${applications.find(({value}) => value === scope)?.label
                         ?? "All applications"}`}
@@ -94,7 +100,7 @@ export function DeploymentsPage(): ReactElement {
                     <Button
                         small
                         tone="quiet"
-                        onClick={() => updateAddress({state: undefined, scope: undefined})}
+                        onClick={() => updateAddress({state: undefined, scope: undefined, search: undefined})}
                     >
                         Clear filters
                     </Button>
@@ -102,6 +108,7 @@ export function DeploymentsPage(): ReactElement {
             </Toolbar>
             <DeploymentTable
                 query={deployments}
+                search={search}
                 hidden={environment === undefined ? [] : ["environment"]}
                 empty={filtered
                     ? "No deployment matches these filters."

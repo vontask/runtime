@@ -77,11 +77,9 @@ export function FilterBar({general, children}: BarProps): ReactElement {
 
     return (
         <div className="mb-3 flex flex-wrap items-center gap-2">
+            <PathSearch value={search} onChange={value => updateAddress({search: value})} />
             {children}
-            <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
-                {general && <ScopeSelect value={scope} onChange={value => updateAddress({scope: value})} />}
-                <PathSearch value={search} onChange={value => updateAddress({search: value})} />
-            </div>
+            {general && <ScopeSelect value={scope} onChange={value => updateAddress({scope: value})} />}
         </div>
     );
 }

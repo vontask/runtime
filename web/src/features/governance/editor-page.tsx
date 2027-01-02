@@ -68,23 +68,8 @@ export function EditorPage(): ReactElement {
     return <PolicyEditor key={policy.id} kind={policy.kind} policy={policy} />;
 }
 
-function PolicyTrail(): ReactElement {
-    const {slug} = useWorkspace();
-
-    return (
-        <Link
-            to="/$workspace/settings/$section"
-            params={{workspace: slug, section: "policies"}}
-            search={previous => ({env: previous.env})}
-            className="hover:text-ink hover:underline"
-        >
-            Policies
-        </Link>
-    );
-}
-
 function RefusalPage({text}: {readonly text: string}): ReactElement {
-    return <Page title="Policy" crumbs={[<PolicyTrail key="policies" />]}><p className="text-ink-soft">{text}</p></Page>;
+    return <Page title="Policy" crumbs={[]}><p className="text-ink-soft">{text}</p></Page>;
 }
 
 interface EditorProps {
@@ -190,14 +175,14 @@ function PolicyEditor({kind, policy}: EditorProps): ReactElement {
         onSettled: () => client.invalidateQueries({queryKey: [id, "policy"]}),
     });
 
-    const label: string = kind === "loop" ? "Loop" : POLICY_KINDS[kind].label.toLowerCase();
+    const label: string = kind === "loop" ? "live change" : POLICY_KINDS[kind].label.toLowerCase();
     const invalid: boolean = Object.keys(problems).length > 0;
     const shown: Problems = attempted ? problems : {};
 
     return (
         <Page
             title={policy === undefined ? `Add ${label} policy` : `Edit ${label} policy`}
-            crumbs={[<PolicyTrail key="policies" />]}
+            crumbs={[]}
             summary={kind === "loop"
                 ? "Decides what happens when files on running instances differ from what was published."
                 : "Says what counts as a credential, where the built-in detection misses one or is wrong."}
