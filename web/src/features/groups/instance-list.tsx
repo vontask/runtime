@@ -127,10 +127,9 @@ export function InstanceList({node}: {readonly node: ScopeNode}): ReactElement {
             )}
             <InstanceTable
                 query={{data: located?.filter(instance => matchHealth(instance, health)), error, refetch}}
-                hidden={members.size === 0
-                    ? ["application", "environment"]
-                    : ["application", "environment", "agent"]}
-                usage={usage}
+                hidden={["application", "environment"]}
+                // The column that explains the membership needs the room. Monitoring has the measurements.
+                usage={members.size === 0 ? usage : undefined}
                 group={assignGroup}
                 extra={members.size === 0 ? [] : [membership]}
                 empty={data?.length === 0

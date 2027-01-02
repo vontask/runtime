@@ -68,7 +68,7 @@ function GroupSummary({node}: {readonly node: ScopeNode}): ReactElement {
     const count: number = listApplications(node).length;
 
     if (!mixed || data === undefined) {
-        return <p className="mt-1 text-ink-soft">{countNoun(count, "application")} inside</p>;
+        return <p className="mt-1 text-ink-soft">{count === 0 ? "No applications" : countNoun(count, "application")} inside</p>;
     }
 
     const {homeApplications: home, includedApplications: included, instances, waiting, incomplete} = data;
@@ -204,13 +204,11 @@ export function ScopePage(): ReactElement {
             <title>{`${title} · ${applicationName}`}</title>
             <header className="px-4 pt-4 sm:px-6">
                 <Crumbs title={title} crumbs={listCrumbs(node, slug, name)} />
-                <div className="flex flex-wrap items-center gap-x-4 text-ink-mute empty:hidden">
-                    <AlsoLine node={node} />
-                </div>
                 <div className="flex items-start justify-between gap-x-6 gap-y-3 max-sm:flex-wrap">
                     <div className="min-w-0">
                         <h1 className="text-name font-semibold tracking-[-0.01em] break-words">{title}</h1>
                         {!application && <GroupSummary node={node} />}
+                        <div className="mt-0.5 text-ink-mute empty:hidden"><AlsoLine node={node} /></div>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
                         {manageable && (

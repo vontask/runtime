@@ -106,7 +106,7 @@ export function ScopeItems({node, holder, onIntend}: ItemsProps): ReactElement {
                 </Item>
             )}
             {kind !== "root" && (manageable || (vacant && can("group.manage", {scopeId: id}))) && (
-                <Item danger onSelect={() => onIntend({kind: "archive", node})}>Archive</Item>
+                <Item icon="archive" danger onSelect={() => onIntend({kind: "archive", node})}>Archive</Item>
             )}
         </>
     );

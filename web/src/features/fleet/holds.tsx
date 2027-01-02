@@ -174,6 +174,7 @@ export function HoldDialog({target, activeHolds, onClose}: DialogProps): ReactEl
                     {links => (
                         <Input
                             {...links}
+                            autoFocus
                             value={reason}
                             maxLength={500}
                             onChange={event => setReason(event.target.value)}

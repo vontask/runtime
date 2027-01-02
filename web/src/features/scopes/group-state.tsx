@@ -37,7 +37,8 @@ export function GroupState({node}: {readonly node: ScopeNode}): ReactElement {
     return (
         <>
             {holds("instance.read") && <ConcernList node={node} />}
-            {!scope.includes && (
+            {!scope.includes && children.length === 0 && <HomeState node={node} />}
+            {!scope.includes && children.length > 0 && (
                 <Section title="Applications and groups">
                     <HomeState node={node} />
                 </Section>
@@ -98,7 +99,7 @@ function ConcernList({node}: {readonly node: ScopeNode}): ReactElement | null {
         >
             <InstanceTable
                 query={{data: concerns.slice(0, SHOWN), error, refetch}}
-                hidden={environment === undefined ? [] : ["environment"]}
+                hidden={environment === undefined ? ["agent"] : ["agent", "environment"]}
                 empty={null}
             />
         </Section>
