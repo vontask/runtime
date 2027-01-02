@@ -267,7 +267,9 @@ function AvailableList(): ReactElement | null {
                             <span className="font-medium">{plugin.name}</span>
                             <span className="ml-2 text-note text-ink-mute">{`${plugin.packageId} ${plugin.version}`}</span>
                             {!plugin.compatible && (
-                                <span className="ml-3"><Status tone="warning">Incompatible with this server</Status></span>
+                                <span className="ml-3">
+                                    <Status tone="warning">Incompatible with this server</Status>
+                                </span>
                             )}
                             <p className="text-note text-ink-soft">{plugin.description}</p>
                             <p className="text-note text-ink-mute">
