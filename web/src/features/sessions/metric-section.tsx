@@ -12,7 +12,7 @@ import {Section} from "@/ui/page";
 type Metric = Schema<"InstanceMetric">;
 
 const PROBLEMS: Readonly<Record<string, string>> = {
-    unsupported: "Its provider cannot reach the ports of the instance.",
+    unsupported: "Runtime cannot reach the ports of the instance.",
     not_running: "The application is not running.",
     unreachable: "The application does not accept connections on the port.",
     timeout: "The application did not answer in time.",

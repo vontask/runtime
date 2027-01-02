@@ -1,12 +1,15 @@
-import {useEffect, useRef, useState, useSyncExternalStore} from "react";
-import type {FormEvent, ReactElement, ReactNode} from "react";
+import {useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
+import type {FormEvent, KeyboardEvent, ReactElement, ReactNode} from "react";
 
 import type {Schema} from "@/api/client";
 import {usePreference} from "@/app/preference";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
-import {Input} from "@/ui/field";
+import {writeClipboard} from "@/ui/copy";
+import {Divider, Item, Menu} from "@/ui/menu";
 import {Status, type StatusTone} from "@/ui/status";
+import {useToast} from "@/ui/toast";
+import {SearchField} from "@/ui/toolbar";
 
 import {stripAnsi} from "./ansi-text";
 import {CommandField} from "./command-field";
@@ -16,7 +19,7 @@ import {SearchResults} from "./console-search";
 import {createConsole, type ConsoleStore, type ConsoleView as View} from "./console-store";
 import type {StreamState} from "./console-stream";
 import {countLines} from "./output-row";
-import type {SessionAccess, SessionProvider} from "./session-access";
+import {nameProvider, type SessionAccess, type SessionProvider} from "./session-access";
 import {SessionNotice} from "./session-notice";
 import {explainSession} from "./session-text";
 
@@ -77,6 +80,34 @@ function useAnswer(store: ConsoleStore): readonly [string, () => void] {
     return [answer, awaitAnswer];
 }
 
+/** The loaded output as it was written, without colours. */
+function writeText(rows: readonly ConsoleRow[]): string {
+    return rows.flatMap(row => {
+        switch (row.kind) {
+            case "line":
+                return [stripAnsi(row.text)];
+            case "command":
+                return [`> ${row.text}`];
+            case "dropped":
+                return [`[${countLines(row.count)} missing]`];
+            case "lost":
+                return ["[output may be missing here]"];
+        }
+    }).join("\n");
+}
+
+function saveText(name: string, text: string): void {
+    const link: HTMLAnchorElement = document.createElement("a");
+    const address: string = URL.createObjectURL(new Blob([text], {type: "text/plain;charset=utf-8"}));
+
+    link.href = address;
+    link.download = name;
+
+    link.click();
+
+    URL.revokeObjectURL(address);
+}
+
 interface ViewProps {
     readonly instance: Schema<"Instance">;
     readonly access: SessionAccess;
@@ -94,9 +125,18 @@ export function ConsoleView(props: ViewProps): ReactElement {
     const [times, setTimesPreference] = usePreference("console.times");
     const [search, setSearchText] = useState("");
     const [needle, setNeedleText] = useState("");
+    /** The newest row that the reader has cleared from view. */
+    const [cleared, setClearedKey] = useState<number>();
     const panel = useRef<HTMLDivElement>(null);
+    const announce = useToast();
     const timed: boolean = times === "shown";
-    const {rows, state, following, behind, unseen, earlier, loading, error, focus, edition} = view;
+    const {state, following, behind, unseen, earlier, loading, error, focus, edition} = view;
+
+    const rows: readonly ConsoleRow[] = useMemo(
+        () => cleared === undefined ? view.rows : view.rows.filter(row => row.key > cleared),
+        [view.rows, cleared],
+    );
+
     const status: StreamStatus = describeStream(state, following);
     const stopped: boolean = instance.observed.state === "stopped" || instance.observed.state === "failed";
 
@@ -121,6 +161,7 @@ export function ConsoleView(props: ViewProps): ReactElement {
 
     function showContext(position: number): void {
         clearSearch();
+        setClearedKey(undefined);
 
         store.visit(position);
 
@@ -134,7 +175,25 @@ export function ConsoleView(props: ViewProps): ReactElement {
         focusOutput();
     }
 
-    const lead: ReactNode = earlier && (
+    /** The browser finds only the rows that are drawn, so its shortcut leads to the search of everything kept. */
+    function catchFind(event: KeyboardEvent): void {
+        if (event.key.toLowerCase() === "f" && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+
+            panel.current?.querySelector<HTMLElement>("input[type=search]")?.focus();
+        }
+    }
+
+    function copyOutput(): void {
+        writeClipboard(writeText(rows)).then(
+            () => announce(`${countLines(rows.length)} copied`),
+            () => announce("The browser refused to copy the output", true),
+        );
+    }
+
+    const lead: ReactNode = cleared !== undefined ? (
+        <Button small tone="quiet" onClick={() => setClearedKey(undefined)}>Show cleared output</Button>
+    ) : earlier && (
         <span className="flex items-center gap-3">
             <Button small tone="quiet" busy={loading} onClick={() => void store.recall()}>Load earlier output</Button>
             {error !== undefined && (
@@ -168,8 +227,8 @@ export function ConsoleView(props: ViewProps): ReactElement {
         return (
             <div className="max-w-3xl">
                 <SessionNotice title="The output is not available here">
-                    The <span className="font-mono">{provider?.name}</span> provider does not pass an application's
-                    output to Runtime. Commands still reach it, and its own panel shows what it answers.
+                    {nameProvider(provider?.name ?? "")} does not pass an application's output to Runtime. Commands
+                    still reach it, and its own panel shows what it answers.
                 </SessionNotice>
                 {commandArea}
             </div>
@@ -177,11 +236,31 @@ export function ConsoleView(props: ViewProps): ReactElement {
     }
 
     return (
-        <div ref={panel} className="flex min-h-0 flex-1 flex-col">
-            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span role="status" className="mr-auto min-w-32">
+        <div
+            ref={panel}
+            onKeyDown={catchFind}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-sm inset-ring inset-ring-line max-sm:-mx-4 max-sm:rounded-none"
+        >
+            <div className="flex items-center gap-1 border-b border-rule bg-ground py-1 pr-1.5 pl-3">
+                <span role="status" className="mr-auto pr-2">
                     <Status tone={status.tone}>{status.label}</Status>
                 </span>
+                <form role="search" onSubmit={submitSearch} className="flex min-w-0 flex-1 justify-end">
+                    <SearchField
+                        label="Search the output"
+                        placeholder="Search the output"
+                        className="w-72"
+                        value={search}
+                        onChange={text => {
+                            setSearchText(text.slice(0, 200));
+
+                            if (text === "") {
+                                setNeedleText("");
+                            }
+                        }}
+                    />
+                    <button type="submit" className="sr-only" tabIndex={-1}>Search</button>
+                </form>
                 <Button
                     small
                     tone="quiet"
@@ -191,23 +270,29 @@ export function ConsoleView(props: ViewProps): ReactElement {
                 >
                     Times
                 </Button>
-                <form role="search" onSubmit={submitSearch} className="flex min-w-0 flex-1 basis-56 gap-2 sm:max-w-80">
-                    <Input
-                        type="search"
-                        aria-label="Search the output"
-                        placeholder="Search the output"
-                        maxLength={200}
-                        value={search}
-                        onChange={event => {
-                            setSearchText(event.target.value);
+                <Menu trigger={<Button small tone="quiet" icon="more" aria-label="Output actions" />}>
+                    <Item icon="copy" disabled={rows.length === 0} onSelect={copyOutput}>Copy loaded output</Item>
+                    <Item
+                        icon="download"
+                        disabled={rows.length === 0}
+                        onSelect={() => saveText(`${instance.name}-console.txt`, writeText(rows))}
+                    >
+                        Save loaded output
+                    </Item>
+                    <Divider />
+                    <Item
+                        icon="remove"
+                        note="Only for you. Nothing is deleted"
+                        disabled={rows.length === 0}
+                        onSelect={() => {
+                            setClearedKey(rows.at(-1)?.key);
 
-                            if (event.target.value === "") {
-                                setNeedleText("");
-                            }
+                            store.follow(true);
                         }}
-                    />
-                    <Button type="submit" icon="search" aria-label="Search" className="h-9" disabled={search.trim() === ""} />
-                </form>
+                    >
+                        Clear the view
+                    </Item>
+                </Menu>
             </div>
             <ConsoleNotices state={state} stopped={stopped} empty={rows.length === 0} reconnect={store.reconnect} />
             {needle !== "" && (
@@ -228,9 +313,11 @@ export function ConsoleView(props: ViewProps): ReactElement {
                     timed={timed}
                     focus={focus}
                     lead={lead === false ? undefined : lead}
-                    empty={state.kind === "live"
-                        ? "The application has not written anything yet. Its output appears here as it arrives."
-                        : state.kind === "connecting" ? "" : "No output has been loaded yet."}
+                    empty={cleared !== undefined
+                        ? "New output appears here."
+                        : state.kind === "live"
+                            ? "The application has not written anything yet. Its output appears here as it arrives."
+                            : state.kind === "connecting" ? "" : "No output has been loaded yet."}
                     onFollow={store.follow}
                 />
                 {!following && (
@@ -263,7 +350,7 @@ function ConsoleNotices({state, stopped, empty, reconnect}: NoticesProps): React
         const {title, detail} = explainSession(state.error);
 
         return (
-            <div role="alert" className="mb-2">
+            <div role="alert" className="border-b border-rule p-2">
                 <SessionNotice
                     tone="warning"
                     title={title}
@@ -279,7 +366,7 @@ function ConsoleNotices({state, stopped, empty, reconnect}: NoticesProps): React
         const {title, detail} = explainSession(state.error);
 
         return (
-            <div className="mb-2">
+            <div className="border-b border-rule p-2">
                 <SessionNotice tone="warning" title={title}>
                     {state.error.code === "session_lost" ? "" : `${detail} `}
                     The console reconnects by itself and continues where it stopped, because the machine keeps
@@ -294,7 +381,7 @@ function ConsoleNotices({state, stopped, empty, reconnect}: NoticesProps): React
     }
 
     return (
-        <div className="mb-2">
+        <div className="border-b border-rule p-2">
             <SessionNotice title="The application is not running">
                 {empty
                     ? "Output appears here once it starts."
@@ -315,22 +402,23 @@ interface AreaProps {
 function CommandArea({access, provider, stopped, children}: AreaProps): ReactElement {
     if (!access.command) {
         return (
-            <p className="mt-2 text-note text-ink-mute">
-                You can read this console. Your role does not allow you to send commands to it.
+            <p className="border-t border-rule px-3 py-2 text-note text-ink-mute">
+                You can read this console. Your role does not allow you to send commands to it. A
+                workspace administrator can give you access.
             </p>
         );
     }
 
     if (provider?.capabilities.has("console") === false) {
         return (
-            <p className="mt-2 text-note text-ink-mute">
-                The <span className="font-mono">{provider.name}</span> provider does not accept console commands.
+            <p className="border-t border-rule px-3 py-2 text-note text-ink-mute">
+                {nameProvider(provider.name)} does not accept console commands.
             </p>
         );
     }
 
     if (stopped) {
-        return <p className="mt-2 text-note text-ink-mute">You can send commands once the application is running.</p>;
+        return <p className="border-t border-rule px-3 py-2 text-note text-ink-mute">You can send commands once the application is running.</p>;
     }
 
     return <>{children}</>;

@@ -36,7 +36,7 @@ export function IdentitySection({instance}: {readonly instance: Instance}): Reac
                 : undefined}
         >
             <p className="py-2">
-                <code className="font-mono text-code break-all">{value}</code>{" "}
+                <code className="mr-2 font-mono text-code break-all">{value}</code>
                 <span className="text-ink-mute">
                     {chosen ? "Chosen for this instance" : "The ID of this instance"}
                 </span>

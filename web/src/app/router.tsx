@@ -255,6 +255,7 @@ const pages = [
     createRoute({getParentRoute, path: "/monitoring", component: MonitoringPage, staticData}),
     createRoute({getParentRoute, path: "/instances/$instanceId", component: InstancePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId/$view", component: InstancePage}),
+    createRoute({getParentRoute, path: "/instances/$instanceId/$view/$section", component: InstancePage}),
     createRoute({getParentRoute, path: "/bulk-operations", component: BulksPage}),
     createRoute({getParentRoute, path: "/bulk-operations/$bulkId", component: BulkPage}),
     createRoute({getParentRoute, path: "/retained-data", component: RetainedPage, staticData}),

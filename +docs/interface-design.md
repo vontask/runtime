@@ -66,7 +66,14 @@ Pages that plugins add follow under **Plugins**. Every address that existed befo
 **The application tree** belongs to the Applications area. It appears beside the pages of a group or application and
 nowhere else. It can be resized and hidden, and remembers both.
 
-**An instance** has the sections Overview, Console, Files, Live changes, and Activity as tabs, in that order.
+**An instance** has the sections Overview, Console, Files, Live changes, Activity, and Settings as tabs, in that order.
+Its settings are at `instances/<id>/settings/<page>` and use the same layout as the settings of a workspace. They hold
+what is set or done rarely, and list only the pages that apply to the instance and the reader:
+
+| Group | Pages |
+| --- | --- |
+| Instance | Machine (moves and clones), Ports, Volumes, Server UUID |
+| Maintenance | Holds, Hooks |
 
 **Settings** has vertical navigation in groups. The same layout (`SettingsLayout`) serves a workspace, a group, and an
 instance. Each level lists only the pages that apply to it.

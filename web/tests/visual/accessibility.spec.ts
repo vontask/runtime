@@ -113,14 +113,14 @@ test("returns focus to the button that opened a dialog, and keeps it inside unti
 test("chooses instances from the keyboard, announces how many, and returns focus", async ({page}) => {
     await visit(page, `${base}/instances?env=production`);
 
-    const [first, second] = [page.getByRole("checkbox").nth(0), page.getByRole("checkbox").nth(1)];
+    const [first, second] = [1, 2].map(index => page.getByRole("checkbox").nth(index)) as [Locator, Locator];
 
     await tabTo(page, first);
     await page.keyboard.press("Space");
     await tabTo(page, second);
     await page.keyboard.press("Space");
 
-    await expect(page.getByRole("status").filter({hasText: "2 instances chosen"})).toBeVisible();
+    await expect(page.getByRole("status").filter({hasText: "2 instances selected"})).toBeVisible();
 
     const trigger = page.getByRole("button", {name: "Restart", exact: true});
 

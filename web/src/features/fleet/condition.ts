@@ -21,6 +21,11 @@ export function needsAttention(tone: StatusTone): boolean {
     return SEVERITY[tone] >= 2;
 }
 
+/** How urgent a tone is, for lists that put the most urgent first. */
+export function rankTone(tone: StatusTone): number {
+    return SEVERITY[tone];
+}
+
 export function pickWorst(left: StatusTone | undefined, right: StatusTone): StatusTone {
     return left === undefined || SEVERITY[right] > SEVERITY[left] ? right : left;
 }
@@ -48,7 +53,7 @@ function assessProcess({desired, observed, operationId, deviation, unenforced}: 
     }
 
     if (observed.drifted.length > 0) {
-        return {tone: "warning", label: "Files edited on the machine"};
+        return {tone: "warning", label: "Files differ"};
     }
 
     if (unenforced !== undefined && observed.state !== "stopped") {
@@ -80,7 +85,7 @@ export function assessInstance(instance: Schema<"Instance">): Condition {
 
     switch (instance.observed.state) {
         case "pending":
-            return {tone: "warning", label: "Waiting for an agent"};
+            return {tone: "warning", label: "Waiting for a machine"};
         case "unknown":
             return {tone: "unknown", label: "No recent report"};
         case "failed":
@@ -93,6 +98,22 @@ export function assessInstance(instance: Schema<"Instance">): Condition {
         case "stopped":
         case "managed":
             return assessProcess(instance);
+    }
+}
+
+export type HealthFilter = "any" | "attention" | "running" | "stopped";
+
+/** Whether an instance belongs to one of the states that the list of instances filters by. */
+export function matchHealth(instance: Schema<"Instance">, filter: HealthFilter): boolean {
+    switch (filter) {
+        case "any":
+            return true;
+        case "attention":
+            return needsAttention(assessInstance(instance).tone);
+        case "running":
+            return instance.observed.state === "running";
+        case "stopped":
+            return instance.observed.state === "stopped";
     }
 }
 

@@ -64,7 +64,7 @@ export function HoldList({target, holds}: ListProps): ReactElement {
     }
 
     if (holds.length === 0) {
-        return <p className="py-2 text-ink-mute">No administrative hold applies.</p>;
+        return <p className="py-2 text-ink-mute">No hold applies.</p>;
     }
 
     return (
@@ -145,7 +145,7 @@ export function HoldDialog({target, activeHolds, onClose}: DialogProps): ReactEl
     });
 
     return (
-        <Dialog open title={`Administrative hold for ${target.name}`} onClose={onClose}>
+        <Dialog open title={`Hold for ${target.name}`} onClose={onClose}>
             <Form
                 action="Apply hold"
                 tone="danger"
@@ -219,7 +219,7 @@ export function HoldSection({instance}: {readonly instance: Instance}): ReactEle
 
     return (
         <Section
-            title="Administrative hold"
+            title="Hold"
             note={"A hold keeps this instance stopped and refuses actions that would start or change it, "
                 + "while keeping its data."}
             actions={allowed

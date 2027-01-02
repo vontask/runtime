@@ -17,6 +17,7 @@ import {
     vacant,
     winter,
 } from "./group-fixtures";
+import {FLEET_SCREENS} from "./fleet-screens";
 import {LOOP_SCREENS} from "./loop-screens";
 import {SIZES, type Screen} from "./screen";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
@@ -717,15 +718,14 @@ const SCREENS: readonly Screen[] = [
         name: "instance-overview",
         path: PEER,
         act: async page => {
-            await expect(page.getByRole("meter", {name: "Memory in use"})).toBeVisible();
-            await expect(page.getByText("player-backups")).toBeVisible();
+            await expect(page.getByRole("img", {name: /^Memory: 13 known points/})).toBeVisible();
             await expect(page.getByText("0 to 212", {exact: true})).toBeVisible();
             await expect(page.getByText("The application does not publish it.")).toBeVisible();
         },
     },
     {
         name: "instance-server-uuid",
-        path: PEER,
+        path: `${PEER}/settings/identity`,
         act: async page => {
             await page.getByRole("button", {name: "Change", exact: true}).click();
             await page.getByRole("dialog").getByLabel("Server UUID").fill("1f0c9a52-6f0e-4c0b-9a5e-2d7b1c3e4f50");
@@ -737,7 +737,7 @@ const SCREENS: readonly Screen[] = [
         overrides: {[SESSION]: DEVIATING},
         act: async page => {
             await expect(page.getByText("Changed without contact")).toBeVisible();
-            await expect(page.getByText("cannot do that, because it does not")).toBeVisible();
+            await expect(page.getByText("Runtime cannot do that here")).toBeVisible();
         },
     },
     {
@@ -756,7 +756,7 @@ const SCREENS: readonly Screen[] = [
         path: `${PEER}/activity`,
         act: async page => {
             await narrowActivity(page, `instanceId=${SESSION.split("/")[1]}`);
-            await page.getByRole("button", {name: "Filters"}).click();
+            await page.getByRole("button", {name: "Filters", exact: true}).click();
             await expect(page.getByLabel("Environment", {exact: true})).toHaveCount(0);
         },
     },
@@ -781,7 +781,7 @@ const SCREENS: readonly Screen[] = [
     {name: "application-activity", path: `${base}/scopes/${north}/activity`},
     {
         name: "instance-hold",
-        path: PEER,
+        path: `${PEER}/settings/holds`,
         overrides: {
             holds: {items: [data.hold]},
             [`instances/${uuid("instance/north/production/1")}`]: data.heldInstance,
@@ -790,23 +790,18 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("Investigating a corrupted world").first()).toBeVisible();
 
             await page.getByRole("button", {name: "Apply hold"}).click();
-            await expect(page.getByRole("dialog", {name: /Administrative hold/})).toBeVisible();
+            await expect(page.getByRole("dialog", {name: /^Hold for/})).toBeVisible();
         },
     },
     {
         name: "instance-resource-history",
         path: PEER,
         act: async page => {
-            const history = page.locator("section")
-                .filter({has: page.getByRole("heading", {name: "Resource history"})});
-
-            await expect(history.getByRole("img", {name: /Memory: 13 known points/})).toBeVisible();
-            await history.getByRole("radio", {name: "Last 6 hours"}).check({force: true});
-            await expect(history.getByText(/Showing 13 buckets from/)).toBeVisible();
-            await history.getByRole("radio", {name: "Maximum"}).check({force: true});
-            await history.getByText("Show numbers").first().click();
-            await expect(history.getByRole("table")).toContainText("1.41 cores");
-            await expect(page.getByText(/Live updates/).first()).toBeVisible();
+            await page.getByRole("radio", {name: "6 hours", exact: true}).check({force: true});
+            await expect(page.getByText(/the average of fifteen minutes/)).toBeVisible();
+            await page.getByRole("radio", {name: "Maximum"}).check({force: true});
+            await page.getByText("Show numbers").first().click();
+            await expect(page.getByRole("table").first()).toContainText("1.41 cores");
         },
     },
     {
@@ -976,31 +971,33 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("dialog")).toContainText("The move has not been accepted");
         },
     },
+    {name: "instance-volumes", path: `${PEER}/settings/volumes`},
+    {name: "instance-ports", path: `${PEER}/settings/ports`},
     {
         name: "instance-migrations",
-        path: PEER,
+        path: `${PEER}/settings`,
         act: async page => {
             await page.getByRole("heading", {name: "Machine"}).scrollIntoViewIfNeeded();
-            await expect(page.getByText("Started, waiting for acceptance")).toBeVisible();
+            await expect(page.getByText("Running there, waiting to be accepted")).toBeVisible();
             await expect(page.getByText("Generated source change")).toHaveCount(0);
         },
     },
     {
         name: "instance-relocate",
-        path: PEER,
+        path: `${PEER}/settings`,
         act: async page => {
-            await page.getByRole("button", {name: "Relocate"}).click();
+            await page.getByRole("button", {name: "Move to another machine"}).click();
 
             const dialog = page.getByRole("dialog");
 
-            await expect(dialog).toContainText("Relocate northreach-production-1");
-            await dialog.getByLabel("Destination agent").selectOption({label: "syd-01"});
-            await expect(dialog.getByRole("button", {name: "Relocate"})).toBeEnabled();
+            await expect(dialog).toContainText("Move northreach-production-1");
+            await dialog.getByLabel("Machine").selectOption({label: "syd-01"});
+            await expect(dialog.getByRole("button", {name: "Move", exact: true})).toBeEnabled();
         },
     },
     {
         name: "instance-clone",
-        path: PEER,
+        path: `${PEER}/settings`,
         act: async page => {
             await page.getByRole("button", {name: "Clone"}).click();
 
@@ -1538,7 +1535,7 @@ const SCREENS: readonly Screen[] = [
         path: PEER,
         overrides: {[SESSION]: WAITING},
         act: async page => {
-            await page.getByRole("region", {name: "Pending hooks"}).or(page.getByText("Pending hooks")).first()
+            await page.getByRole("region", {name: "Waiting hooks"}).or(page.getByText("Waiting hooks")).first()
                 .scrollIntoViewIfNeeded();
 
             await expect(page.getByRole("button", {name: "Run hooks"})).toBeVisible();
@@ -1573,13 +1570,14 @@ const SCREENS: readonly Screen[] = [
         name: "instances-chosen",
         path: `${base}/instances?env=production`,
         act: async page => {
-            await page.getByRole("button", {name: /^Choose all/}).click();
+            await page.getByRole("checkbox", {name: "Select all"}).check();
             await page.getByRole("button", {name: "Restart", exact: true}).click();
             await expect(page.getByRole("dialog", {name: /^Restart \d+ instances/})).toBeVisible();
         },
     },
     {name: "deployment-failed", path: `${base}/deployments/${uuid("deployment/arena")}`},
     {name: "operation", path: `${base}/operations/${uuid("operation/2")}`},
+    ...FLEET_SCREENS,
     {name: "instances", path: `${base}/instances`},
     {name: "agents", path: `${base}/agents`},
     {name: "agents-empty", path: `${base}/agents`, overrides: FRESH},

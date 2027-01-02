@@ -58,7 +58,7 @@ export function SearchResults({instanceId, needle, onPick, onClose}: ResultProps
 
     return (
         <section aria-label="Search results" className="flex min-h-40 flex-1 flex-col">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap border-b border-rule px-3 py-1.5 items-center justify-between gap-2">
                 <p role="status" className="min-w-0 break-words text-ink-soft">
                     {query.data !== undefined && (rows.length === 0
                         ? `Nothing that the machine has kept contains “${needle}”.`
@@ -66,8 +66,10 @@ export function SearchResults({instanceId, needle, onPick, onClose}: ResultProps
                 </p>
                 <Button small onClick={onClose}>Back to the output</Button>
             </div>
-            {query.isPending && <Pending label="Searching the output" />}
-            {query.error !== null && <SessionRefusal error={query.error} retry={query.refetch} />}
+            {query.isPending && <div className="px-3"><Pending label="Searching the output" /></div>}
+            {query.error !== null && (
+                <div className="px-3"><SessionRefusal error={query.error} retry={query.refetch} /></div>
+            )}
             {rows.length > 0 && (
                 <ConsoleOutput
                     timed

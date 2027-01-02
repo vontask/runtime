@@ -8,13 +8,16 @@ import {agentsQuery, instanceQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {InstancePluginPanels} from "@/features/extensions/placement/plugin-slot";
 import {assessInstance} from "@/features/fleet/condition";
-import {AgentLink, InstanceMenu} from "@/features/fleet/instance-table";
+import {useInstanceActions, useInstanceRights} from "@/features/fleet/instance-actions";
+import {AgentLink} from "@/features/fleet/instance-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {RecordList} from "@/features/history/record-list";
 import {InstanceLive} from "@/features/loop/live-status";
 import {InstanceDeviation} from "@/features/loop/loop-summary";
 import {useConcerned} from "@/features/loop/loop-use";
 import {LoopView} from "@/features/loop/loop-view";
+import {Button} from "@/ui/button";
+import {Menu} from "@/ui/menu";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {Status} from "@/ui/status";
@@ -24,7 +27,8 @@ import {rememberCommand} from "./command-field";
 import {ConsoleView} from "./console-view";
 import {FilesView} from "./files-view";
 import {OverviewView} from "./overview-view";
-import {resolveAccess, useProvider, type SessionAccess, type SessionView} from "./session-access";
+import {resolveAccess, nameProvider, useProvider, type SessionAccess, type SessionView} from "./session-access";
+import {SettingsView} from "./settings-view";
 
 type Instance = Schema<"Instance">;
 
@@ -32,9 +36,12 @@ const LABELS: Readonly<Record<SessionView, string>> = {
     overview: "Overview",
     console: "Console",
     files: "Files",
-    loop: "Loop",
+    loop: "Live changes",
     activity: "Activity",
+    settings: "Settings",
 };
+
+const ORDER: readonly SessionView[] = ["overview", "console", "files", "loop", "activity", "settings"];
 
 export function InstancePage(): ReactElement {
     const {id} = useWorkspace();
@@ -42,11 +49,11 @@ export function InstancePage(): ReactElement {
     const {data, error, refetch} = useQuery(instanceQuery(id, instanceId));
 
     if (error !== null && data === undefined) {
-        return <div className="px-4 pt-4 sm:px-8"><Failure error={error} subject="this instance" retry={refetch} /></div>;
+        return <div className="px-4 pt-4 sm:px-6"><Failure error={error} subject="this instance" retry={refetch} /></div>;
     }
 
     if (data === undefined) {
-        return <div className="px-4 pt-7 sm:px-8"><Pending /></div>;
+        return <div className="px-4 pt-7 sm:px-6"><Pending /></div>;
     }
 
     return <InstanceSession key={data.id} instance={data} />;
@@ -74,35 +81,53 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
         || requested === "console"
         || requested === "loop"
         || requested === "activity"
+        || requested === "settings"
         ? requested
         : "overview";
 
-    const views: readonly SessionView[] = [
-        ...access.views,
-        ...(watched || view === "loop" ? ["loop" as const] : []),
-    ];
+    const views: readonly SessionView[] = ORDER.filter(key => key === "loop"
+        ? watched || view === "loop"
+        : access.views.includes(key));
+
+    const {power} = useInstanceRights()(instance);
+    const {menu, run, dialogs} = useInstanceActions(false);
+    const items = menu(instance);
 
     return (
         <Page
             fill={view === "console"}
             title={name}
-            trail={(
-                <span className="flex min-h-7 items-center justify-between gap-3">
-                    <Link
-                        to="/$workspace/instances"
-                        params={{workspace: slug}}
-                        search={previous => ({env: previous.env})}
-                        className="hover:text-ink hover:underline"
-                    >
-                        Instances
-                    </Link>
-                    <InstanceMenu instance={instance} />
-                </span>
+            crumbs={[]}
+            actions={(
+                <>
+                    {power && !instance.desired.running && (
+                        <Button icon="start" onClick={() => run(instance, "start")}>Start</Button>
+                    )}
+                    {power && instance.desired.running && (
+                        <>
+                            <Button icon="restart" onClick={() => run(instance, "restart")}>Restart</Button>
+                            <Button icon="stop" onClick={() => run(instance, "stop")}>Stop</Button>
+                        </>
+                    )}
+                    {items !== null && (
+                        <Menu trigger={<Button icon="more" aria-label={`Actions for ${name}`} />}>{items}</Menu>
+                    )}
+                </>
             )}
             summary={(
                 <>
                     <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
                         <Status tone={tone}>{label}</Status>
+                        {instance.operationId !== undefined && (
+                            <Link
+                                to="/$workspace/operations/$operationId"
+                                params={{workspace: slug, operationId: instance.operationId}}
+                                search={previous => ({env: previous.env})}
+                                className="underline decoration-edge underline-offset-3 hover:text-ink"
+                            >
+                                Follow
+                            </Link>
+                        )}
                         <InstanceDeviation instance={instance} />
                         <span>
                             <ScopeLink scopeId={applicationId} environmentId={environmentId} />
@@ -143,6 +168,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
                 />
             )}
         >
+            {dialogs}
             <SessionContent
                 instance={instance}
                 access={access}
@@ -178,6 +204,10 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
         return <OverviewView instance={instance} />;
     }
 
+    if (view === "settings") {
+        return <SettingsView instance={instance} />;
+    }
+
     if (view === "loop") {
         return <LoopView subject="instance" place={{scopeId: applicationId, environmentId, instanceId: instance.id}} />;
     }
@@ -188,7 +218,7 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
             : (
                 <Empty title="You cannot read this activity">
                     The audit log shows who did what, so reading it needs its own permission. A workspace administrator
-                    can grant it for this application and environment.
+                    can give you access for this application and environment.
                 </Empty>
             );
     }
@@ -199,7 +229,7 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
                 {view === "console"
                     ? "An application may write anything to its console, so reading it needs its own permission. "
                     : "An application may store anything in its files, so reading them needs its own permission. "}
-                A workspace administrator can grant it for this application and environment.
+                A workspace administrator can give you access for this application and environment.
             </Empty>
         );
     }
@@ -207,7 +237,7 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
     if (agentId === undefined) {
         return (
             <Empty title="This instance has no machine yet">
-                It is waiting for an agent that can run it. Its console and files become available once it is placed.
+                It is waiting for a machine that can run it. Its console and files become available once it is placed.
             </Empty>
         );
     }
@@ -222,7 +252,7 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
 
     if (instance.holds !== undefined && instance.holds.length > 0) {
         return (
-            <Empty title="This instance is on administrative hold">
+            <Empty title="This instance is on hold">
                 {instance.holds[0]?.reason}. Its console and files return when the hold is released from the overview.
             </Empty>
         );
@@ -232,7 +262,7 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
         return provider?.capabilities.has("files") === false
             ? (
                 <Empty title="Files are not available here">
-                    The <span className="font-mono">{provider.name}</span> provider gives Runtime no access to live files.
+                    It runs with {nameProvider(provider.name)}, which gives Runtime no access to live files.
                 </Empty>
             )
             : <FilesView key={agentId} instance={instance} access={access} provider={provider} />;
