@@ -23,7 +23,7 @@ export function PolicyPlace({policy}: {readonly policy: Held}): ReactElement {
                         to="/$workspace/scopes/$scopeId/$view"
                         params={{workspace: slug, scopeId, view: "policies"}}
                         search={previous => ({env: environment?.slug ?? previous.env})}
-                        className="font-medium text-ink decoration-edge underline-offset-3 hover:underline"
+                        className="inline-block min-h-6 font-medium text-ink decoration-edge underline-offset-3 hover:underline"
                     >
                         {describePath(node, name)}
                     </Link>
