@@ -153,60 +153,60 @@ export function ThemesPanel(): ReactElement {
                     Open theme editor
                 </Link>
             </div>
-                <Refusal error={actionError} />
-                {items.length === 0 ? (
-                    <Empty
-                        title="No themes are installed"
-                        action={(
-                            <Link
-                                to="/$workspace/settings/$section"
-                                params={{workspace: workspace.slug, section: "extensions"}}
-                                search={previous => ({
-                                    ...(previous.env === undefined ? {} : {env: previous.env}),
-                                    show: "packages",
-                                })}
-                                className={buttonClass("primary")}
-                            >
-                                Go to packages
-                            </Link>
-                        )}
-                    >
-                        Install a theme package, or open the theme editor to create a custom theme with your own light
-                        and dark colours and CSS. Without a theme, Runtime uses its product colours.
-                    </Empty>
-                ) : (
-                    <ul className="mt-5 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                        {items.map(theme => {
-                            const active: boolean = theme.active
+            <Refusal error={actionError} />
+            {items.length === 0 ? (
+                <Empty
+                    title="No themes are installed"
+                    action={(
+                        <Link
+                            to="/$workspace/settings/$section"
+                            params={{workspace: workspace.slug, section: "extensions"}}
+                            search={previous => ({
+                                ...(previous.env === undefined ? {} : {env: previous.env}),
+                                show: "packages",
+                            })}
+                            className={buttonClass("primary")}
+                        >
+                            Go to packages
+                        </Link>
+                    )}
+                >
+                    Install a theme package, or open the theme editor to create a custom theme with your own light
+                    and dark colours and CSS. Without a theme, Runtime uses its product colours.
+                </Empty>
+            ) : (
+                <ul className="mt-5 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                    {items.map(theme => {
+                        const active: boolean = theme.active
                                 || state.data?.activeThemeVersionId === theme.versionId;
 
-                            const trying: boolean = preview?.theme.versionId === theme.versionId;
+                        const trying: boolean = preview?.theme.versionId === theme.versionId;
 
-                            const facts: string = `By ${theme.publisher} · `
+                        const facts: string = `By ${theme.publisher} · `
                                 + `${String(Object.keys(theme.light).length)} light and `
                                 + `${String(Object.keys(theme.dark).length)} dark tokens`
                                 + (theme.assetCount > 0 ? ` · ${String(theme.assetCount)} assets` : "");
 
-                            const menu: ReactElement = (
-                                <>
-                                    <Item
-                                        icon="download"
-                                        disabled={exporting === theme.versionId}
-                                        onSelect={() => void exportTheme(theme)}
-                                    >
-                                        Export
-                                    </Item>
-                                    <Item
-                                        disabled={state.data === undefined}
-                                        onSelect={() => setConfirming({theme, active})}
-                                    >
-                                        {active ? "Deactivate…" : "Activate…"}
-                                    </Item>
-                                </>
-                            );
+                        const menu: ReactElement = (
+                            <>
+                                <Item
+                                    icon="download"
+                                    disabled={exporting === theme.versionId}
+                                    onSelect={() => void exportTheme(theme)}
+                                >
+                                    Export
+                                </Item>
+                                <Item
+                                    disabled={state.data === undefined}
+                                    onSelect={() => setConfirming({theme, active})}
+                                >
+                                    {active ? "Deactivate…" : "Activate…"}
+                                </Item>
+                            </>
+                        );
 
-                            return (
-                                <ContextMenu key={theme.versionId} items={menu}>
+                        return (
+                            <ContextMenu key={theme.versionId} items={menu}>
                                 <li
                                     aria-label={`${theme.name} ${theme.version}`}
                                     className="flex min-w-0 flex-col rounded-md bg-raised p-3.5 inset-ring inset-ring-rule"
@@ -272,11 +272,11 @@ export function ThemesPanel(): ReactElement {
                                         </Button>
                                     </div>
                                 </li>
-                                </ContextMenu>
-                            );
-                        })}
-                    </ul>
-                )}
+                            </ContextMenu>
+                        );
+                    })}
+                </ul>
+            )}
             {confirming !== undefined && (
                 <Dialog
                     open
