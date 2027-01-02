@@ -51,7 +51,7 @@ export function SearchField(props: SearchProps): ReactElement {
                         onChange("");
                     }
                 }}
-                className={`${CONTROL} h-7 pr-7 pl-7 pointer-coarse:h-9 [&::-webkit-search-cancel-button]:hidden`}
+                className={`${CONTROL} h-8 pr-7 pl-7 pointer-coarse:h-10 [&::-webkit-search-cancel-button]:hidden`}
             />
             {value !== "" && (
                 <button

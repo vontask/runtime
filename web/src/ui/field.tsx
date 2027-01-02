@@ -11,7 +11,8 @@ import type {
 
 import {Icon} from "./icon";
 
-export const CONTROL = "w-full rounded-sm bg-sunk text-ink inset-ring inset-ring-edge placeholder:text-ink-mute "
+export const CONTROL = "[:where(&)]:w-full rounded-sm bg-field text-ink inset-ring inset-ring-edge "
+    + "placeholder:text-ink-mute "
     + "transition-shadow duration-100 focus-visible:inset-ring-2 focus-visible:inset-ring-here "
     + "focus-visible:outline-none "
     + "aria-invalid:inset-ring-fail disabled:bg-sunk disabled:text-ink-mute";
@@ -84,7 +85,7 @@ export function Textarea({code = false, className, ...rest}: TextareaProps): Rea
 
 export function Select({className, children, ...rest}: SelectHTMLAttributes<HTMLSelectElement>): ReactElement {
     return (
-        <span className={`relative inline-flex w-full ${className ?? ""}`}>
+        <span className={`relative inline-flex [:where(&)]:w-full ${className ?? ""}`}>
             <select className={`${CONTROL} h-8 truncate pr-8 pl-2.5 pointer-coarse:h-10`} {...rest}>
                 {children}
             </select>
@@ -110,7 +111,7 @@ export function Checkbox({label, note, checked, disabled = false, onChange}: Che
                     checked={checked}
                     disabled={disabled}
                     onChange={event => onChange(event.target.checked)}
-                    className="peer size-4 appearance-none rounded-xs bg-sunk inset-ring inset-ring-edge checked:bg-action checked:inset-ring-action"
+                    className="peer size-4 appearance-none rounded-xs bg-field inset-ring inset-ring-edge checked:bg-action checked:inset-ring-action"
                 />
                 <Icon name="check" size={12} className="pointer-events-none absolute hidden text-on-action peer-checked:block" />
             </span>
@@ -148,7 +149,7 @@ export function Tick({label, checked, partial = false, disabled = false, onChang
                 onChange={({nativeEvent, target}) => {
                     onChange(target.checked, nativeEvent instanceof MouseEvent && nativeEvent.shiftKey);
                 }}
-                className="peer size-4 appearance-none rounded-xs bg-sunk inset-ring inset-ring-edge before:absolute before:inset-0 checked:bg-action checked:inset-ring-action indeterminate:bg-action indeterminate:inset-ring-action"
+                className="peer size-4 appearance-none rounded-xs bg-field inset-ring inset-ring-edge before:absolute before:inset-0 checked:bg-action checked:inset-ring-action indeterminate:bg-action indeterminate:inset-ring-action"
             />
             <Icon
                 name={partial ? "dash" : "check"}
@@ -203,7 +204,7 @@ export function Choice<Value extends string>({label, value, options, onChange}: 
             {options.map(option => (
                 <label
                     key={option.value}
-                    className="relative flex h-6 cursor-pointer items-center rounded-xs px-2.5 font-medium whitespace-nowrap text-ink-soft hover:text-ink has-checked:bg-hover has-checked:text-ink has-checked:inset-ring has-checked:inset-ring-line has-focus-visible:outline-2 has-focus-visible:outline-here pointer-coarse:h-9"
+                    className="relative flex h-7 cursor-pointer items-center rounded-xs px-2.5 font-medium whitespace-nowrap text-ink-soft hover:text-ink has-checked:bg-hover has-checked:text-ink has-checked:inset-ring has-checked:inset-ring-line has-focus-visible:outline-2 has-focus-visible:outline-here pointer-coarse:h-9"
                 >
                     <input
                         type="radio"

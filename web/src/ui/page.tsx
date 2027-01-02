@@ -1,4 +1,4 @@
-import {createContext, Fragment, use} from "react";
+import {createContext, Fragment, use, useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 import {createPortal} from "react-dom";
 
@@ -30,10 +30,19 @@ export function Crumbs({title, crumbs}: CrumbProps): ReactElement | null {
                 </Fragment>
             ))}
             <span aria-hidden="true" className="text-edge">/</span>
-            <span aria-current="page" className="min-w-0 truncate font-medium">{title}</span>
+            <span data-page-crumb aria-current="page" className="min-w-0 truncate font-medium">{title}</span>
         </>,
         slot,
     );
+}
+
+const ActionSlot = createContext<HTMLElement | null>(null);
+
+/** Puts the actions of a panel beside the title of its page, for panels that something else wraps in a `Page`. */
+export function PageActions({children}: {readonly children: ReactNode}): ReactElement | null {
+    const slot: HTMLElement | null = use(ActionSlot);
+
+    return slot === null ? null : createPortal(children, slot);
 }
 
 interface PageProps {
@@ -53,24 +62,25 @@ interface PageProps {
 export function Page(props: PageProps): ReactElement {
     const {title, trail, crumbs, summary, actions, tabs, fill = false, children} = props;
     const {applicationName} = useBranding();
+    const [slot, setActionSlot] = useState<HTMLElement | null>(null);
 
     return (
         <div className={`px-4 pt-4 sm:px-6 ${fill ? "flex h-full min-h-120 flex-col pb-4" : "pb-16"}`}>
             <title>{`${title} · ${applicationName}`}</title>
-            {crumbs !== undefined && <Crumbs title={title} crumbs={crumbs} />}
+            {(crumbs !== undefined || trail !== undefined) && <Crumbs title={title} crumbs={crumbs ?? []} />}
             <header>
                 {trail !== undefined && <div className="mb-1 text-ink-mute">{trail}</div>}
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                     <div className="min-w-0">
                         <h1 className="text-name font-semibold tracking-[-0.01em] break-words">{title}</h1>
-                        {summary !== undefined && <div className="mt-0.5 max-w-3xl text-ink-soft">{summary}</div>}
+                        {summary !== undefined && <div className="mt-0.5 max-w-3xl text-pretty text-ink-soft">{summary}</div>}
                     </div>
-                    {actions !== undefined && <div className="flex flex-wrap gap-2">{actions}</div>}
+                    <div ref={setActionSlot} className="flex flex-wrap gap-2 empty:hidden">{actions}</div>
                 </div>
                 {tabs}
             </header>
             <div className={`mt-4 ${fill ? "flex min-h-0 flex-1 flex-col" : ""}`}>
-                {children}
+                <ActionSlot value={slot}>{children}</ActionSlot>
             </div>
         </div>
     );
@@ -89,7 +99,7 @@ export function Section({title, note, actions, children}: SectionProps): ReactEl
             <div className="mb-1.5 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h2 className="text-lead font-semibold">{title}</h2>
-                    {note !== undefined && <p className="max-w-2xl text-ink-mute">{note}</p>}
+                    {note !== undefined && <p className="max-w-2xl text-pretty text-ink-mute">{note}</p>}
                 </div>
                 {actions !== undefined && <div className="flex gap-2">{actions}</div>}
             </div>

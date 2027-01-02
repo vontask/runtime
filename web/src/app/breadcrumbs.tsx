@@ -21,6 +21,7 @@ function SectionCrumb({to, label}: CrumbProps): ReactElement {
             to={to}
             params={{workspace: slug}}
             search={previous => ({env: previous.env})}
+            activeOptions={{exact: true, includeSearch: false}}
             className="truncate rounded-xs text-ink-soft hover:text-ink"
         >
             {label}
@@ -65,7 +66,7 @@ export function Breadcrumbs({segment, compact, slot}: TrailProps): ReactElement 
                         <>
                             <span className="contents max-sm:hidden"><Slash /></span>
                             {/* A narrow window has room for the name of the page alone. */}
-                            <span className="flex min-w-0 max-sm:in-[:has(>*>[aria-current=page])]:hidden">
+                            <span className="flex min-w-0 max-sm:in-[nav:has([data-page-crumb])]:hidden">
                                 <SectionCrumb to={place.section.to} label={place.section.label} />
                             </span>
                             {siblings.length > 1 && (

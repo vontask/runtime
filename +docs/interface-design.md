@@ -159,7 +159,8 @@ replace any token, so never assume its value.
 | `rail` | The sidebar, the darkest surface. `rail-lift`, `rail-ink`, and `rail-mute` are used only on it |
 | `ground` | Top bar, trees, and side panels |
 | `sheet` | The page |
-| `sunk` | Fields, code, console, and toolbars set into a page |
+| `sunk` | Code, console, column headings, and toolbars set into a page |
+| `field` | Inputs, pickers, and ticks: white in the light theme, and `sunk` in the dark theme |
 | `raised` | Menus, dialogs, popovers, and toasts |
 | `hover` | The row or control under the pointer |
 | `rule`, `line`, `edge` | Dividers, outlines of buttons and panels, and outlines of fields, from faint to strong |
@@ -237,6 +238,7 @@ All of these are in `web/src/ui`. Extend one before writing another.
 | Choosing among many, such as instances or applications | `Picker`, which can be searched |
 | On or off, effective at once | `Switch` |
 | On or off, saved with a form | `Checkbox` |
+| The main action of a settings panel | `PageActions`, which places it beside the title of the page |
 | Finding within a list | `SearchField` in a `Toolbar` |
 | Any list with columns | `DataTable`, with sorting and selection. `Ledger` for static rows with custom cells |
 | Actions for selected rows | `SelectionBar` |

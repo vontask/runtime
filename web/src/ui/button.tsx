@@ -6,13 +6,14 @@ import {Tooltip, TooltipProvider} from "./tooltip";
 export type ButtonTone = "primary" | "plain" | "quiet" | "danger";
 
 const BASE = "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm font-medium whitespace-nowrap "
-    + "transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50";
+    + "transition-colors duration-100 disabled:cursor-not-allowed aria-disabled:opacity-50";
 
 const TONES: Readonly<Record<ButtonTone, string>> = {
-    primary: "bg-action text-on-action hover:bg-action-hover",
-    plain: "bg-raised text-ink inset-ring inset-ring-line hover:bg-hover hover:inset-ring-edge",
-    quiet: "text-ink-soft hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink",
-    danger: "bg-fail-wash text-fail inset-ring inset-ring-fail/40 hover:bg-fail hover:text-sheet",
+    primary: "bg-action text-on-action hover:bg-action-hover disabled:bg-hover disabled:text-ink-mute",
+    plain: "bg-raised text-ink inset-ring inset-ring-line hover:bg-hover hover:inset-ring-edge disabled:opacity-50",
+    quiet: "text-ink-soft hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink "
+        + "disabled:opacity-50",
+    danger: "bg-fail-wash text-fail inset-ring inset-ring-fail/40 hover:bg-fail hover:text-sheet disabled:opacity-50",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
