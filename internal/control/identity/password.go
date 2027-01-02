@@ -33,7 +33,7 @@ const (
 	hashThreads = 1
 )
 
-// hashing bounds the memory that concurrent sign-ins can use.
+// hashing bounds the memory and processor time that concurrent sign-ins can use.
 var hashing = make(chan struct{}, 4)
 
 // decoy gives an unknown email address the same cost as a wrong password.
@@ -88,17 +88,25 @@ func verify(ctx context.Context, password string, encoded string) (bool, error) 
 }
 
 func derive(ctx context.Context, password string, salt []byte) ([]byte, error) {
+	release, err := reserve(ctx)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer release()
+
+	return argon2.IDKey([]byte(password), salt, hashPasses, memoryKiB, hashThreads, keyLength), nil
+}
+
+// reserve waits for one of the places that bound concurrent hashing. The caller must call the returned function.
+func reserve(ctx context.Context) (func(), error) {
 	select {
 	case hashing <- struct{}{}:
+		return func() { <-hashing }, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-
-	defer func() {
-		<-hashing
-	}()
-
-	return argon2.IDKey([]byte(password), salt, hashPasses, memoryKiB, hashThreads, keyLength), nil
 }
 
 func (handler *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -148,7 +156,7 @@ func (handler *Handler) replace(ctx context.Context, principal access.Principal,
 		return fault.Conflict("no_password", "This account has no password. An administrator can issue a reset code.")
 	}
 
-	matches, err := verify(ctx, body.CurrentPassword, *current)
+	matches, hash, err := handler.check(ctx, principal.ID, principal.Name, body.CurrentPassword, *current)
 
 	if err != nil {
 		return err
@@ -167,7 +175,7 @@ func (handler *Handler) replace(ctx context.Context, principal access.Principal,
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		const update = "UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash = $3"
 
-		tag, err := tx.Exec(ctx, update, principal.ID, replacement, current)
+		tag, err := tx.Exec(ctx, update, principal.ID, replacement, hash)
 
 		if err != nil {
 			return fmt.Errorf("change password: %w", err)

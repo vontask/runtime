@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -17,16 +18,19 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	pkgsftp "github.com/pkg/sftp"
+	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/vontask/runtime/internal/agent"
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/settings"
 	gateway "github.com/vontask/runtime/internal/control/sftp"
 	"github.com/vontask/runtime/internal/resolve"
@@ -713,6 +717,50 @@ func TestSftpGateway(t *testing.T) {
 	}
 
 	closeClient(piperConnection, piperClient)
+
+	// An imported password opens several connections at once, as file managers do, and all of them outlive its
+	// conversion.
+	_, ivyMember := e.member("ivy")
+	e.grant(ivyMember.UserID, "operator", nil)
+
+	imported, err := bcrypt.GenerateFromPassword([]byte("panel password"), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := identity.ImportPassword(t.Context(), e.control.Pool, "ivy@example.com", string(imported), false); err != nil {
+		t.Fatal(err)
+	}
+
+	if connection, client, err := e.connect("ivy@example.com", ssh.Password(controltest.Password)); err == nil {
+		closeClient(connection, client)
+		t.Fatal("the password from before the import signed in")
+	}
+
+	var group sync.WaitGroup
+	failures := make([]error, 3)
+
+	for index := range failures {
+		group.Go(func() {
+			connection, client, err := e.connect("ivy@example.com", ssh.Password("panel password"))
+			if err == nil {
+				defer closeClient(connection, client)
+				_, err = client.ReadDir(e.live(""))
+			}
+
+			failures[index] = err
+		})
+	}
+
+	group.Wait()
+
+	if err := errors.Join(failures...); err != nil {
+		t.Fatalf("imported password: %v", err)
+	}
+
+	if count := e.auditCount("password.converted", "succeeded"); count != 1 {
+		t.Fatalf("%d conversions", count)
+	}
 
 	// Confirming a second factor ends work that a password alone had opened.
 	_, fernMember := e.member("fern")
