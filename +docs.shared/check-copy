@@ -33,6 +33,22 @@ def repeats_coordination_pattern(text: str) -> bool:
     return False
 
 
+def repeats_sentence_opening(text: str) -> bool:
+    previous: list[str] = []
+    streak = 0
+
+    for sentence in BOUNDARY.split(text):
+        words = sentence.casefold().split()
+        opening = words[:2] if len(words) > 2 else []
+        streak = streak + 1 if opening and opening == previous else 1
+        previous = opening
+
+        if streak == 3:
+            return True
+
+    return False
+
+
 class CopyParser(HTMLParser):
     def __init__(self, path: Path) -> None:
         super().__init__()
@@ -89,6 +105,8 @@ class CopyParser(HTMLParser):
             print(f"{self.path}:{self.line} Review paragraph repeating its heading.")
         elif tag == "p" and repeats_coordination_pattern(text):
             print(f"{self.path}:{self.line} Review repeated ', and' in consecutive sentences.")
+        elif tag == "p" and repeats_sentence_opening(text):
+            print(f"{self.path}:{self.line} Review the same opening in consecutive sentences.")
         elif text and tag == "button" and text == normalise(self.title):
             print(f"{self.path}:{self.line} Review title repeating its button label.")
 

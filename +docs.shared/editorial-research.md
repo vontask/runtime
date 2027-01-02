@@ -8,7 +8,7 @@ and the link can answer different questions, or all three can spend the reader's
 
 - [Choosing material](#choosing-material) - **Reference:** How a reader's purpose changes what belongs.
 - [Reading software pages](#reading-software-pages) - **Reference:** How real pages distribute detail.
-- [Comprehension and cadence](#comprehension-and-cadence) - **Reference:** Limits of length and vocabulary measures.
+- [Comprehension and cadence](#comprehension-and-cadence) - **Reference:** Limits of length, vocabulary, and grammar measures.
 
 ## Choosing material
 
@@ -51,6 +51,13 @@ biomedical abstracts. That population result cannot identify who wrote a sentenc
 can instead check what a repeated construction does. Parallel labels help readers compare actions. Six unrelated
 descriptions ending with the same promise deserve scrutiny even if they share no conspicuous adjective.
 
+[Reinhart and colleagues][grammar] compared human and generated texts on grammatical and rhetorical features. The
+instruction-tuned models used present participial clauses at two to five times the human rate and relied more on
+nominalisations, while one of them used the agentless passive about half as often as people did. The results belong
+to particular models and say nothing about a single sentence. They do suggest where to look. A clause such as
+“ensuring reliable delivery” at the end of a sentence may assert a result that the sentence has not established, and
+a passage without any passive may be giving software components actions merely to supply an active verb.
+
 [needs]: https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/plan-manage-content/identify-user-needs/
 [editing]: https://editors.ca/publications/professional-editorial-standards/structural-editing/
 [plain]: https://www.stylemanual.gov.au/style-manual-resources/quick-guides/quick-guide-plain-language
@@ -62,3 +69,4 @@ descriptions ending with the same promise deserve scrutiny even if they share no
 [scan]: https://www.nngroup.com/articles/how-users-read-on-the-web/
 [density]: https://aclanthology.org/2021.emnlp-main.74/
 [vocabulary]: https://arxiv.org/abs/2406.07016
+[grammar]: https://arxiv.org/abs/2410.16107
