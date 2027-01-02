@@ -56,14 +56,14 @@ export function GroupPreview({query}: PreviewProps): ReactElement {
                                 <li key={grant.grantId} className="border-b border-rule py-1.5">
                                     <span className="font-medium">{grant.subject.name}</span>{" "}
                                     <span className="text-ink-soft">
-                                        {new Intl.ListFormat("en-AU").format(describeEffects(grant))}, through the
-                                        grant on {grant.scope.kind === "root" ? "the workspace" : grant.scope.name}
+                                        {new Intl.ListFormat("en-AU").format(describeEffects(grant))}, through
+                                        access to {grant.scope.kind === "root" ? "the workspace" : grant.scope.name}
                                     </span>
                                 </li>
                             ))}
                             {hiddenGrants > 0 && (
                                 <li className="border-b border-rule py-1.5 text-ink-soft">
-                                    Also {countNoun(hiddenGrants, "grant")} that you cannot see
+                                    Also {countNoun(hiddenGrants, "change")} of access that you cannot see
                                 </li>
                             )}
                         </ul>
@@ -92,9 +92,9 @@ function MemberChange({verb, name, instances}: ChangeProps): ReactElement {
             <summary className="cursor-pointer">
                 {countNoun(length, "instance")} {length === 1 ? `${verb}s` : verb} {name}
             </summary>
-            <ul className="mt-1 max-h-40 overflow-y-auto pl-4 font-mono text-code text-ink-soft">
+            <ul className="mt-1 max-h-40 overflow-y-auto pl-4 text-ink-soft">
                 {instances.slice(0, SHOWN).map(({instanceId, name: label}) => <li key={instanceId}>{label}</li>)}
-                {length > SHOWN && <li className="font-sans">and {countNoun(length - SHOWN, "other")}</li>}
+                {length > SHOWN && <li>and {countNoun(length - SHOWN, "other")}</li>}
             </ul>
         </details>
     );

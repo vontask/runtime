@@ -2,6 +2,7 @@ import type {ReactElement} from "react";
 
 import {traceLineage, type ScopeNode} from "@/api/access";
 import {useWorkspace, type Workspace} from "@/app/workspace";
+import {ScopeHoldDialog} from "@/features/fleet/holds";
 import {HomeDialog} from "@/features/groups/home-dialog";
 import {ExcludeDialog, IncludeDialog, type IncludedMember} from "@/features/groups/include-dialog";
 import {PlaceDialog} from "@/features/groups/place-dialog";
@@ -15,7 +16,7 @@ import {ScopeDialog, type ScopeIntent} from "./scope-dialog";
 export type ScopeAction =
     | ScopeIntent
     | {readonly kind: "include" | "home"; readonly node: ScopeNode; readonly target?: string}
-    | {readonly kind: "rule" | "archive"; readonly node: ScopeNode}
+    | {readonly kind: "rule" | "archive" | "hold"; readonly node: ScopeNode}
     /** Something was dropped on a group, which can mean two things. */
     | {readonly kind: "drop"; readonly node: ScopeNode; readonly target: ScopeNode}
     | {readonly kind: "exclude"; readonly node: ScopeNode; readonly member: IncludedMember};
@@ -50,7 +51,7 @@ interface ItemsProps {
     readonly onIntend: (action: ScopeAction) => void;
 }
 
-/** The menu of a scope. Adding to a group and changing the home are always two entries. */
+/** The menu of a scope. Adding to a group and moving are always two entries. */
 export function ScopeItems({node, holder, onIntend}: ItemsProps): ReactElement {
     const {can, holds} = useWorkspace();
     const {id, kind, name} = node.scope;
@@ -86,10 +87,15 @@ export function ScopeItems({node, holder, onIntend}: ItemsProps): ReactElement {
                         note="Settings change with it"
                         onSelect={() => onIntend({kind: "home", node})}
                     >
-                        Change home
+                        Move
                     </Item>
                     <Item icon="draft" onSelect={() => onIntend({kind: "edit", node})}>Rename</Item>
                 </>
+            )}
+            {can("instance.control", {scopeId: id}) && (
+                <Item icon="hold" note="Keeps every instance stopped" onSelect={() => onIntend({kind: "hold", node})}>
+                    Hold
+                </Item>
             )}
             {holder !== undefined && kind !== "root" && can("group.manage", {scopeId: holder.scope.id}) && (
                 <Item
@@ -127,6 +133,14 @@ export function ScopeDialogs({action, onIntend, onClose}: DialogsProps): ReactEl
             return <HomeDialog node={node} initial={action.target} onClose={onClose} />;
         case "rule":
             return <RuleDialog node={node} onClose={onClose} />;
+        case "hold":
+            return (
+                <ScopeHoldDialog
+                    scopeId={node.scope.id}
+                    name={node.scope.kind === "root" ? workspace.name : node.scope.name}
+                    onClose={onClose}
+                />
+            );
         case "archive":
             return <ArchiveDialog scope={node.scope} onClose={onClose} />;
         case "exclude":

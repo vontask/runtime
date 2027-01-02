@@ -8,10 +8,11 @@ import {moveAccessQuery} from "@/api/queries";
 import {useWorkspace, type Workspace} from "@/app/workspace";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {MoveImpact} from "@/features/scopes/move-impact";
-import {describePath} from "@/features/scopes/place-field";
+import {listChoices} from "@/features/scopes/place-field";
 import {Dialog, Form} from "@/ui/dialog";
-import {Field, Select} from "@/ui/field";
+import {Field} from "@/ui/field";
 import {Callout} from "@/ui/notice";
+import {Picker} from "@/ui/picker";
 import {useToast} from "@/ui/toast";
 
 import {GroupPreview} from "./group-preview";
@@ -71,25 +72,24 @@ export function HomeDialog({node, initial = "", onClose}: DialogProps): ReactEle
     }
 
     return (
-        <Dialog open wide title={`Change the home of ${scope.name}`} onClose={onClose}>
+        <Dialog open wide title={`Move ${scope.name}`} onClose={onClose}>
             <Form
-                action="Change home"
+                action="Move"
                 busy={mutation.isPending}
                 blocked={home === "" || preview.data === undefined}
                 error={mutation.error}
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
             >
-                <Field label="New home" hint={`Lives in ${nameHome(parent, root)} now.`}>
+                <Field label="Move to" hint={`Lives in ${nameHome(parent, root)} now.`}>
                     {links => (
-                        <Select {...links} autoFocus value={home} onChange={event => setHomeId(event.target.value)}>
-                            <option value="" disabled>Choose where it should live</option>
-                            {homes.map(item => (
-                                <option key={item.scope.id} value={item.scope.id}>
-                                    {item.scope.kind === "root" ? `${root} (workspace)` : describePath(item, root)}
-                                </option>
-                            ))}
-                        </Select>
+                        <Picker
+                            {...links}
+                            value={home === "" ? undefined : home}
+                            options={listChoices(homes, root)}
+                            placeholder="Choose where it should live"
+                            onChange={setHomeId}
+                        />
                     )}
                 </Field>
                 {chosen !== undefined && (

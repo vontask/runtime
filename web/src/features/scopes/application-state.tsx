@@ -7,25 +7,33 @@ import type {ScopeNode} from "@/api/access";
 import type {Schema} from "@/api/client";
 import {deploymentsQuery, instancesQuery, targetsQuery} from "@/api/queries";
 import {useEnvironment, useWorkspace, type Environment} from "@/app/workspace";
-import {assessInstance} from "@/features/fleet/condition";
 import {DeploymentTable} from "@/features/fleet/deployment-table";
 import {TallyMark} from "@/features/fleet/fleet-table";
 import {InstanceTable} from "@/features/fleet/instance-table";
+import {useInstanceUsage} from "@/features/fleet/instance-usage";
 import {LoopSummary} from "@/features/loop/loop-summary";
 import {ReleaseName} from "@/features/releases/release-name";
+import {nameProvider} from "@/features/sessions/session-access";
 import {Button, buttonClass} from "@/ui/button";
+import type {RowGroup} from "@/ui/data-table";
+import {Icon} from "@/ui/icon";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
-import {Pair} from "@/ui/pair";
-import {Status, type StatusTone} from "@/ui/status";
 
+import {ApplicationFacts} from "./application-facts";
+import {PendingWork} from "./pending-work";
 import {RestartDialog} from "./restart-dialog";
 import {TargetDialog} from "./target-dialog";
 
 type Target = Schema<"Target">;
 
-export function ApplicationState({node}: {readonly node: ScopeNode}): ReactElement {
+interface StateProps {
+    readonly node: ScopeNode;
+    readonly onDeploy: (environment: Environment) => void;
+}
+
+export function ApplicationState({node, onDeploy}: StateProps): ReactElement {
     const {id, slug, environments, environment, can} = useWorkspace();
     const {scope} = node;
     const targets = useQuery(targetsQuery(id, {applicationId: scope.id}));
@@ -67,6 +75,7 @@ export function ApplicationState({node}: {readonly node: ScopeNode}): ReactEleme
             node={node}
             environment={environment}
             target={targets.data.find(target => target.environmentId === environment.id)}
+            onDeploy={onDeploy}
         />
     );
 }
@@ -76,12 +85,17 @@ interface ComparisonProps {
     readonly targets: readonly Target[];
 }
 
-/** Every environment side by side, which is the only view that shows how far apart their releases are. */
+/** Every environment side by side, which shows how far apart their releases are, and then every instance. */
 function Comparison({node, targets}: ComparisonProps): ReactElement {
-    const {id, environments} = useWorkspace();
+    const {id, environments, findEnvironment, holds} = useWorkspace();
     const selectEnvironment = useEnvironment();
     const deployments = useInfiniteQuery(deploymentsQuery(id, {applicationId: node.scope.id}));
     const instances = useQuery(instancesQuery(id, {applicationId: node.scope.id}));
+    const usage = useInstanceUsage(undefined);
+
+    function assignGroup({environmentId}: Schema<"Instance">): RowGroup {
+        return {key: environmentId, label: findEnvironment(environmentId)?.name ?? "Removed environment"};
+    }
 
     return (
         <>
@@ -119,15 +133,45 @@ function Comparison({node, targets}: ComparisonProps): ReactElement {
                     );
                 })}
             </Ledger>
+            {holds("instance.read") && (
+                <Section title="Instances" actions={<MonitoringLink node={node} />}>
+                    <InstanceTable
+                        query={instances}
+                        hidden={["application", "environment"]}
+                        usage={usage}
+                        group={assignGroup}
+                        empty="None yet. Choose an environment and deploy to it."
+                    />
+                </Section>
+            )}
             <Section title="Recent deployments">
                 <DeploymentTable
                     query={deployments}
                     limit={8}
                     hidden={["application"]}
-                    empty={`Nothing has been deployed. Choose an environment to deploy ${node.scope.name}.`}
+                    empty={targets.some(target => target.activeReleaseId !== undefined)
+                        ? "No deployments to show."
+                        : `Nothing has been deployed. Choose an environment to deploy ${node.scope.name}.`}
                 />
             </Section>
         </>
+    );
+}
+
+/** Measurements of the same instances over time, on a page of their own. */
+function MonitoringLink({node}: {readonly node: ScopeNode}): ReactElement {
+    const {slug} = useWorkspace();
+
+    return (
+        <Link
+            to="/$workspace/scopes/$scopeId/$view"
+            params={{workspace: slug, scopeId: node.scope.id, view: "monitoring"}}
+            search={previous => ({env: previous.env})}
+            className={buttonClass("plain", true)}
+        >
+            <Icon name="activity" />
+            Monitoring
+        </Link>
     );
 }
 
@@ -136,7 +180,7 @@ export function PlacementRule({target}: {readonly target: Target}): ReactElement
 
     return (
         <span>
-            <span className="font-mono text-code">{target.provider}</span>
+            {nameProvider(target.provider)}
             {labels.length > 0 && (
                 <span className="text-ink-soft">
                     {" "}on machines with{" "}
@@ -149,32 +193,13 @@ export function PlacementRule({target}: {readonly target: Target}): ReactElement
     );
 }
 
-interface StateProps {
-    readonly label: string;
-    readonly wanted: ReactNode;
-    readonly seen: ReactNode;
-    readonly equal: boolean;
-    readonly moving: boolean;
-}
-
-function StateRow({label, wanted, seen, equal, moving}: StateProps): ReactElement {
-    return (
-        <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule py-1.5">
-            <dt className="w-24 text-ink-mute">{label}</dt>
-            <dd className="min-w-0">
-                <Pair label={label} wanted={wanted} seen={seen} equal={equal} moving={moving} />
-            </dd>
-        </div>
-    );
-}
-
-interface PlacementProps {
-    readonly node: ScopeNode;
+interface PlacementProps extends StateProps {
     readonly environment: Environment;
     readonly target: Target | undefined;
 }
 
-function Placement({node, environment, target}: PlacementProps): ReactElement {
+/** One environment: what runs, what is configured, what is pending, and then the instances themselves. */
+function Placement({node, environment, target, onDeploy}: PlacementProps): ReactElement {
     const {id, can} = useWorkspace();
     const {scope} = node;
     const [editing, setEditorOpen] = useState(false);
@@ -182,6 +207,7 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
     const filter = {applicationId: scope.id, environmentId: environment.id};
     const instances = useQuery({...instancesQuery(id, filter), enabled: target !== undefined});
     const deployments = useInfiniteQuery({...deploymentsQuery(id, filter), enabled: target !== undefined});
+    const usage = useInstanceUsage(environment.id);
     const controllable: boolean = can("instance.control", {scopeId: scope.id, environmentId: environment.id});
     const adjustable: boolean = can("target.write", {scopeId: scope.id, environmentId: environment.id});
 
@@ -206,59 +232,42 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
     }
 
     const current: readonly Schema<"Instance">[] = (instances.data ?? []).filter(item => !item.desired.removed);
-    const ready: number = current.filter(item => assessInstance(item).tone === "settled").length;
 
     const restartable: boolean = controllable
         && target.activeReleaseId !== undefined
         && current.some(item => item.desired.running && item.observed.state !== "managed");
 
-    const moving: boolean = current.some(item => item.operationId !== undefined);
-    const unready: StatusTone = moving ? "moving" : "warning";
-    const readyTone: StatusTone = ready === target.replicas ? "settled" : unready;
-    const releases = new Set(current.map(item => item.observed.releaseId));
-    const [only] = releases;
-    const aligned: boolean = instances.data === undefined || (releases.size <= 1 && only === target.activeReleaseId);
-
     return (
         <>
-            <dl className="-mt-4">
-                <StateRow
-                    label="Instances"
-                    wanted={target.replicas}
-                    seen={target.replicas === 0 && ready === 0
-                        ? <span className="text-ink-mute">None wanted</span>
-                        : <Status tone={readyTone}>{ready} ready</Status>}
-                    equal={ready === target.replicas}
-                    moving={moving}
-                />
-                <StateRow
-                    label="Release"
-                    wanted={<ReleaseName releaseId={target.activeReleaseId} />}
-                    seen={releases.size > 1
-                        ? `${releases.size} different releases`
-                        : <ReleaseName releaseId={aligned ? target.activeReleaseId : only} />}
-                    equal={aligned || current.length === 0}
-                    moving={moving}
-                />
-                <div className="flex min-h-11 flex-wrap items-center gap-x-4 border-b border-rule py-1.5">
-                    <dt className="w-24 text-ink-mute">Runs with</dt>
-                    <dd className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                        <PlacementRule target={target} />
-                        {adjustable && (
-                            <Button small tone="quiet" onClick={() => setEditorOpen(true)}>Change</Button>
-                        )}
-                    </dd>
-                </div>
-            </dl>
+            <ApplicationFacts
+                node={node}
+                environment={environment}
+                target={target}
+                instances={current}
+                onAdjust={adjustable ? () => setEditorOpen(true) : undefined}
+            />
+            <PendingWork
+                node={node}
+                environment={environment}
+                target={target}
+                deployments={deployments.data?.pages[0]?.items ?? []}
+                onDeploy={onDeploy}
+            />
             <Section
                 title="Instances"
-                actions={restartable && (
-                    <Button small icon="restart" onClick={() => setRestartOpen(true)}>Restart {scope.name}</Button>
+                actions={(
+                    <>
+                        <MonitoringLink node={node} />
+                        {restartable && (
+                            <Button small icon="restart" onClick={() => setRestartOpen(true)}>Restart all</Button>
+                        )}
+                    </>
                 )}
             >
                 <InstanceTable
                     query={instances}
                     hidden={["application", "environment"]}
+                    usage={usage}
                     empty={target.replicas === 0
                         ? "None yet. Raise the instance count to run this application."
                         : "An instance appears once a machine has room for it."}
@@ -270,7 +279,9 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                     query={deployments}
                     limit={8}
                     hidden={["application", "environment"]}
-                    empty="Nothing has been deployed here."
+                    empty={target.activeReleaseId === undefined
+                        ? "Nothing has been deployed here."
+                        : "No deployments to show."}
                 />
             </Section>
             {dialog}

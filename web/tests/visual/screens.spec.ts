@@ -159,6 +159,12 @@ async function openAction(page: Page, menu: string, item: string): Promise<void>
     await expect(page.getByRole("dialog")).toBeVisible();
 }
 
+/** Chooses an entry of a list that can be searched. */
+async function pick(page: Page, label: string, option: string): Promise<void> {
+    await page.getByRole("dialog").getByLabel(label, {exact: true}).click();
+    await page.getByRole("option", {name: option}).click();
+}
+
 const WINTER = `${base}/scopes/${winter.id}`;
 
 const ARENA = `${base}/scopes/${uuid("arena")}/state`;
@@ -406,7 +412,7 @@ const SCREENS: readonly Screen[] = [
         overrides: MIXED,
         act: async page => {
             await openAction(page, "More for Arena", "Add to group");
-            await page.getByRole("dialog").getByLabel("Group", {exact: true}).selectOption("Winter event");
+            await pick(page, "Group", "Winter event");
             await awaitPreview(page);
         },
     },
@@ -415,8 +421,8 @@ const SCREENS: readonly Screen[] = [
         path: ARENA,
         overrides: MIXED,
         act: async page => {
-            await openAction(page, "More for Arena", "Change home");
-            await page.getByLabel("New home").selectOption("Winter event");
+            await openAction(page, "More for Arena", "Move");
+            await pick(page, "Move to", "Winter event");
             await awaitPreview(page);
         },
     },

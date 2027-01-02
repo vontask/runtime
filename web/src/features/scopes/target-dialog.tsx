@@ -105,10 +105,10 @@ export function TargetDialog({node, environment, target, onClose}: DialogProps):
                     </Callout>
                 )}
                 <Field
-                    label="Provider"
+                    label="Runs with"
                     hint={providers.length > 0
-                        ? `The agents in this workspace offer ${providers.join(", ")}.`
-                        : "The docker provider runs containers. The files provider only maintains files."}
+                        ? `The machines in this workspace offer ${providers.join(", ")}.`
+                        : "“docker” runs containers. “files” only maintains files."}
                 >
                     {links => (
                         <Input

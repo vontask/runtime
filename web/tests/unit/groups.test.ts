@@ -11,7 +11,7 @@ import {describeEffects, describeHome, describeRule, parseLabels, writeLabels} f
 import {listHomes} from "@/features/groups/home-dialog";
 import {listReceivers} from "@/features/groups/include-dialog";
 import {resolvePlacement} from "@/features/scopes/scope-actions";
-import {pickView} from "@/features/scopes/scope-view";
+import {findArea, pickTab, pickView} from "@/features/scopes/scope-view";
 
 import {scope, scopes} from "./build";
 
@@ -113,6 +113,22 @@ it("gives a scope only the pages it has", () => {
     expect(pickView("activity", "group")).toBe("activity");
     expect(pickView("activity", "application")).toBe("activity");
     expect(pickView("activity", "root")).toBe("state");
+});
+
+it("sends the old pages of the workspace to the areas that replaced them", () => {
+    expect(findArea("instances")).toBe("/$workspace/instances");
+    expect(findArea("monitoring")).toBe("/$workspace/monitoring");
+    expect(findArea("loop")).toBe("/$workspace/loop");
+    expect(findArea("activity")).toBe("/$workspace/activity");
+    expect(findArea("policies")).toBeUndefined();
+    expect(findArea("state")).toBeUndefined();
+});
+
+it("marks the tab that a page without one of its own belongs to", () => {
+    expect(pickTab("monitoring", "application")).toBe("state");
+    expect(pickTab("monitoring", "group")).toBe("instances");
+    expect(pickTab("policies", "application")).toBe("settings");
+    expect(pickTab("releases", "application")).toBe("releases");
 });
 
 it("knows whether anything beneath a group is included", () => {

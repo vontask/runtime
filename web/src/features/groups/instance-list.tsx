@@ -1,163 +1,176 @@
-import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {useQuery} from "@tanstack/react-query";
+import {Link, useNavigate, useSearch} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
 import type {ScopeNode} from "@/api/access";
 import type {Schema} from "@/api/client";
-import {groupInstancesQuery, groupQuery, provenanceQuery} from "@/api/queries";
+import {provenanceQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import {BulkActions} from "@/features/bulk/bulk-dialog";
-import {ScopeLink} from "@/features/fleet/scope-link";
-import {Button} from "@/ui/button";
+import {assessInstance, matchHealth, type HealthFilter} from "@/features/fleet/condition";
+import {InstanceTable} from "@/features/fleet/instance-table";
+import {useInstanceUsage} from "@/features/fleet/instance-usage";
+import {Button, buttonClass} from "@/ui/button";
+import type {Column, RowGroup} from "@/ui/data-table";
 import {Dialog} from "@/ui/dialog";
-import {Checkbox, Input} from "@/ui/field";
+import {Choice} from "@/ui/field";
 import {Icon} from "@/ui/icon";
-import {Cell, Ledger, More} from "@/ui/ledger";
-import {Callout, Failure, Pending} from "@/ui/notice";
-import {useSettled} from "@/ui/settled";
+import {Callout, Empty, Failure, Pending} from "@/ui/notice";
 import {Status} from "@/ui/status";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
-import {countNoun} from "./group-text";
+import {useGroupInstances} from "./group-instances";
 
+type Instance = Schema<"Instance">;
 type Item = Schema<"GroupInstance">;
 
-/** Every instance of a group, whether it lives there or is included, each of them once. */
+const HEALTH: readonly (readonly [HealthFilter, string])[] = [
+    ["any", "All"],
+    ["attention", "Needs attention"],
+    ["running", "Running"],
+    ["stopped", "Stopped"],
+];
+
+/** Every instance of a group, whether it lives there or is included, once each under its application. */
 export function InstanceList({node}: {readonly node: ScopeNode}): ReactElement {
-    const {id, slug, findEnvironment, holds} = useWorkspace();
+    const {slug, environment, findScope, findEnvironment} = useWorkspace();
     const {id: scopeId, name} = node.scope;
-    const [text, setSearchText] = useState("");
-    const [marked, setMarkedIds] = useState<ReadonlySet<string>>(new Set());
+    const {search = "", state} = useSearch({strict: false});
     const [asked, setAskedInstance] = useState<Item>();
-    const search: string = useSettled(text.trim());
-    const instances = useInfiniteQuery(groupInstancesQuery(id, scopeId, search));
-    const {data: contents} = useQuery(groupQuery(id, scopeId));
-    const controllable: boolean = holds("instance.control");
+    const navigate = useNavigate();
+    const {data, error, refetch, members, incomplete} = useGroupInstances(node);
+    const usage = useInstanceUsage(environment?.id);
+    const health: HealthFilter = HEALTH.find(([value]) => value === state)?.[0] ?? "any";
+    const words: readonly string[] = search.toLowerCase().split(/\s+/).filter(word => word !== "");
 
-    function mark(instanceId: string, chosen: boolean): void {
-        const next = new Set(marked);
-
-        if (chosen) {
-            next.add(instanceId);
-        } else {
-            next.delete(instanceId);
-        }
-
-        setMarkedIds(next);
+    function change(key: "search" | "state", value: string): void {
+        void navigate({
+            to: ".",
+            search: previous => ({...previous, [key]: value === "" ? undefined : value}),
+            replace: true,
+        });
     }
 
-    if (instances.error !== null) {
-        return <Failure error={instances.error} subject={`the instances of ${name}`} retry={instances.refetch} />;
+    /** The environment is part of the heading, which leaves more room for the columns. */
+    function assignGroup({applicationId, environmentId}: Instance): RowGroup {
+        const application: string = findScope(applicationId)?.scope.name ?? "An application you cannot see";
+        const place: string = findEnvironment(environmentId)?.name ?? "a removed environment";
+
+        return environment === undefined
+            ? {key: `${applicationId}/${environmentId}`, label: `${application} in ${place}`}
+            : {key: applicationId, label: application};
     }
 
-    if (instances.data === undefined) {
-        return <Pending />;
-    }
+    const located: readonly Instance[] | undefined = data?.filter(instance => {
+        const text: string = [
+            instance.name,
+            findScope(instance.applicationId)?.scope.name,
+            findEnvironment(instance.environmentId)?.name,
+            assessInstance(instance).label,
+        ].join(" ").toLowerCase();
 
-    const {pages} = instances.data;
-    const items: readonly Item[] = pages.flatMap(page => page.items);
-    const picked: boolean = marked.size > 0;
+        return words.every(word => text.includes(word));
+    });
+
+    const membership: Column<Instance> = {
+        key: "membership",
+        label: "Why it is here",
+        render: instance => <Membership item={members.get(instance.id)} onAsk={setAskedInstance} />,
+        sort: instance => members.get(instance.id)?.relation,
+    };
+
+    const monitoring: ReactElement = (
+        <Link
+            to="/$workspace/scopes/$scopeId/$view"
+            params={{workspace: slug, scopeId, view: "monitoring"}}
+            search={previous => ({env: previous.env})}
+            className={buttonClass("plain", true)}
+        >
+            <Icon name="activity" />
+            Monitoring
+        </Link>
+    );
+
+    const clear: ReactElement = (
+        <Button
+            onClick={() => void navigate({to: ".", search: previous => ({env: previous.env}), replace: true})}
+        >
+            Clear filters
+        </Button>
+    );
 
     return (
         <>
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-                <div className="w-64 max-w-full">
-                    <Input
-                        type="search"
-                        aria-label="Find an instance by name"
-                        placeholder="Instance"
-                        value={text}
-                        onChange={event => setSearchText(event.target.value)}
+            {(data?.length ?? 0) > 0 && (
+                <Toolbar label="Filters" actions={monitoring}>
+                    <SearchField
+                        label="Search instances"
+                        placeholder="Search instances"
+                        value={search}
+                        onChange={text => change("search", text)}
                     />
-                </div>
-                {controllable && items.length > 0 && (
-                    <>
-                        <span role="status" className="ml-1 text-ink-soft">
-                            {picked
-                                ? `${countNoun(marked.size, "instance")} chosen`
-                                : search === "" ? `All ${contents?.instances ?? ""}` : `Every match for “${search}”`}
-                        </span>
-                        <BulkActions
-                            selection={picked
-                                ? {instanceIds: [...marked]}
-                                : {scopeIds: [scopeId], ...(search === "" ? {} : {filter: {search}})}}
-                            onDone={() => setMarkedIds(new Set())}
-                        />
-                        {picked && (
-                            <Button small tone="quiet" onClick={() => setMarkedIds(new Set())}>Clear</Button>
-                        )}
-                    </>
-                )}
-            </div>
-            {pages[0]?.incomplete === true && (
+                    <Choice
+                        label="State"
+                        value={health}
+                        options={HEALTH.map(([value, label]) => ({
+                            value,
+                            label: `${label} ${located?.filter(item => matchHealth(item, value)).length ?? 0}`,
+                        }))}
+                        onChange={value => change("state", value === "any" ? "" : value)}
+                    />
+                </Toolbar>
+            )}
+            {incomplete && (
                 <div className="mb-3">
                     <Callout>{name} also holds instances that you cannot see. They are not listed or counted.</Callout>
                 </div>
             )}
-            {items.length === 0
-                ? <p className="py-3 text-ink-mute">{search === "" ? "No instances yet." : "No instances match."}</p>
-                : (
-                    <Ledger
-                        label={`Instances of ${name}`}
-                        columns={["Instance", "Application", "Environment", "Belongs here because", ""]}
-                    >
-                        {items.map(item => (
-                            <tr key={item.instanceId}>
-                                <Cell>
-                                    <span className="flex items-start">
-                                        {controllable && (
-                                            <Checkbox
-                                                label={<span className="sr-only">{item.name}</span>}
-                                                checked={marked.has(item.instanceId)}
-                                                onChange={chosen => mark(item.instanceId, chosen)}
-                                            />
-                                        )}
-                                        <Link
-                                            to="/$workspace/instances/$instanceId"
-                                            params={{workspace: slug, instanceId: item.instanceId}}
-                                            search={previous => ({env: previous.env})}
-                                            className="mt-0.5 font-mono text-code font-semibold decoration-edge underline-offset-3 hover:underline"
-                                        >
-                                            {item.name}
-                                        </Link>
-                                    </span>
-                                </Cell>
-                                <Cell label="Application">
-                                    <ScopeLink scopeId={item.applicationId} environmentId={item.environmentId} />
-                                </Cell>
-                                <Cell label="Environment">{findEnvironment(item.environmentId)?.name}</Cell>
-                                <Cell label="Belongs here because">
-                                    <span className="inline-flex flex-wrap items-center gap-x-3">
-                                        {item.relation === "home"
-                                            ? "It lives here"
-                                            : (
-                                                <span className="inline-flex items-center gap-1.5">
-                                                    <Icon name="link" size={14} className="text-ink-mute" />
-                                                    It is included
-                                                </span>
-                                            )}
-                                        {item.waiting && <Status tone="waiting">Waits for approval</Status>}
-                                    </span>
-                                </Cell>
-                                <Cell>
-                                    <Button
-                                        small
-                                        tone="quiet"
-                                        aria-label={`Explain why ${item.name} is here`}
-                                        onClick={() => setAskedInstance(item)}
-                                    >
-                                        Explain
-                                    </Button>
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
-                )}
-            <More query={instances} label="Load more" />
+            <InstanceTable
+                query={{data: located?.filter(instance => matchHealth(instance, health)), error, refetch}}
+                hidden={members.size === 0
+                    ? ["application", "environment"]
+                    : ["application", "environment", "agent"]}
+                usage={usage}
+                group={assignGroup}
+                extra={members.size === 0 ? [] : [membership]}
+                empty={data?.length === 0
+                    ? (
+                        <Empty title="No instances yet">
+                            Instances appear here once an application of {name} has been deployed.
+                        </Empty>
+                    )
+                    : <Empty title="No instances match" action={clear}>Change the search or the filters.</Empty>}
+            />
             {asked !== undefined && (
                 <ReasonDialog node={node} item={asked} onClose={() => setAskedInstance(undefined)} />
             )}
         </>
+    );
+}
+
+interface MembershipProps {
+    readonly item: Item | undefined;
+    readonly onAsk: (item: Item) => void;
+}
+
+/** Whether an instance lives in the group or is included. The button explains through what. */
+function Membership({item, onAsk}: MembershipProps): ReactElement {
+    if (item === undefined) {
+        return <>Lives here</>;
+    }
+
+    return (
+        <span className="inline-flex flex-wrap items-center gap-x-3">
+            <button
+                type="button"
+                aria-label={`Explain why ${item.name} is here`}
+                onClick={() => onAsk(item)}
+                className="min-h-6 rounded-xs whitespace-nowrap underline decoration-edge decoration-dotted underline-offset-3 hover:decoration-ink"
+            >
+                {item.relation === "home" ? "Lives here" : "Included"}
+            </button>
+            {item.waiting && <Status tone="waiting">Waits for approval</Status>}
+        </span>
     );
 }
 
@@ -197,7 +210,7 @@ function ReasonDialog({node, item, onClose}: ReasonProps): ReactElement {
                                         <Icon name="right" size={12} className="text-ink-mute" />
                                     </li>
                                 ))}
-                                <li className="font-mono text-code font-semibold">{item.name}</li>
+                                <li className="font-semibold">{item.name}</li>
                             </ol>
                         </div>
                         <div>

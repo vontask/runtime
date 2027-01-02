@@ -1,18 +1,18 @@
 import {useQuery} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {Link, Navigate, useParams} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {listApplications, reachesIncluded, traceLineage, type ScopeNode} from "@/api/access";
 import {ApiError} from "@/api/client";
 import {groupQuery} from "@/api/queries";
-import {useWorkspace} from "@/app/workspace";
+import {useWorkspace, type Environment} from "@/app/workspace";
 import {useBranding} from "@/features/branding/branding";
 import {ScopePluginPanels} from "@/features/extensions/placement/plugin-slot";
 import {ConfigurationView} from "@/features/configuration/configuration-view";
 import {AlsoLine} from "@/features/groups/also-line";
 import {countNoun} from "@/features/groups/group-text";
-import {ScopeHoldButton} from "@/features/fleet/holds";
+import {HoldNotice} from "@/features/fleet/holds";
 import {InstanceList} from "@/features/groups/instance-list";
 import {locateScope} from "@/features/loop/loop-place";
 import {useConcerned} from "@/features/loop/loop-use";
@@ -21,7 +21,7 @@ import {MonitoringPanel} from "@/features/monitoring/monitoring-page";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
 import {Button, buttonClass} from "@/ui/button";
-import {Menu} from "@/ui/menu";
+import {Item, Menu} from "@/ui/menu";
 import {Empty, Failure} from "@/ui/notice";
 import {Crumbs, Page} from "@/ui/page";
 import {Status} from "@/ui/status";
@@ -33,12 +33,11 @@ import {GroupState} from "./group-state";
 import {ScopeActivity} from "./scope-activity";
 import {ScopeSettings} from "./scope-settings";
 import {ScopeDialogs, ScopeItems, type ScopeAction} from "./scope-actions";
-import {pickView, type ScopeView} from "./scope-view";
+import {findArea, pickTab, pickView, type ScopeView} from "./scope-view";
 
 const TABS: readonly {readonly view: ScopeView; readonly label: string}[] = [
     {view: "state", label: "Overview"},
     {view: "instances", label: "Instances"},
-    {view: "monitoring", label: "Monitoring"},
     {view: "configuration", label: "Configuration"},
     {view: "releases", label: "Releases"},
     {view: "loop", label: "Live changes"},
@@ -101,11 +100,42 @@ function GroupSummary({node}: {readonly node: ScopeNode}): ReactElement {
     );
 }
 
+interface DeployProps {
+    /** Where the reader may deploy the application. */
+    readonly places: readonly Environment[];
+    /** Whether the page shows one environment, which the button then names. */
+    readonly named: boolean;
+    readonly onChoose: (environment: Environment) => void;
+}
+
+/** Deploys where the page is, and asks for the environment on a page that shows all of them. */
+function DeployControl({places, named, onChoose}: DeployProps): ReactElement | null {
+    const [first] = places;
+
+    if (first === undefined) {
+        return null;
+    }
+
+    if (named || places.length === 1) {
+        return (
+            <Button tone="primary" icon="deployment" onClick={() => onChoose(first)}>Deploy to {first.name}</Button>
+        );
+    }
+
+    return (
+        <Menu trigger={<Button tone="primary" icon="deployment">Deploy</Button>}>
+            {places.map(item => (
+                <Item key={item.id} icon="environment" onSelect={() => onChoose(item)}>{item.name}</Item>
+            ))}
+        </Menu>
+    );
+}
+
 export function ScopePage(): ReactElement {
-    const {slug, name, environment, findScope, can, holds} = useWorkspace();
+    const {slug, name, environment, environments, findScope, can, holds} = useWorkspace();
     const {scopeId = "", view: segment} = useParams({strict: false});
     const {applicationName} = useBranding();
-    const [deploying, setDeployOpen] = useState(false);
+    const [deploying, setDeployPlace] = useState<Environment>();
     const [intent, setScopeIntent] = useState<ScopeAction>();
     const node: ScopeNode | undefined = findScope(scopeId);
     const watched: boolean = useConcerned({node, environmentId: environment?.id});
@@ -148,24 +178,26 @@ export function ScopePage(): ReactElement {
     const {scope} = node;
     const application: boolean = scope.kind === "application";
     const view: ScopeView = pickView(segment, scope.kind);
+    const current: ScopeView = pickTab(view, scope.kind);
+    const area = scope.kind === "root" ? findArea(segment) : undefined;
     const title: string = scope.kind === "root" ? name : scope.name;
 
-    // Policies are a page of the settings, at the address they always had.
-    const configuring: boolean = view === "settings" || view === "policies";
+    if (area !== undefined) {
+        return <Navigate to={area} params={{workspace: slug}} search={previous => previous} replace />;
+    }
 
-    const listed: boolean = view === "instances" || (scope.kind === "group" && reachesIncluded(node));
-
+    // The workspace has areas of its own for everything but its configuration.
     const tabs = TABS.filter(tab => (tab.view !== "releases" || application)
-        && (tab.view !== "instances" || listed)
-        && (tab.view !== "loop" || watched || view === "loop")
+        && (tab.view !== "instances" || scope.kind === "group")
+        && (tab.view !== "loop" || (scope.kind !== "root" && (watched || view === "loop")))
         && (tab.view !== "activity" || (scope.kind !== "root" && can("audit.read", {scopeId})))
-        && (tab.view !== "settings" || scope.kind !== "root" || holds("config.read")));
+        && (tab.view !== "settings" || scope.kind !== "root" || current === "settings"));
 
-    const manageable: boolean = scope.kind !== "root" && (can("scope.manage", {scopeId}) || holds("group.manage"));
+    const manageable: boolean = can("instance.control", {scopeId})
+        || (scope.kind !== "root" && (can("scope.manage", {scopeId}) || holds("group.manage")));
 
-    const deployable: boolean = application
-        && environment !== undefined
-        && can("deployment.create", {scopeId, environmentId: environment.id});
+    const places: readonly Environment[] = (environment === undefined ? environments : [environment])
+        .filter(item => application && can("deployment.create", {scopeId, environmentId: item.id}));
 
     return (
         <div className={view === "configuration" ? "flex h-full min-h-120 flex-col" : "pb-24"}>
@@ -175,12 +207,12 @@ export function ScopePage(): ReactElement {
                 <div className="flex flex-wrap items-center gap-x-4 text-ink-mute empty:hidden">
                     <AlsoLine node={node} />
                 </div>
-                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                <div className="flex items-start justify-between gap-x-6 gap-y-3 max-sm:flex-wrap">
                     <div className="min-w-0">
                         <h1 className="text-name font-semibold tracking-[-0.01em] break-words">{title}</h1>
                         {!application && <GroupSummary node={node} />}
                     </div>
-                    <div className="flex flex-wrap gap-2 pt-1">
+                    <div className="flex shrink-0 flex-wrap gap-2">
                         {manageable && (
                             <Menu trigger={<Button icon="more" aria-label={`More for ${title}`} />}>
                                 <ScopeItems node={node} onIntend={setScopeIntent} />
@@ -198,20 +230,20 @@ export function ScopePage(): ReactElement {
                                 </Button>
                             </>
                         )}
-                        <ScopeHoldButton scopeId={scopeId} name={title} />
-                        {deployable && (
-                            <Button tone="primary" icon="deployment" onClick={() => setDeployOpen(true)}>
-                                Deploy to {environment?.name}
-                            </Button>
-                        )}
+                        <DeployControl
+                            places={places}
+                            named={environment !== undefined}
+                            onChoose={setDeployPlace}
+                        />
                     </div>
                 </div>
+                <HoldNotice scopeId={scopeId} name={title} />
                 <ViewTabs
                     label={`${title} pages`}
                     tabs={tabs.map(tab => ({
                         key: tab.view,
                         label: tab.label,
-                        selected: tab.view === view || (tab.view === "settings" && configuring),
+                        selected: tab.view === current,
                         link: {
                             to: "/$workspace/scopes/$scopeId/$view",
                             params: {workspace: slug, scopeId, view: tab.view},
@@ -227,12 +259,16 @@ export function ScopePage(): ReactElement {
             {view === "state" && (
                 <div className="px-4 pt-4 sm:px-6">
                     {application
-                        ? <ApplicationState key={scopeId} node={node} />
+                        ? <ApplicationState key={scopeId} node={node} onDeploy={setDeployPlace} />
                         : <GroupState key={scopeId} node={node} />}
                 </div>
             )}
             {view === "instances" && <div className="px-4 pt-4 sm:px-6"><InstanceList key={scopeId} node={node} /></div>}
-            {view === "monitoring" && <div className="px-4 pt-4 sm:px-6"><MonitoringPanel key={scopeId} scopeId={scopeId} /></div>}
+            {view === "monitoring" && (
+                <div className="px-4 pt-4 sm:px-6">
+                    <MonitoringPanel key={scopeId} scopeId={scopeId} />
+                </div>
+            )}
             {view === "releases" && <div className="px-4 pt-4 sm:px-6"><ReleasesView key={scopeId} node={node} /></div>}
             {view === "loop" && (
                 <div className="px-4 pt-4 sm:px-6">
@@ -257,8 +293,8 @@ export function ScopePage(): ReactElement {
             {scope.kind === "application" && (
                 <ScopePluginPanels scopeId={scope.id} scopeKind="application" scopeName={scope.name} />
             )}
-            {deploying && environment !== undefined && (
-                <DeployDialog node={node} environment={environment} onClose={() => setDeployOpen(false)} />
+            {deploying !== undefined && (
+                <DeployDialog node={node} environment={deploying} onClose={() => setDeployPlace(undefined)} />
             )}
             {intent !== undefined && (
                 <ScopeDialogs action={intent} onIntend={setScopeIntent} onClose={() => setScopeIntent(undefined)} />

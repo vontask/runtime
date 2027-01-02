@@ -176,13 +176,16 @@ in** other groups.
   practice", never colour or an icon alone. Every appearance opens the same page. The tree expands one level at a time.
 - **On a group's page,** "Lives here" and "Also included" are separate parts of the member list, with a sentence each:
   "Uses this group's settings" and "Managed here, settings come from elsewhere". A part without members is left out.
+  The instances that need attention come before both, whichever way they belong to the group.
+- **On a group's list of instances,** each instance is under its application. Where something is included, a column says
+  whether an instance lives here or is included, and explains through what.
 - **A group's activity** lists the audit records of the group, of what lives in it, and of what it includes now, within
   the limits that [audit-log.md](audit-log.md#retention-and-access) defines.
 - **On an application's page,** the path at the top is its home, followed by "Also in" and the other groups.
 - **In the configuration editor,** a group with included members says how far a setting reaches: "Applies to the 4
   applications that live here. The 8 that are only included keep their own settings", with links to both lists. The
   editor of a group in which nothing lives says that its settings currently reach nothing, before anyone writes one.
-- **Two actions, never one.** "Add to group" includes, and says that settings stay as they are. "Change home" moves,
+- **Two actions, never one.** "Add to group" includes, and says that settings stay as they are. "Move" changes the home,
   opens the preview of changed settings and access, and has to be confirmed. Dragging asks which one is meant, with "Add
   to group" first.
 - **In access,** a grant on a group shows both effects beside each other: the whole role for what lives there, and

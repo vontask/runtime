@@ -52,8 +52,8 @@ export function PlaceDialog({name, target, onInclude, onMove, onClose}: DialogPr
                 {onMove !== undefined && (
                     <PlaceOption
                         icon="group"
-                        title="Change home"
-                        detail={`${name} moves to ${target} and uses the settings there instead of its present ones.`}
+                        title="Move"
+                        detail={`${name} leaves where it lives now and uses the settings of ${target} from then on.`}
                         onSelect={onMove}
                     />
                 )}

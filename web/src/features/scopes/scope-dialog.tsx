@@ -7,9 +7,12 @@ import type {ScopeNode} from "@/api/access";
 import {api, unwrap, type Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import {Dialog, Form} from "@/ui/dialog";
-import {Field, Input, Select} from "@/ui/field";
+import {Field, Input} from "@/ui/field";
+import {Picker} from "@/ui/picker";
 import {createSlug} from "@/ui/slug";
 import {useToast} from "@/ui/toast";
+
+import {listChoices} from "./place-field";
 
 export interface ScopeIntent {
     readonly kind: "application" | "group" | "edit";
@@ -42,6 +45,9 @@ export function ScopeDialog({intent, onClose}: DialogProps): ReactElement {
 
     const parents: readonly ScopeNode[] = [...tree.nodes.values()].filter(({scope}) =>
         scope.kind !== "application" && can("scope.manage", {scopeId: scope.id}));
+
+    const home = editing ? node.parent?.scope : tree.nodes.get(parent)?.scope;
+    const prefix: string = home === undefined || home.kind === "root" ? "" : `${home.path}/`;
 
     const mutation = useMutation({
         mutationFn: (): Promise<Schema<"Scope">> => {
@@ -98,7 +104,12 @@ export function ScopeDialog({intent, onClose}: DialogProps): ReactElement {
                         />
                     )}
                 </Field>
-                <Field label="Slug" hint="Forms the path. Lowercase letters, digits, and hyphens.">
+                <Field
+                    label="Slug"
+                    hint={address === ""
+                        ? "Forms the path. Lowercase letters, digits, and hyphens."
+                        : <>Its path is <span className="font-mono text-code break-all">{prefix}{address}</span></>}
+                >
                     {links => (
                         <Input
                             {...links}
@@ -113,13 +124,12 @@ export function ScopeDialog({intent, onClose}: DialogProps): ReactElement {
                 {!editing && (
                     <Field label="Lives in" hint="It uses everything that is set there.">
                         {links => (
-                            <Select {...links} value={parent} onChange={event => setParentId(event.target.value)}>
-                                {parents.map(({scope}) => (
-                                    <option key={scope.id} value={scope.id}>
-                                        {scope.kind === "root" ? `${workspaceName} (workspace)` : scope.path}
-                                    </option>
-                                ))}
-                            </Select>
+                            <Picker
+                                {...links}
+                                value={parent}
+                                options={listChoices(parents, workspaceName)}
+                                onChange={setParentId}
+                            />
                         )}
                     </Field>
                 )}

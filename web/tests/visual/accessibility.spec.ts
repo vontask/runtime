@@ -500,9 +500,9 @@ test("offers from the menu of an entry what dragging does, and returns focus", a
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menuitem", {name: "Add to group"})).toBeVisible();
-    await page.getByRole("menuitem", {name: "Change home"}).press("Enter");
+    await page.getByRole("menuitem", {name: "Move"}).press("Enter");
 
-    await expect(page.getByRole("dialog", {name: "Change the home of Winter event"})).toBeVisible();
+    await expect(page.getByRole("dialog", {name: "Move Winter event"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
 });

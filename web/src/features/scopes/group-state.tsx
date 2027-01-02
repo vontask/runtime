@@ -4,50 +4,112 @@ import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {listApplications, type ScopeNode} from "@/api/access";
+import type {Schema} from "@/api/client";
 import {targetsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import {FleetTable} from "@/features/fleet/fleet-table";
+import {assessInstance, needsAttention, rankTone} from "@/features/fleet/condition";
+import {InstanceTable} from "@/features/fleet/instance-table";
+import {useGroupInstances} from "@/features/groups/group-instances";
+import {countNoun} from "@/features/groups/group-text";
 import {MemberList} from "@/features/groups/member-list";
-import {Button} from "@/ui/button";
-import {ContextMenu} from "@/ui/menu";
+import {Button, buttonClass} from "@/ui/button";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 
-import {ScopeDialogs, ScopeItems, type ScopeAction} from "./scope-actions";
+import {MemberTree} from "./member-tree";
 import {ScopeDialog, type ScopeIntent} from "./scope-dialog";
+import {WorkspaceGuide} from "./workspace-guide";
 
 /** What a group contains. The two kinds of member get a part each once there is something to tell apart. */
 export function GroupState({node}: {readonly node: ScopeNode}): ReactElement {
+    const {holds} = useWorkspace();
     const {scope, children} = node;
 
-    if (!scope.includes) {
-        return <HomeState node={node} />;
+    if (scope.kind === "root") {
+        return (
+            <>
+                <WorkspaceGuide node={node} />
+                <HomeState node={node} />
+            </>
+        );
     }
 
     return (
         <>
-            {children.length > 0 && (
-                <div id="home" className="scroll-mt-6">
+            {holds("instance.read") && <ConcernList node={node} />}
+            {!scope.includes && (
+                <Section title="Applications and groups">
+                    <HomeState node={node} />
+                </Section>
+            )}
+            {scope.includes && children.length > 0 && (
+                <div id="home" className="mt-7 scroll-mt-6 first:mt-0">
                     <Section title="Lives here" note="Uses this group's settings.">
                         <HomeState node={node} />
                     </Section>
                 </div>
             )}
-            <div id="included" className={`scroll-mt-6 ${children.length > 0 ? "mt-9" : ""}`}>
-                <Section title="Also included" note="Managed here, settings come from elsewhere.">
-                    <MemberList node={node} />
-                </Section>
-            </div>
+            {scope.includes && (
+                <div id="included" className="mt-7 scroll-mt-6 first:mt-0">
+                    <Section title="Also included" note="Managed here, settings come from elsewhere.">
+                        <MemberList node={node} />
+                    </Section>
+                </div>
+            )}
         </>
+    );
+}
+
+/** A longer list belongs on the page of instances, which can filter it. */
+const SHOWN = 5;
+
+/** The instances of a group that need a person, the most urgent first. Absent when there are none. */
+function ConcernList({node}: {readonly node: ScopeNode}): ReactElement | null {
+    const {slug, environment} = useWorkspace();
+    const {data, error, refetch} = useGroupInstances(node);
+
+    function measure(instance: Schema<"Instance">): number {
+        return rankTone(assessInstance(instance).tone);
+    }
+
+    const concerns: readonly Schema<"Instance">[] = (data ?? [])
+        .filter(instance => needsAttention(assessInstance(instance).tone))
+        .toSorted((left, right) => measure(right) - measure(left));
+
+    const {length} = concerns;
+
+    if (length === 0) {
+        return null;
+    }
+
+    return (
+        <Section
+            title={`${countNoun(length, "instance")} ${length === 1 ? "needs" : "need"} attention`}
+            actions={length > SHOWN && (
+                <Link
+                    to="/$workspace/scopes/$scopeId/$view"
+                    params={{workspace: slug, scopeId: node.scope.id, view: "instances"}}
+                    search={previous => ({env: previous.env, state: "attention"})}
+                    className={buttonClass("plain", true)}
+                >
+                    Show all {length}
+                </Link>
+            )}
+        >
+            <InstanceTable
+                query={{data: concerns.slice(0, SHOWN), error, refetch}}
+                hidden={environment === undefined ? [] : ["environment"]}
+                empty={null}
+            />
+        </Section>
     );
 }
 
 /** What lives in a group and how it is running, one column for each environment. */
 function HomeState({node}: {readonly node: ScopeNode}): ReactElement {
-    const {id, slug, name, can} = useWorkspace();
+    const {id, name, can} = useWorkspace();
     const {scope, children} = node;
     const [intent, setScopeIntent] = useState<ScopeIntent>();
-    const [action, setAction] = useState<ScopeAction>();
     const targets = useQuery({...targetsQuery(id), enabled: listApplications(node).length > 0});
 
     if (children.length === 0) {
@@ -57,7 +119,7 @@ function HomeState({node}: {readonly node: ScopeNode}): ReactElement {
                     title={scope.kind === "root" ? "No applications yet" : `${scope.name} is empty`}
                     action={can("scope.manage", {scopeId: scope.id}) && (
                         <>
-                            <Button tone="primary" onClick={() => setScopeIntent({kind: "application", node})}>
+                            <Button icon="add" onClick={() => setScopeIntent({kind: "application", node})}>
                                 New application
                             </Button>
                             <Button onClick={() => setScopeIntent({kind: "group", node})}>New group</Button>
@@ -82,28 +144,5 @@ function HomeState({node}: {readonly node: ScopeNode}): ReactElement {
         return <Pending rows={Math.min(8, children.length)} />;
     }
 
-    return (
-        <>
-            <FleetTable
-                nodes={children}
-                targets={targets.data ?? []}
-                renderName={member => (
-                    <ContextMenu items={<ScopeItems node={member} onIntend={setAction} />}>
-                        <Link
-                            to="/$workspace/scopes/$scopeId/$view"
-                            params={{workspace: slug, scopeId: member.scope.id, view: "state"}}
-                            search={previous => ({env: previous.env})}
-                            data-resource
-                            className="font-medium decoration-edge underline-offset-3 hover:underline"
-                        >
-                            {member.scope.name}
-                        </Link>
-                    </ContextMenu>
-                )}
-            />
-            {action !== undefined && (
-                <ScopeDialogs action={action} onIntend={setAction} onClose={() => setAction(undefined)} />
-            )}
-        </>
-    );
+    return <MemberTree node={node} targets={targets.data ?? []} />;
 }

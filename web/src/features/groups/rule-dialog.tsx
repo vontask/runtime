@@ -117,7 +117,7 @@ function RuleForm({node, rule, onClose}: FormProps): ReactElement {
                             />
                         )}
                     </Field>
-                    <Field label="Providers" hint="Separated by commas, such as docker, pterodactyl.">
+                    <Field label="Runs with" hint="Separated by commas, such as docker, pterodactyl.">
                         {links => (
                             <Input
                                 {...links}

@@ -4,9 +4,10 @@ import type {ReactElement} from "react";
 import {traceLineage, type ScopeNode} from "@/api/access";
 import type {Schema} from "@/api/client";
 import {useWorkspace, type Workspace} from "@/app/workspace";
-import {describePath} from "@/features/scopes/place-field";
-import {Checkbox, Field, Select} from "@/ui/field";
+import {listChoices} from "@/features/scopes/place-field";
+import {Checkbox, Field} from "@/ui/field";
 import {Callout} from "@/ui/notice";
+import {Picker} from "@/ui/picker";
 
 import {ChangeDialog, type GroupChange} from "./change-dialog";
 import {countNoun} from "./group-text";
@@ -113,14 +114,13 @@ export function IncludeDialog({subject, initial = "", onClose}: DialogProps): Re
             </Callout>
             <Field label="Group">
                 {links => (
-                    <Select {...links} autoFocus value={group} onChange={event => setGroupId(event.target.value)}>
-                        <option value="" disabled>Choose a group</option>
-                        {receivers.map(item => (
-                            <option key={item.scope.id} value={item.scope.id}>
-                                {describePath(item, workspace.name)}
-                            </option>
-                        ))}
-                    </Select>
+                    <Picker
+                        {...links}
+                        value={group === "" ? undefined : group}
+                        options={listChoices(receivers, workspace.name)}
+                        placeholder="Choose a group"
+                        onChange={setGroupId}
+                    />
                 )}
             </Field>
             {node?.scope.kind === "application" && workspace.environments.length > 1 && (

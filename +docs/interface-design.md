@@ -66,6 +66,11 @@ Pages that plugins add follow under **Plugins**. Every address that existed befo
 **The application tree** belongs to the Applications area. It appears beside the pages of a group or application and
 nowhere else. It can be resized and hidden, and remembers both.
 
+**An application** has the tabs Overview, Configuration, Releases, Live changes where a policy covers it, Activity, and
+Settings. **A group** has Instances in place of Releases. The workspace at the top of the tree has only Overview and
+Configuration, and its old addresses for instances, monitoring, live changes, and activity lead to those areas. An
+overview answers, in this order, what needs attention or is pending, what is there, and what happened last.
+
 **An instance** has the sections Overview, Console, Files, Live changes, Activity, and Settings as tabs, in that order.
 Its settings are at `instances/<id>/settings/<page>` and use the same layout as the settings of a workspace. They hold
 what is set or done rarely, and list only the pages that apply to the instance and the reader:
@@ -93,7 +98,7 @@ appears as a tab that is limited to the thing being viewed, and never as a secon
 | --- | --- | --- |
 | Live changes | Changes, Live changes | A tab of a group, application, or instance that a policy covers |
 | Activity | Activity | A tab of a group, application, or instance |
-| Monitoring | Instances, Monitoring | A tab of a group or application, and the overview of an instance |
+| Monitoring | Instances, Monitoring | A page that the instances of a group or application link to, and the overview of an instance |
 | Drafts, change requests, and revisions | Changes, Drafts and history | The draft bar while a draft is open |
 | Account | Settings, Account | The account menu links to it. `/-/account` only receives people returning from an identity provider |
 

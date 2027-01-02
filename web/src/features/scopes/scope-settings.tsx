@@ -68,7 +68,7 @@ function General({node, onIntend}: Omit<SettingsProps, "page">): ReactElement {
                 </SettingRow>
                 <SettingRow label="Lives in" note="Settings are inherited from here.">
                     <span>{parent === undefined || parent.kind === "root" ? workspaceName : parent.name}</span>
-                    {manageable && <Button small onClick={() => onIntend({kind: "home", node})}>Change home</Button>}
+                    {manageable && <Button small onClick={() => onIntend({kind: "home", node})}>Move</Button>}
                 </SettingRow>
                 {holds("group.manage") && (
                     <SettingRow label="Other groups" note="Being in another group leaves the settings as they are.">
@@ -81,6 +81,16 @@ function General({node, onIntend}: Omit<SettingsProps, "page">): ReactElement {
                     </SettingRow>
                 )}
             </SettingsSection>
+            {can("instance.control", {scopeId: id}) && (
+                <SettingsSection title="Hold">
+                    <SettingRow
+                        label={`Hold ${name}`}
+                        note="Keeps every instance stopped and refuses changes, while files and data stay."
+                    >
+                        <Button small icon="hold" onClick={() => onIntend({kind: "hold", node})}>Hold</Button>
+                    </SettingRow>
+                </SettingsSection>
+            )}
             {(manageable || (vacant && groupable)) && (
                 <SettingsSection title="Remove">
                     <SettingRow label={`Archive ${name}`} note="It can be restored from the archive.">

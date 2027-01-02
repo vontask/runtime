@@ -68,8 +68,9 @@ test("creates, renames, and moves a group and an application", async ({ada}) => 
 
     await expect(ada.getByRole("heading", {name: "Signage", level: 1})).toBeVisible();
 
-    await openMenu(ada, "More for Signage", /^Change home/);
-    await dialog.getByLabel("New home").selectOption("storefront");
+    await openMenu(ada, "More for Signage", /^Move/);
+    await dialog.getByLabel("Move to").click();
+    await ada.getByRole("option", {name: /^storefront/}).click();
 
     await expect(dialog.getByText("Settings change.")).toBeVisible();
     await expect(dialog.getByRole("heading", {name: "Affected applications"})).toBeVisible();
@@ -77,7 +78,7 @@ test("creates, renames, and moves a group and an application", async ({ada}) => 
     await expect(dialog.getByRole("alert")).toBeHidden();
 
     await capture(ada, "move-scope");
-    await dialog.getByRole("button", {name: "Change home"}).click();
+    await dialog.getByRole("button", {name: "Move", exact: true}).click();
 
     await expect(ada.getByRole("heading", {name: "Signage", level: 1})).toBeVisible();
 
