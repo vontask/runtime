@@ -110,7 +110,7 @@ export function PanelsPage(): ReactElement {
                             {items.map(connection => (
                                 <tr key={connection.id}>
                                     <Cell>{connection.name}</Cell>
-                                    <Cell label="Product">{connection.product}</Cell>
+                                    <Cell label="Product"><span className="capitalize">{connection.product}</span></Cell>
                                     <Cell label="Address">
                                         <span className="font-mono text-code break-all">{connection.address}</span>
                                     </Cell>
@@ -175,7 +175,7 @@ export function PanelsPage(): ReactElement {
                                     <Status tone={stateTone(plan.state)}>{plan.state}</Status>
                                 </Cell>
                                 <Cell label="Kind">{plan.dryRun ? "Preview" : "Import"}</Cell>
-                                <Cell label="Runs with">{plan.provider}</Cell>
+                                <Cell label="Runs with"><span className="capitalize">{plan.provider}</span></Cell>
                                 <Cell label="Totals">
                                     <span className="text-ink-soft">
                                         {plan.total} items: {plan.planned} planned, {plan.applied} applied,

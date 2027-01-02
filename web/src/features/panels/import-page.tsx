@@ -1,5 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {useParams} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -47,7 +47,7 @@ function itemTone(status: ItemStatus): "settled" | "moving" | "warning" | "faile
 }
 
 export function PanelImportPage(): ReactElement {
-    const {id: workspaceId, slug, findScope, findEnvironment} = useWorkspace();
+    const {id: workspaceId, findScope, findEnvironment} = useWorkspace();
     const {importId = ""} = useParams({strict: false});
     const imported = useQuery(panelImportQuery(workspaceId, importId));
     const items = useQuery(panelImportItemsQuery(workspaceId, importId));
@@ -93,17 +93,7 @@ export function PanelImportPage(): ReactElement {
     return (
         <Page
             title={plan.dryRun ? "Import preview" : "Panel import"}
-            crumbs={[
-                <Link
-                    key="imports"
-                    to="/$workspace/panels"
-                    params={{workspace: slug}}
-                    search={previous => ({env: previous.env})}
-                    className="hover:underline"
-                >
-                    Panel imports
-                </Link>,
-            ]}
+            crumbs={[]}
             summary={(
                 <>
                     <Status tone={importTone(plan.state)}>{plan.state}</Status>
@@ -138,7 +128,7 @@ export function PanelImportPage(): ReactElement {
             )}
         >
             <dl className="grid gap-4 border-y border-rule py-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Fact label="Runs with" value={plan.provider} />
+                <Fact label="Runs with" value={<span className="capitalize">{plan.provider}</span>} />
                 <Fact label="Created in" value={findScope(plan.scopeId)?.scope.name ?? plan.scopeId} />
                 <Fact
                     label="Environment"
