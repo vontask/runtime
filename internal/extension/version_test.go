@@ -82,6 +82,42 @@ func TestRangesMatchSemverOperators(t *testing.T) {
 	}
 }
 
+func TestPrereleaseServersMatchTheirRelease(t *testing.T) {
+	cases := []struct {
+		rangeValue string
+		server     string
+		want       bool
+	}{
+		{">=0.1.0 <0.2.0", "0.1.0-alpha.1", true},
+		{">=0.1.0 <0.2.0", "0.1.0", true},
+		{">=0.1.0 <0.2.0", "0.2.0-alpha.1", false},
+		{"^0.1.0", "0.1.3-rc.1", true},
+		{"0.1.0 - 0.1.9", "0.1.0-beta.1", true},
+		{">0.1.0", "0.1.0-rc.1", false},
+		{">=0.1.0-alpha.2 <0.2.0", "0.1.0-alpha.1", false},
+		{">=0.1.0-alpha.2 <0.2.0", "0.1.0-beta.1", true},
+		{">=0.1.0-alpha.2 <0.2.0", "0.1.0", true},
+	}
+
+	for _, testCase := range cases {
+		versionRange, err := extension.ParseRange(testCase.rangeValue)
+
+		if err != nil {
+			t.Fatalf("parse %q: %v", testCase.rangeValue, err)
+		}
+
+		server, err := extension.ParseVersion(testCase.server)
+
+		if err != nil {
+			t.Fatalf("parse server version %q: %v", testCase.server, err)
+		}
+
+		if got := versionRange.MatchesServerVersion(server); got != testCase.want {
+			t.Errorf("%q admits server %q = %v, want %v", testCase.rangeValue, testCase.server, got, testCase.want)
+		}
+	}
+}
+
 func TestRangesRefuseInvalidInput(t *testing.T) {
 	for _, invalid := range []string{"", "not-a-range", "^1.0.0 ||", "|| ^1.0.0", strings.Repeat("||", 40), strings.Repeat("1", 300)} {
 		if _, err := extension.ParseRange(invalid); err == nil {

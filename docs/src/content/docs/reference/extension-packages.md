@@ -107,7 +107,7 @@ The fields are:
 | `name`, `description`, `license` | Both | `name` and `description` are required plain text of at most 120 and 2,000 characters; `license` is optional, at most 64. |
 | `version` | Both | Required semantic version without build metadata. |
 | `kind` | Both | Required. `theme` or `plugin`. |
-| `runtime` | Both | Required semantic version range checked against the server version. |
+| `runtime` | Both | Required semantic version range checked against the server version. A pre-release server such as `0.1.0-alpha.1` counts as `0.1.0`, unless the range itself names a pre-release. |
 | `publisher` | Both | Required `name`; optional `url` and `email`. |
 | `dependencies` | Both | Optional map from package identity to a semantic version range. At most 100. |
 | `backend` | Plugin | Optional path to one `.wasm` file inside the archive. Without it the plugin has no backend. |

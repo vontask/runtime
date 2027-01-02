@@ -492,7 +492,9 @@ of the same package and scope. Reactivation reuses
 approved rows and checks them against the current version.
 
 A version is compatible only when its manifest `api` is the extension API version that the server supports and its
-`runtime` range matches the server version. A server starts even when an installed version names another extension
+`runtime` range matches the server version. A pre-release server counts as the release it leads to, so
+`0.1.0-alpha.1` satisfies `>=0.1.0 <0.2.0`. A range that names a pre-release itself, such as `>=0.1.0-alpha.2`, is
+compared exactly. Dependency ranges always follow plain semantic version rules. A server starts even when an installed version names another extension
 API version: on start it marks each active or update-pending activation of that version `degraded` with a reason
 beginning `api_incompatible`, serves the dashboard and management screens normally, and refuses requests, event
 deliveries and schedule occurrences for that activation with `extension_degraded`. Those refusals on an incompatible

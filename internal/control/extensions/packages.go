@@ -366,7 +366,7 @@ func (handler *Handler) compatibility(manifest *extension.Manifest) (generated.E
 	}
 
 	versionRange, err := extension.ParseRange(manifest.Runtime)
-	compatible := err == nil && versionRange.Matches(serverVersion)
+	compatible := err == nil && versionRange.MatchesServerVersion(serverVersion)
 	compatibility.Compatible = compatible
 
 	if compatible {

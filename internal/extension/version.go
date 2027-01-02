@@ -2,6 +2,7 @@ package extension
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
@@ -12,6 +13,10 @@ const (
 	maxRangeLength   = 256
 	maxRangeClauses  = 32
 )
+
+// prereleasePattern finds a comparator that names a prerelease, such as >=0.1.0-alpha.2. A hyphen range has spaces
+// around its hyphen and does not match.
+var prereleasePattern = regexp.MustCompile(`[0-9xX*]-[0-9A-Za-z]`)
 
 // Version is one strict semantic version.
 type Version struct {
@@ -159,4 +164,21 @@ func (versionRange Range) Matches(version Version) bool {
 	}
 
 	return versionRange.constraints.Check(version.parsed)
+}
+
+// MatchesServerVersion reports whether a server of this version satisfies the range. Semantic version ranges leave out
+// prereleases, so a prerelease server also satisfies a range that admits the release it leads to. A range that names a
+// prerelease itself is compared exactly.
+func (versionRange Range) MatchesServerVersion(server Version) bool {
+	if versionRange.Matches(server) {
+		return true
+	}
+
+	if server.Prerelease() == "" || prereleasePattern.MatchString(versionRange.text) {
+		return false
+	}
+
+	release := semver.New(server.Major(), server.Minor(), server.Patch(), "", "")
+
+	return versionRange.Matches(Version{parsed: release})
 }

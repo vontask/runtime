@@ -165,7 +165,7 @@ func runtimeCompatible(serverVersion string, manifest *extension.Manifest) bool 
 
 	versionRange, err := extension.ParseRange(manifest.Runtime)
 
-	return err == nil && versionRange.Matches(server)
+	return err == nil && versionRange.MatchesServerVersion(server)
 }
 
 func apiCompatible(manifest *extension.Manifest) bool {
