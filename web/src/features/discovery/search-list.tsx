@@ -85,11 +85,12 @@ export function SearchList({place, general = false, single = false}: ListProps):
                         data-resource
                         to="/$workspace/instances/$instanceId"
                         params={{workspace: slug, instanceId}}
-                        className="font-medium decoration-edge underline-offset-3 hover:underline"
+                        className="inline-flex min-h-6 items-center font-medium decoration-edge underline-offset-3
+                            hover:underline"
                     >
                         {instanceName}
                     </Link>
-                    <span className="block text-note text-ink-mute">
+                    <span className="block text-note leading-6 text-ink-mute">
                         <ScopeLink scopeId={applicationId} environmentId={environmentId} />
                     </span>
                 </>

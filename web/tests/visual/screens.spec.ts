@@ -344,7 +344,7 @@ const SCREENS: readonly Screen[] = [
         name: "workflow-next-runs",
         path: NIGHTLY,
         act: async page => {
-            await page.getByRole("table", {name: "Schedules"}).getByRole("button", {name: /^Actions for/}).first().click();
+            await page.getByRole("button", {name: /^Actions for the schedule/}).first().click();
             await page.getByRole("menuitem", {name: /next runs/i}).click();
             await expect(page.getByRole("dialog").getByRole("listitem").first()).toBeVisible();
         },
@@ -631,7 +631,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/operations/${data.takenOperation.id}`,
         overrides: {[`operations/${data.takenOperation.id}`]: data.takenOperation},
         act: async page => {
-            await expect(page.getByRole("heading", {name: "Data from a removed instance"})).toBeVisible();
+            await expect(page.getByRole("heading", {name: "Data from a removed instance", exact: true})).toBeVisible();
             await expect(page.getByText("southmere-production-3")).toBeVisible();
             await expect(page.locator("tbody").getByText("Confirmed", {exact: true})).toBeVisible();
         },

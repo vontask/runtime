@@ -207,7 +207,8 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
                         )}
                         {options.map(release => (
                             <option key={release.id} value={release.id}>
-                                Revision {release.revision} {release.digest.slice(0, 7)}, {formatExact(release.createdAt)}
+                                Revision {release.revision} {release.digest.slice(0, 7)},{" "}
+                                {formatExact(release.createdAt)}
                                 {release.id === target.activeReleaseId ? " (active)" : ""}
                             </option>
                         ))}

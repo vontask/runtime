@@ -512,11 +512,12 @@ test("decides about a live change from the keyboard, and returns focus when that
 test("announces how many live changes are chosen", async ({page}) => {
     await visit(page, `${base}/loop`, LOOPED);
 
+    // The first box selects every row.
     const boxes = page.getByRole("main").getByRole("checkbox");
 
-    await tabTo(page, boxes.nth(0));
-    await page.keyboard.press("Space");
     await tabTo(page, boxes.nth(1));
+    await page.keyboard.press("Space");
+    await tabTo(page, boxes.nth(2));
     await page.keyboard.press("Space");
 
     await expect(page.getByRole("status").filter({hasText: "2 edits selected"})).toBeVisible();
