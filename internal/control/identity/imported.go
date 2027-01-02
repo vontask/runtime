@@ -37,7 +37,7 @@ var importedFormat = regexp.MustCompile(
 // check reports whether the password is the account's, and returns the hash that is stored afterwards. The right
 // password replaces an imported hash with one of Runtime's own.
 //
-// As long as any account has an imported hash, every check costs one computation of each kind. The time it takes would
+// As long as any account has an imported hash, every refusal costs the same work of each kind. The time it takes would
 // otherwise tell those accounts from the others.
 func (handler *Handler) check(
 	ctx context.Context,
@@ -53,7 +53,7 @@ func (handler *Handler) check(
 			return false, hash, err
 		}
 
-		return matches, hash, handler.balance(ctx, password)
+		return matches, hash, handler.balance(ctx, password, 0)
 	}
 
 	matches, err := compare(ctx, password, hash)
@@ -63,9 +63,17 @@ func (handler *Handler) check(
 	}
 
 	if !matches {
-		_, err = verify(ctx, password, decoy)
+		if _, err := verify(ctx, password, decoy); err != nil {
+			return false, hash, err
+		}
 
-		return false, hash, err
+		cost, err := bcrypt.Cost([]byte(hash))
+
+		if err != nil {
+			return false, hash, fmt.Errorf("read the cost of an imported password: %w", err)
+		}
+
+		return false, hash, handler.balance(ctx, password, cost)
 	}
 
 	return handler.convert(ctx, user, name, password, hash)
@@ -96,21 +104,38 @@ func compare(ctx context.Context, password string, hash string) (bool, error) {
 	return len(password) <= passwordLimit && !strings.Contains(password, "\x00"), nil
 }
 
-// balance spends the time that an imported hash would have cost, while there are any.
-func (handler *Handler) balance(ctx context.Context, password string) error {
+// balance brings the bcrypt work of an attempt up to that of the highest imported cost. Spent is the cost of the hash
+// that was computed already, or zero for none. Every step of the cost doubles the work, so one more hash of each cost
+// from the spent one up to the highest makes up the difference exactly.
+func (handler *Handler) balance(ctx context.Context, password string, spent int) error {
 	const read = `
 		SELECT coalesce(max(substr(password_hash, 5, 2)::int), 0) FROM users WHERE password_hash LIKE '$2_$%'`
 
-	var cost int
+	var highest int
 
-	if err := handler.pool.QueryRow(ctx, read).Scan(&cost); err != nil {
+	if err := handler.pool.QueryRow(ctx, read).Scan(&highest); err != nil {
 		return fmt.Errorf("read imported passwords: %w", err)
 	}
 
-	if cost == 0 {
+	if highest == 0 {
 		return nil
 	}
 
+	if spent == 0 {
+		return imitate(ctx, password, highest)
+	}
+
+	for cost := spent; cost < highest; cost++ {
+		if err := imitate(ctx, password, cost); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// imitate computes a hash of the given cost and discards it.
+func imitate(ctx context.Context, password string, cost int) error {
 	_, err := compare(ctx, password, fmt.Sprintf("$2y$%02d$%s", cost, strings.Repeat(".", digestLength)))
 
 	return err
@@ -185,7 +210,7 @@ func (handler *Handler) convert(
 }
 
 // ImportPassword gives an account the bcrypt hash of a password that the person already uses elsewhere, for somebody
-// with access to the server itself. Unless replace is set, it refuses an account whose password the person has set here,
+// with access to the server itself. Unless replace is set, it refuses an account whose password the person has set here
 // or has already signed in with after an earlier import.
 func ImportPassword(ctx context.Context, pool *pgxpool.Pool, address string, hash string, replace bool) error {
 	const find = "SELECT id, coalesce(password_hash, '') FROM users WHERE email = $1 FOR UPDATE"
