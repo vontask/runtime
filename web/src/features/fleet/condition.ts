@@ -160,5 +160,5 @@ export function assessAgent({state, cordoned, providers}: Schema<"Agent">): Cond
         return {tone: "warning", label: "Provider unavailable"};
     }
 
-    return cordoned ? {tone: "idle", label: "Cordoned"} : {tone: "settled", label: "Online"};
+    return cordoned ? {tone: "idle", label: "No new instances"} : {tone: "settled", label: "Online"};
 }

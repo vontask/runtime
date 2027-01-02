@@ -62,18 +62,18 @@ export function EnrolmentDialog({onClose}: {readonly onClose: () => void}): Reac
     return (
         <Dialog
             open
-            title="Enrol an agent"
-            summary="Creates a token that one machine can use once to join this workspace."
+            title="Add a machine"
+            summary="Creates a setup token that one machine can use once to join this workspace."
             onClose={onClose}
         >
             <Form
-                action="Create token"
+                action="Create setup token"
                 busy={mutation.isPending}
                 error={mutation.error}
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
             >
-                <Field label="Agent name" hint="Leave empty to use the machine's hostname.">
+                <Field label="Machine name" hint="Leave empty to use the machine's hostname.">
                     {links => (
                         <Input
                             {...links}
@@ -84,7 +84,7 @@ export function EnrolmentDialog({onClose}: {readonly onClose: () => void}): Reac
                         />
                     )}
                 </Field>
-                <Field label="Token is valid for">
+                <Field label="Setup token is valid for">
                     {links => (
                         <Select
                             {...links}
@@ -128,8 +128,8 @@ function EnrolmentCommand({created, onClose}: CommandProps): ReactElement {
                     </p>
                 )}
                 <p className="text-ink-soft">
-                    The token is shown only now. It expires <Moment at={created.enrolment.expiresAt} /> and works once.
-                    The agent appears in the list as soon as it connects.
+                    The setup token is shown only now. It expires <Moment at={created.enrolment.expiresAt} /> and works once.
+                    The machine appears in the list as soon as it connects.
                 </p>
             </div>
             <footer className="flex justify-end border-t border-rule px-5 py-3">
