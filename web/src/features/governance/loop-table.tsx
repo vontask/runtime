@@ -3,7 +3,7 @@ import type {ReactElement} from "react";
 import type {Schema} from "@/api/client";
 import {countNoun} from "@/features/groups/group-text";
 import {DRIFTS, MODES} from "@/features/loop/loop-text";
-import {Cell, Ledger} from "@/ui/ledger";
+import {DataTable, type Column} from "@/ui/data-table";
 
 import {traceSettings, type SettingName} from "./loop-settings";
 import {PolicyPlace} from "./policy-place";
@@ -75,7 +75,7 @@ export function writeSetting(name: SettingName, settings: Settings): string {
         case "loss":
             return loss === undefined
                 ? ""
-                : `Suspends once ${countNoun(loss.files, "file")} and ${loss.percent} percent are missing`;
+                : `Pauses once ${countNoun(loss.files, "file")} and ${loss.percent} percent are missing`;
         case "freshnessHours":
             return `Keep the policy for ${countNoun(freshnessHours ?? 0, "hour")}`;
         case "noncompliance":
@@ -87,6 +87,29 @@ export function writeSetting(name: SettingName, settings: Settings): string {
     }
 }
 
+interface SettingLine {
+    readonly key: string;
+    readonly label: string;
+    readonly value: string;
+    readonly policies: readonly Schema<"Policy">[];
+    readonly mandatory: boolean;
+}
+
+const COLUMNS: readonly Column<SettingLine>[] = [
+    {key: "setting", label: "Setting", render: ({label}) => <span className="font-medium">{label}</span>},
+    {key: "value", label: "Value", render: ({value}) => <span className="break-words">{value}</span>},
+    {
+        key: "source",
+        label: "Decided by",
+        render: ({policies, mandatory}) => (
+            <>
+                {policies.map(policy => <span key={policy.id} className="block"><PolicyPlace policy={policy} /></span>)}
+                {mandatory && <span className="block text-note text-ink-mute">Mandatory</span>}
+            </>
+        ),
+    },
+];
+
 /** Every setting in effect with the policy that decides it. */
 export function LoopTable({effective}: {readonly effective: Schema<"EffectivePolicy">}): ReactElement | null {
     const {loop, sources} = effective;
@@ -96,27 +119,33 @@ export function LoopTable({effective}: {readonly effective: Schema<"EffectivePol
     }
 
     const rules: number = loop.discovery?.rules.length ?? 0;
-    const holders = sources.filter(({policy}) => (policy.settings.loop?.discovery?.rules.length ?? 0) > 0);
+
+    const lines: readonly SettingLine[] = [
+        ...traceSettings(effective).map(({name, policy, mandatory}) => ({
+            key: name,
+            label: LABELS[name],
+            value: writeSetting(name, loop),
+            policies: policy === undefined ? [] : [policy],
+            mandatory,
+        })),
+        {
+            key: "discovery",
+            label: "Files outside the configuration",
+            value: rules === 0 ? "Not searched" : countNoun(rules, "rule"),
+            policies: sources
+                .map(({policy}) => policy)
+                .filter(({settings}) => (settings.loop?.discovery?.rules.length ?? 0) > 0),
+            mandatory: false,
+        },
+    ];
 
     return (
-        <Ledger label="Live change settings in effect" columns={["Setting", "Value", "Decided by"]}>
-            {traceSettings(effective).map(({name, policy, mandatory}) => (
-                <tr key={name}>
-                    <Cell><span className="font-medium">{LABELS[name]}</span></Cell>
-                    <Cell label="Value"><span className="break-words">{writeSetting(name, loop)}</span></Cell>
-                    <Cell label="Decided by">
-                        {policy !== undefined && <PolicyPlace policy={policy} />}
-                        {mandatory && <span className="block text-note text-ink-mute">Mandatory</span>}
-                    </Cell>
-                </tr>
-            ))}
-            <tr>
-                <Cell><span className="font-medium">Files outside the configuration</span></Cell>
-                <Cell label="Value">{rules === 0 ? "Not searched" : countNoun(rules, "rule")}</Cell>
-                <Cell label="Decided by">
-                    {holders.map(({policy}) => <span key={policy.id} className="block"><PolicyPlace policy={policy} /></span>)}
-                </Cell>
-            </tr>
-        </Ledger>
+        <DataTable
+            label="Live change settings in effect"
+            rows={lines}
+            columns={COLUMNS}
+            identify={({key}) => key}
+            describe={({label}) => label}
+        />
     );
 }

@@ -81,6 +81,15 @@ interface AddressSearch {
     readonly search?: string;
     /** Which of several lists about one subject is open. */
     readonly show?: string;
+    /** Filters of the activity, beside the outcome in `state` and the place in `scope`. Days are calendar days. */
+    readonly person?: string;
+    readonly actor?: string;
+    readonly action?: string;
+    readonly environment?: string;
+    readonly resource?: string;
+    readonly request?: string;
+    readonly from?: string;
+    readonly until?: string;
 }
 
 function readText(value: unknown): string | undefined {
@@ -99,7 +108,10 @@ function readCount(value: unknown): number | undefined {
 }
 
 /** Parameters whose name says all that there is to know about them. */
-const TEXTS = ["env", "item", "path", "file", "volume", "state", "scope", "search", "show"] as const;
+const TEXTS = [
+    "env", "item", "path", "file", "volume", "state", "scope", "search", "show",
+    "person", "actor", "action", "environment", "resource", "request", "from", "until",
+] as const;
 
 function readAddress(parameters: Record<string, unknown>): AddressSearch {
     const number: number | undefined = readCount(parameters["version"]);

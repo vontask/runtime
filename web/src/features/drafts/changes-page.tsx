@@ -54,8 +54,8 @@ export function ChangesPage(): ReactElement {
     return (
         <Page
             title="Drafts and history"
-            summary="Edits to the configuration collect in a draft. Publishing a draft creates a new revision,
-                which running instances use once you deploy it."
+            summary="Edits collect in a draft. Publishing it creates a revision, and deploying that revision
+                updates running instances."
         >
             {view === "drafts" && <DraftList choice={choice} />}
             {view === "requests" && <ProposalList choice={choice} />}

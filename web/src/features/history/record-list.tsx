@@ -16,6 +16,7 @@ import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
 
+import {useCriteria} from "./address";
 import {describeAudit, describeOutcome, type AuditRecord} from "./audit-text";
 import {countCriteria, createFilter, NO_CRITERIA, type AuditPlace, type Criteria} from "./criteria";
 import {ExportDialog} from "./export-dialog";
@@ -57,7 +58,7 @@ interface ListProps {
 
 /** The records of a workspace, or those of the installation when no chain is named. */
 export function RecordList({chain, place}: ListProps): ReactElement {
-    const [criteria, setFilterCriteria] = useState(NO_CRITERIA);
+    const [criteria, updateCriteria] = useCriteria();
     const [shown, setRecordShown] = useState<AuditRecord>();
     const [exporting, setExportOpen] = useState(false);
     const filter: AuditFilter = {...createFilter(criteria), ...place};
@@ -110,7 +111,7 @@ export function RecordList({chain, place}: ListProps): ReactElement {
                 place={place}
                 criteria={criteria}
                 actions={actions}
-                onChange={setFilterCriteria}
+                onChange={updateCriteria}
                 onExport={() => setExportOpen(true)}
             />
             {query.error !== null && <Failure error={query.error} subject="activity" retry={query.refetch} />}
@@ -133,7 +134,7 @@ export function RecordList({chain, place}: ListProps): ReactElement {
                             {record.resourceId !== undefined && (
                                 <Item
                                     icon="search"
-                                    onSelect={() => setFilterCriteria({
+                                    onSelect={() => updateCriteria({
                                         ...NO_CRITERIA,
                                         resource: record.resourceId ?? "",
                                     })}
@@ -150,7 +151,7 @@ export function RecordList({chain, place}: ListProps): ReactElement {
                 <RecordDialog
                     record={shown}
                     onFilter={chosen => {
-                        setFilterCriteria({...NO_CRITERIA, ...chosen});
+                        updateCriteria({...NO_CRITERIA, ...chosen});
                         setRecordShown(undefined);
                     }}
                     onClose={() => setRecordShown(undefined)}
@@ -191,15 +192,15 @@ interface BarProps extends ListProps {
     readonly criteria: Criteria;
     /** Actions among the loaded records, offered as suggestions. */
     readonly actions: readonly string[];
-    readonly onChange: (criteria: Criteria) => void;
+    readonly onChange: (change: Partial<Criteria>) => void;
     readonly onExport: () => void;
 }
 
 function FilterBar({chain, place, criteria, actions, onChange, onExport}: BarProps): ReactElement {
-    const [expanded, setFiltersExpanded] = useState(false);
     const {outcome, resource, request} = criteria;
     const count: number = countCriteria(criteria);
     const hidden: number = count - [outcome, resource, request].filter(value => value !== "").length;
+    const [expanded, setFiltersExpanded] = useState(hidden > 0);
 
     return (
         <div className="mb-2 grid gap-3">
@@ -208,7 +209,7 @@ function FilterBar({chain, place, criteria, actions, onChange, onExport}: BarPro
                     label="Outcome"
                     value={outcome}
                     options={OUTCOMES}
-                    onChange={value => onChange({...criteria, outcome: value})}
+                    onChange={value => onChange({outcome: value})}
                 />
                 <Button
                     icon={expanded ? "down" : "right"}
@@ -253,7 +254,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                         <Select
                             {...links}
                             value={person}
-                            onChange={event => onChange({...criteria, person: event.target.value})}
+                            onChange={event => onChange({person: event.target.value})}
                         >
                             <option value="">Everyone</option>
                             {members.data.map(member => (
@@ -268,7 +269,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                     <Select
                         {...links}
                         value={actor}
-                        onChange={event => onChange({...criteria, actor: event.target.value as Criteria["actor"]})}
+                        onChange={event => onChange({actor: event.target.value as Criteria["actor"]})}
                     >
                         <option value="">Any</option>
                         {Object.entries(ACTORS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -279,7 +280,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                 key={criteria.action}
                 value={criteria.action}
                 actions={actions}
-                onChange={action => onChange({...criteria, action})}
+                onChange={action => onChange({action})}
             />
             {placed && place === undefined && (
                 <Field label="Group or application" hint="Includes everything inside it.">
@@ -287,7 +288,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                         <Select
                             {...links}
                             value={scope}
-                            onChange={event => onChange({...criteria, scope: event.target.value})}
+                            onChange={event => onChange({scope: event.target.value})}
                         >
                             <option value="">Anywhere</option>
                             {places.map(node => (
@@ -305,7 +306,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                         <Select
                             {...links}
                             value={environment}
-                            onChange={event => onChange({...criteria, environment: event.target.value})}
+                            onChange={event => onChange({environment: event.target.value})}
                         >
                             <option value="">Any</option>
                             {[...environments, ...archived].map(item => (
@@ -322,7 +323,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                         type="date"
                         max={last === "" ? undefined : last}
                         value={first}
-                        onChange={event => onChange({...criteria, first: event.target.value})}
+                        onChange={event => onChange({first: event.target.value})}
                     />
                 )}
             </Field>
@@ -333,7 +334,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                         type="date"
                         min={first === "" ? undefined : first}
                         value={last}
-                        onChange={event => onChange({...criteria, last: event.target.value})}
+                        onChange={event => onChange({last: event.target.value})}
                     />
                 )}
             </Field>
@@ -370,7 +371,7 @@ function ActionField({value, actions, onChange}: ActionProps): ReactElement {
                                 onChange(next);
                             }
                         }}
-                        onBlur={() => onChange(text.trim())}
+                        onBlur={() => text.trim() !== value && onChange(text.trim())}
                         onKeyDown={event => event.key === "Enter" && onChange(text.trim())}
                     />
                     <datalist id={list}>{actions.map(action => <option key={action} value={action} />)}</datalist>

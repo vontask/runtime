@@ -32,6 +32,54 @@ export const NO_CRITERIA: Criteria = {
     last: "",
 };
 
+/** The name of every filter in the address. */
+export const KEYS: Readonly<Record<keyof Criteria, string>> = {
+    outcome: "state",
+    person: "person",
+    actor: "actor",
+    action: "action",
+    scope: "scope",
+    environment: "environment",
+    resource: "resource",
+    request: "request",
+    first: "from",
+    last: "until",
+};
+
+const OUTCOMES: readonly string[] = ["succeeded", "denied", "failed"] satisfies Schema<"AuditOutcome">[];
+
+const ACTORS: readonly string[] = [
+    "user", "token", "agent", "integration", "plugin", "system", "unknown",
+] satisfies Schema<"ActorKind">[];
+
+/** Whether the server would understand a filter that somebody may have typed into the address. */
+function acceptValue(name: string, value: string): boolean {
+    switch (name) {
+        case "outcome":
+            return OUTCOMES.includes(value);
+        case "actor":
+            return ACTORS.includes(value);
+        case "first":
+        case "last":
+            return /^\d{4}-\d{2}-\d{2}$/.test(value);
+        default:
+            return true;
+    }
+}
+
+/** Reads the filters from the address. A value that no control offers counts as unset. */
+export function readCriteria(address: object): Criteria {
+    const values = new Map<string, unknown>(Object.entries(address));
+
+    const entries = Object.entries(KEYS).map(([name, key]) => {
+        const value: unknown = values.get(key);
+
+        return [name, typeof value === "string" && acceptValue(name, value) ? value : ""] as const;
+    });
+
+    return {...NO_CRITERIA, ...Object.fromEntries(entries)};
+}
+
 /** Midnight at the start of a day where the reader is, which a fixed offset would miss when clocks change. */
 function startDay(day: string, offset: number): string | undefined {
     const [year = 0, month = 0, date = 0] = day.split("-").map(Number);

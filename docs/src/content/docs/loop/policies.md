@@ -13,24 +13,25 @@ files on the instance.
 
 ## What happens to the change
 
-| Mode | Result |
-| --- | --- |
-| Observe | The change is recorded, and somebody can decide about it later. This is the default |
-| Proposal | The change opens a change request, which somebody reviews |
-| Direct | The change is published as a revision, as far as the other policies allow |
-| Authoritative | The published content always returns |
-| Disabled | Changes are not detected |
+| In the dashboard | In the API and CLI | Result |
+| --- | --- | --- |
+| Record only | `observe` | The change is recorded, and somebody can decide about it later. This is the default |
+| Ask for approval | `proposal` | The change opens a change request, which somebody reviews |
+| Publish automatically | `direct` | The change is published as a revision, as far as the other policies allow |
+| Undo automatically | `authoritative` | The published content always returns |
+| Off | `disabled` | Changes are not detected |
 
-A direct policy lets Runtime publish without a person. Whoever creates or changes one therefore needs the permission to
-publish configuration there, as well as the permission to manage policies.
+With **Publish automatically**, Runtime publishes without a person. Whoever creates or changes such a policy therefore
+needs the permission to publish configuration there, as well as the permission to manage policies.
 
 ## What happens to the running file
 
 The action for a file that differs from the configuration is chosen separately:
 
-- **Tolerate** leaves the change in place. With a time limit, the agent restores the file or raises attention afterwards.
-- **Restore** backs up the changed file and returns the published content.
-- **Escalate** leaves the change in place and records that it needs attention.
+- **Leave it** (`tolerate`) leaves the change in place. With a time limit, the agent restores the file or raises attention
+  afterwards.
+- **Put the published content back** (`restore`) backs up the changed file and returns the published content.
+- **Leave it and raise an alert** (`escalate`) leaves the change in place and records that it needs attention.
 
 The agent keeps the policy on its machine and continues to apply it during an outage. If the server has not confirmed it
 for longer than the policy allows, only mandatory policies still restore files.
@@ -51,7 +52,7 @@ choose one.
 
 A plugin update often arrives under a new name, such as `maps-1.1.jar` in place of `maps-1.0.jar`. If you remove the old
 file, Runtime recognises the new one and proposes to replace one with the other. It never publishes this by itself, not even
-in direct mode.
+if the policy publishes automatically.
 
 ## New files
 

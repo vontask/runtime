@@ -1,4 +1,5 @@
 import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
+import {useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -6,17 +7,20 @@ import type {ScopeNode} from "@/api/access";
 import type {Schema} from "@/api/client";
 import {releasesQuery, targetsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import {Button} from "@/ui/button";
-import {Cell, Ledger, More} from "@/ui/ledger";
+import {DataTable, type Column} from "@/ui/data-table";
+import {More} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
+import {Status} from "@/ui/status";
 
 import {DeployDialog} from "./deploy-dialog";
 import {ReleaseName} from "./release-name";
 
 /** Releases never change, so this list is also the list of places to roll back to. */
 export function ReleasesView({node}: {readonly node: ScopeNode}): ReactElement {
-    const {id, environment, can, findEnvironment} = useWorkspace();
+    const {id, slug, environment, can, findEnvironment} = useWorkspace();
+    const navigate = useNavigate();
     const {scope} = node;
     const releases = useInfiniteQuery(releasesQuery(id, {applicationId: scope.id, environmentId: environment?.id}));
     const targets = useQuery(targetsQuery(id, {applicationId: scope.id}));
@@ -42,33 +46,68 @@ export function ReleasesView({node}: {readonly node: ScopeNode}): ReactElement {
         );
     }
 
+    const columns: readonly Column<Schema<"Release">>[] = [
+        {
+            key: "release",
+            label: "Release",
+            sort: ({revision}) => revision,
+            render: release => (
+                <>
+                    <span className="font-semibold"><ReleaseName releaseId={release.id} /></span>
+                    {active.has(release.id) && (
+                        <span className="ml-3 text-note"><Status tone="settled">In use</Status></span>
+                    )}
+                </>
+            ),
+        },
+        ...(environment === undefined ? [{
+            key: "environment",
+            label: "Environment",
+            render: ({environmentId}: Schema<"Release">) => findEnvironment(environmentId)?.name,
+        }] : []),
+        {
+            key: "files",
+            label: "Files",
+            numeric: true,
+            sort: ({fileCount}) => fileCount,
+            render: ({fileCount}) => fileCount,
+        },
+        {
+            key: "created",
+            label: "Created",
+            sort: ({createdAt}) => createdAt,
+            render: ({createdAt, author}) => (
+                <><Moment at={createdAt} /> <span className="text-ink-mute">by {author.name}</span></>
+            ),
+        },
+    ];
+
     return (
         <>
-            <Ledger
+            <DataTable
                 label="Releases"
-                columns={["Release", ...(environment === undefined ? ["Environment"] : []), "Files", "Created", ""]}
-            >
-                {items.map(release => (
-                    <tr key={release.id}>
-                        <Cell>
-                            <span className="font-semibold"><ReleaseName releaseId={release.id} /></span>
-                            {active.has(release.id) && <span className="ml-2 text-note text-ink-soft">Active</span>}
-                        </Cell>
-                        {environment === undefined && (
-                            <Cell label="Environment">{findEnvironment(release.environmentId)?.name}</Cell>
-                        )}
-                        <Cell label="Files">{release.fileCount}</Cell>
-                        <Cell label="Created">
-                            <Moment at={release.createdAt} /> <span className="text-ink-mute">by {release.author.name}</span>
-                        </Cell>
-                        <Cell>
-                            {!active.has(release.id)
-                                && can("deployment.create", {scopeId: scope.id, environmentId: release.environmentId})
-                                && <Button small onClick={() => setChosenRelease(release)}>Deploy</Button>}
-                        </Cell>
-                    </tr>
-                ))}
-            </Ledger>
+                rows={items}
+                columns={columns}
+                identify={release => release.id}
+                describe={({revision}) => `the release of revision ${revision}`}
+                order="-created"
+                menu={release => (
+                    <>
+                        <Item
+                            onSelect={() => void navigate({
+                                to: "/$workspace/releases/$releaseId",
+                                params: {workspace: slug, releaseId: release.id},
+                                search: previous => ({env: previous.env}),
+                            })}
+                        >
+                            See its files and settings
+                        </Item>
+                        {!active.has(release.id)
+                            && can("deployment.create", {scopeId: scope.id, environmentId: release.environmentId})
+                            && <Item icon="start" onSelect={() => setChosenRelease(release)}>Deploy this release</Item>}
+                    </>
+                )}
+            />
             <More query={releases} />
             {chosen !== undefined && destination !== undefined && (
                 <DeployDialog

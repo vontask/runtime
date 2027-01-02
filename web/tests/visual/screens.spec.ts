@@ -17,6 +17,7 @@ import {
     vacant,
     winter,
 } from "./group-fixtures";
+import {BUSY_SCREENS} from "./busy-screens";
 import {FLEET_SCREENS} from "./fleet-screens";
 import {LOOP_SCREENS} from "./loop-screens";
 import {SIZES, type Screen} from "./screen";
@@ -1635,6 +1636,7 @@ const SCREENS: readonly Screen[] = [
     {name: "deployment-failed", path: `${base}/deployments/${uuid("deployment/arena")}`},
     {name: "operation", path: `${base}/operations/${uuid("operation/2")}`},
     ...FLEET_SCREENS,
+    ...BUSY_SCREENS,
     {name: "instances", path: `${base}/instances`},
     {name: "agents", path: `${base}/agents`},
     {name: "agents-empty", path: `${base}/agents`, overrides: FRESH},

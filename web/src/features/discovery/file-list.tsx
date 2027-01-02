@@ -89,7 +89,7 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
             label: "File",
             render: file => <FileName file={file} hidden={hidden} onOpen={() => setShownFile(file)} />,
         },
-        {key: "state", label: "State", render: file => <FileState file={file} />},
+        {key: "state", label: "State", render: file => <FileState file={file} brief={view === "candidate"} />},
         ...(hidden.includes("application") ? [] : [{
             key: "application",
             label: "Application",
@@ -230,9 +230,11 @@ function FileName({file, hidden, onOpen}: NameProps): ReactElement {
 
 interface StateProps {
     readonly file: FoundFile;
+    /** Leaves out the state where every file of the list shares it, and says only what sets this one apart. */
+    readonly brief: boolean;
 }
 
-function FileState({file}: StateProps): ReactElement {
+function FileState({file, brief}: StateProps): ReactElement {
     const {slug} = useWorkspace();
     const {state, draftId} = file;
     const {label, tone} = FILE_STATES[state];
@@ -240,8 +242,8 @@ function FileState({file}: StateProps): ReactElement {
 
     return (
         <>
-            <Status tone={tone}>{label}</Status>
-            {note !== undefined && <span className="block max-w-md text-note text-ink-soft">{note}</span>}
+            {(!brief || note === undefined) && <Status tone={tone}>{label}</Status>}
+            {note !== undefined && <span className="block max-w-lg text-note text-ink-soft">{note}</span>}
             {draftId !== undefined && (
                 <Link
                     to="/$workspace/drafts/$draftId"
