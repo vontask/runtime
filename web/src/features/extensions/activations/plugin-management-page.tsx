@@ -38,6 +38,7 @@ function ActivationRow({activation}: {readonly activation: Schema<"ExtensionActi
     const navigate = useNavigate();
     const scope = findScope(activation.scopeId)?.scope;
     const {manifest} = activation;
+
     const link = {
         to: "/$workspace/extensions/$activationId",
         params: {workspace: slug, activationId: activation.id},
@@ -123,7 +124,12 @@ function ActivationList(): ReactElement {
                 </Toolbar>
             )}
             {shown.length === 0
-                ? <Empty title="No plugin matches" action={<Button onClick={() => setSearch("")}>Clear search</Button>} />
+                ? (
+                    <Empty
+                        title="No plugin matches"
+                        action={<Button onClick={() => setSearch("")}>Clear search</Button>}
+                    />
+                )
                 : (
                     <ul className="border-t border-rule">
                         {shown.map(activation => <ActivationRow key={activation.id} activation={activation} />)}
