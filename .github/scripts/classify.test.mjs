@@ -181,7 +181,7 @@ test("skips code after a new-scheme documentation run verified a cancelled code 
     assert.deepEqual(result, { code: false, docs: true, windows: false, verified: false });
 });
 
-test("runs the Windows job for web after cancelled Go", () => {
+test("runs every job for web after cancelled Go", () => {
     const { result } = pushPlan({
         runs: [{ id: 1, headSha: VERIFIED }],
         jobsByRun: { 1: allSuccessJobs(false) },
@@ -189,7 +189,7 @@ test("runs the Windows job for web after cancelled Go", () => {
         diffs: { [VERIFIED]: ["internal/agent/agent.go", "web/src/app.tsx"] },
     });
 
-    assert.deepEqual(result, { code: true, docs: false, windows: true, verified: false });
+    assert.deepEqual(result, { code: true, docs: true, windows: true, verified: false });
 });
 
 test("accepts an old successful run as a verified base", () => {
@@ -369,10 +369,10 @@ test("ignores a failed pull request check lookup and still classifies paths", ()
     assert.equal(warnings.length, 1);
 });
 
-test("keeps the push override that runs Windows whenever code runs", () => {
+test("runs every job for a push that changes code", () => {
     assert.deepEqual(classifyPaths(["web/src/app.tsx"], "push"), {
         code: true,
-        docs: false,
+        docs: true,
         windows: true,
     });
 });

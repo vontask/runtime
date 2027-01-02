@@ -5,7 +5,7 @@ A release is made only by pushing a `v*` tag. Commits on `main` and passing buil
 ## Annotated Contents
 
 - [Versions](#versions) - **Mandatory:** Accepted tags and how binaries identify themselves.
-- [Publishing](#publishing) - **Mandatory:** What a tag produces and what stays manual.
+- [Publishing](#publishing) - **Mandatory:** What a tag produces, what proves its commit, and what stays manual.
 - [Runtime updates](#runtime-updates) - **Reference:** Where the use of releases by installations is defined.
 - [Failed releases](#failed-releases) - **Mandatory:** Recovery without reusing a published version.
 - [Self-hosted installation](#self-hosted-installation) - **Reference:** The Compose example and its operator duties.
@@ -22,7 +22,9 @@ A release binary reports the tag without the `v`. A build from a checkout report
 
 ## Publishing
 
-The tag runs the whole of continuous integration first. It then produces:
+Nothing is published until every job of continuous integration has succeeded for exactly the tagged commit. When `main`
+already has such a run, the release relies on it. Otherwise the release runs all of continuous integration itself.
+[Proof of the tagged commit](#proof-of-the-tagged-commit) defines what counts. The release then produces:
 
 - Archives of `runtime`, `runtime-agent`, `runtime-server`, and `runtime-updater` with the dashboard, for Linux, Windows,
   and macOS on amd64 and arm64.
@@ -41,6 +43,23 @@ install the release as soon as it is published.
 After publishing, run `task contract:accept` on `main` and commit the result, so that later changes to the API are
 compared with this version. `api-compatibility.md` explains the check. Changes that reached `main` after the tag have to
 be left out: run the task on the tagged commit, copy the two files, and acknowledge again what later commits break.
+
+### Proof of the tagged commit
+
+The `proof` job runs `.github/scripts/proof.mjs`, which looks for a run of `ci.yml` that a push to `main` of this
+repository started for the tagged commit. Runs of pull requests, forks, and other commits never count, and if the commit
+has several runs, only the latest does. The run must have succeeded, and so must every one of its jobs. This matters
+because a run also succeeds when it skips jobs, as one for a documentation change does. The jobs are also compared with
+the list in `classify.mjs`, so a job that is missing from the run is noticed.
+
+The `verify` job runs all of continuous integration whenever `proof` does not report such a run. This includes a run that
+is still in progress, was cancelled, or skipped a job, and a failure to query GitHub or of the `proof` job itself. A tag
+pushed while continuous integration still runs on `main` therefore gains nothing. Wait for that run to finish first.
+
+The `gate` job separates this decision from publishing. It succeeds only if `verify` succeeded, or if `verify` was
+skipped because `proof` succeeded and found a run. Each publishing job requires the success of the gate or of the
+publishing jobs before it. GitHub skips a job when any job before it in the chain was skipped, unless the job has a
+condition of its own. A new publishing job therefore needs such a condition, and without one it does not run.
 
 ## Runtime Updates
 
