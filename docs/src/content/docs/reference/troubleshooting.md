@@ -48,6 +48,15 @@ The code `origin_rejected` means that the address in your browser is not the one
 compares them to protect you from other websites that act in your name. Use the configured address, or correct the
 setting including `https://` and the port, and restart the server.
 
+### The client signs in, but every change is refused
+
+The client reports `origin_rejected` if it reaches the server by another address than `RUNTIME_PUBLIC_URL`, such as
+`RUNTIME_AGENT_URL`. Sign in again and name the public address too. The client keeps both in its context:
+
+```cli
+runtime login --server https://runtime.internal.example.com --public-url https://runtime.example.com --email ada@example.com
+```
+
 ### Sign-in reports too many attempts
 
 `rate_limited` protects accounts from guessing. Wait for the time that the message gives. If everybody is affected at

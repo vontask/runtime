@@ -26,9 +26,13 @@ type credential struct {
 }
 
 type profile struct {
-	Server     string     `json:"server"`
-	Workspace  string     `json:"workspace,omitempty"`
-	Insecure   bool       `json:"insecure,omitempty"`
+	Server    string `json:"server"`
+	Workspace string `json:"workspace,omitempty"`
+	Insecure  bool   `json:"insecure,omitempty"`
+
+	// Public is the address of the dashboard, if Server is another address of the same installation.
+	Public string `json:"publicUrl,omitempty"`
+
 	Credential credential `json:"credential,omitzero"`
 }
 
@@ -183,6 +187,13 @@ func (cli *console) destination() (endpoint, error) {
 	if server == stored.Server {
 		chosen.secret = stored.Credential
 		chosen.profile.Insecure = chosen.profile.Insecure || stored.Insecure
+		chosen.profile.Public = stored.Public
+	}
+
+	if cli.flags.public != "" {
+		if chosen.profile.Public, err = normalise(cli.flags.public); err != nil {
+			return chosen, err
+		}
 	}
 
 	switch {
@@ -204,14 +215,24 @@ func (cli *console) destination() (endpoint, error) {
 }
 
 // dial builds a client for one server and credential.
-func (cli *console) dial(server string, secret credential, insecure bool) (*client.Client, error) {
-	wire := newTransport(secret, insecure, cli.streams.Interval)
+func (cli *console) dial(target profile, secret credential) (*client.Client, error) {
+	wire := newTransport(secret, target.Insecure, cli.streams.Interval)
+
+	if target.Public != "" {
+		address, err := url.Parse(target.Public)
+
+		if err != nil {
+			return nil, usage("The public URL is not valid.")
+		}
+
+		wire.origin = address.Scheme + "://" + address.Host
+	}
 
 	if cli.flags.verbose {
 		wire.trace = cli.streams.Errors
 	}
 
-	api, err := client.NewClient(server+"/api/v1", client.WithHTTPClient(wire))
+	api, err := client.NewClient(target.Server+"/api/v1", client.WithHTTPClient(wire))
 
 	if err != nil {
 		return nil, fmt.Errorf("create the client: %w", err)
@@ -231,7 +252,7 @@ func (cli *console) connect() (*client.Client, error) {
 		return nil, err
 	}
 
-	cli.api, err = cli.dial(chosen.profile.Server, chosen.secret, chosen.profile.Insecure)
+	cli.api, err = cli.dial(chosen.profile, chosen.secret)
 
 	return cli.api, err
 }

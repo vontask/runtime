@@ -661,6 +661,39 @@ func TestSessionLoginAndLogout(test *testing.T) {
 	}
 }
 
+func TestSessionKeepsThePublicAddress(test *testing.T) {
+	stub := newFake(test, func(received call) reply {
+		answer := automatic(received)
+		answer.headers = map[string]string{"Set-Cookie": "runtime_session=cookie-value; Path=/; HttpOnly"}
+
+		return answer
+	})
+
+	run := stub.session(test)
+
+	delete(run.environment, "RUNTIME_TOKEN")
+
+	run.input = "correct horse battery\n"
+
+	arguments := []string{"login", "--email", "ada@example.com", "--public-url", "https://runtime.example.com/"}
+
+	if result := run.exec(arguments...); result.code != 0 {
+		test.Fatal(result.errors)
+	}
+
+	if result := run.exec("logout"); result.code != 0 {
+		test.Fatal(result.errors)
+	}
+
+	if origin := stub.recorded()[1].header.Get("Origin"); origin != "https://runtime.example.com" {
+		test.Errorf("origin after signing in through another address: %s", origin)
+	}
+
+	if result := run.exec("me", "--public-url", "runtime.example.com"); result.code != 2 {
+		test.Errorf("a public URL without a scheme: %d %s", result.code, result.errors)
+	}
+}
+
 func TestLoginAnswersTheSecondFactor(test *testing.T) {
 	stub := newFake(test, func(received call) reply {
 		switch received.method + strings.TrimPrefix(received.path, "/api/v1") {

@@ -32,9 +32,13 @@ type transport struct {
 	patient *http.Client
 
 	credential credential
-	insecure   bool
-	interval   time.Duration
-	trace      io.Writer
+
+	// origin is that of the public URL, if the requests go to another address of the server.
+	origin string
+
+	insecure bool
+	interval time.Duration
+	trace    io.Writer
 }
 
 func newTransport(secret credential, insecure bool, interval time.Duration) *transport {
@@ -131,8 +135,8 @@ func (wire *transport) authorise(request *http.Request) {
 	case kindSession:
 		request.AddCookie(&http.Cookie{Name: cookieName, Value: wire.credential.Value})
 
-		// The server requires a matching Origin on cookie requests that change state.
-		request.Header.Set("Origin", request.URL.Scheme+"://"+request.URL.Host)
+		// The server requires the origin of its public URL on cookie requests that change state.
+		request.Header.Set("Origin", first(wire.origin, request.URL.Scheme+"://"+request.URL.Host))
 	}
 }
 

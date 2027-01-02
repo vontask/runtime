@@ -41,6 +41,12 @@ func (cli *console) contexts() *cobra.Command {
 
 		created := profile{Server: server, Workspace: cli.flags.workspace, Insecure: cli.flags.insecure}
 
+		if cli.flags.public != "" {
+			if created.Public, err = normalise(cli.flags.public); err != nil {
+				return err
+			}
+		}
+
 		if !anonymous {
 			value, err := cli.prompt(ctx, "API token (leave empty to add none)", true)
 

@@ -253,6 +253,7 @@ func (cli *console) remember(secret credential) error {
 
 	stored.Credential = secret
 	stored.Insecure = chosen.profile.Insecure
+	stored.Public = chosen.profile.Public
 
 	if cli.flags.workspace != "" {
 		stored.Workspace = cli.flags.workspace
@@ -332,7 +333,7 @@ func (cli *console) adopt(ctx context.Context) error {
 
 	secret := credential{Kind: kindToken, Value: value}
 
-	api, err := cli.dial(chosen.profile.Server, secret, chosen.profile.Insecure)
+	api, err := cli.dial(chosen.profile, secret)
 
 	if err != nil {
 		return err
@@ -374,7 +375,7 @@ func (cli *console) logout() *cobra.Command {
 		cli.sensitive = append(cli.sensitive, stored.Credential.Value)
 
 		if stored.Credential.Kind == kindSession {
-			api, err := cli.dial(stored.Server, stored.Credential, stored.Insecure)
+			api, err := cli.dial(stored, stored.Credential)
 
 			if err != nil {
 				return err

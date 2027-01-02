@@ -70,6 +70,9 @@ type options struct {
 
 	// secrets names the file holding a token, never the token itself.
 	secrets string
+
+	// public is the address of the dashboard, if the client reaches the server by another one.
+	public string
 }
 
 type console struct {
@@ -144,6 +147,7 @@ func (cli *console) root() *cobra.Command {
 	flags.StringVar(&cli.flags.server, "server", "", "server URL, such as https://runtime.example.com")
 	flags.StringVarP(&cli.flags.workspace, "workspace", "w", "", "workspace slug or ID")
 	flags.StringVar(&cli.flags.profile, "context", "", "stored context to use")
+	flags.StringVar(&cli.flags.public, "public-url", "", "address of the dashboard, if --server is another address")
 	flags.StringVar(&cli.flags.secrets, "token-file", "", "file holding an API token")
 	flags.StringVarP(&cli.flags.format, "output", "o", formatTable, "table, json, yaml, or name")
 	flags.DurationVar(&cli.flags.timeout, "timeout", 0, "limit on the whole command (default 1m, 30m when waiting)")
