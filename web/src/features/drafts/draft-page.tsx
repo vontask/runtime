@@ -3,7 +3,7 @@ import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
-import {api, isCode, settle, unwrap, type Schema} from "@/api/client";
+import {api, isCode, unwrap, type Schema} from "@/api/client";
 import {changesQuery, draftQuery, policiesQuery, previewQuery, proposalsQuery, readinessQuery} from "@/api/queries";
 import {useWorkspace, type Workspace} from "@/app/workspace";
 import {useDirectory} from "@/features/governance/directory";
@@ -15,7 +15,7 @@ import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Textarea} from "@/ui/field";
 import {More} from "@/ui/ledger";
-import {Item, Menu} from "@/ui/menu";
+import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
@@ -23,6 +23,7 @@ import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
 import {ChangeTable} from "./change-table";
+import {DiscardDialog} from "./discard-dialog";
 import {ImpactList} from "./impact-list";
 import {Violations} from "./violations";
 import {useDraft} from "./working-draft";
@@ -36,6 +37,7 @@ export function DraftPage(): ReactElement {
     const {draft: working, select} = useDraft();
     const [publishing, setPublishOpen] = useState(false);
     const [submitting, setSubmitOpen] = useState(false);
+    const [discarding, setDiscardOpen] = useState(false);
     const changes = useQuery({...changesQuery(id, draftId), enabled: draft !== undefined});
     const open: boolean = draft?.state === "open";
     const submitted: boolean = draft?.state === "submitted";
@@ -50,38 +52,14 @@ export function DraftPage(): ReactElement {
 
     const {names} = useDirectory();
     const proposals = useInfiniteQuery({...proposalsQuery(id, {state: "open", draftId}), enabled: submitted});
-    const client = useQueryClient();
     const navigate = useNavigate();
-    const announce = useToast();
-
-    const disposal = useMutation({
-        mutationFn: () => settle(api.DELETE("/workspaces/{workspaceId}/drafts/{draftId}", {
-            params: {path: {workspaceId: id, draftId}},
-        })),
-        onSuccess: async () => {
-            if (working?.id === draftId) {
-                select(undefined);
-            }
-
-            await navigate({
-                to: "/$workspace/changes",
-                params: {workspace: slug},
-                search: previous => ({env: previous.env}),
-            });
-
-            announce("Draft discarded");
-
-            await client.invalidateQueries({queryKey: [id, "draft"]});
-        },
-        onError: failure => announce(failure.message, true),
-    });
 
     if (error !== null) {
-        return <div className="px-4 pt-4 sm:px-8"><Failure error={error} subject="this draft" retry={refetch} /></div>;
+        return <div className="px-4 pt-4 sm:px-6"><Failure error={error} subject="this draft" retry={refetch} /></div>;
     }
 
     if (draft === undefined) {
-        return <div className="px-4 pt-7 sm:px-8"><Pending rows={6} /></div>;
+        return <div className="px-4 pt-4 sm:px-6"><Pending rows={6} /></div>;
     }
 
     const [first] = preview.data?.pages ?? [];
@@ -106,13 +84,13 @@ export function DraftPage(): ReactElement {
     return (
         <Page
             title={draft.title}
-            trail={<Link to="/$workspace/changes" params={{workspace: slug}} search={previous => ({env: previous.env})} className="hover:text-ink hover:underline">Changes</Link>}
+            crumbs={[]}
             summary={(
                 <>
                     {draft.state === "published" && draft.revision !== undefined
-                        && <>Published as r{draft.revision}. </>}
+                        && <>Published as revision {draft.revision}. </>}
                     {draft.state === "discarded" && "Discarded. "}
-                    Started from r{draft.baseRevision} by {draft.author.name}, last edited{" "}
+                    Started from revision {draft.baseRevision} by {draft.author.name}, last edited{" "}
                     <Moment at={draft.updatedAt} />
                 </>
             )}
@@ -120,12 +98,13 @@ export function DraftPage(): ReactElement {
                 <>
                     <Menu trigger={<Button icon="more" aria-label="Draft actions" />}>
                         {working?.id === draft.id
-                            ? <Item onSelect={() => select(undefined)}>Stop working in this draft</Item>
+                            ? <Item onSelect={() => select(undefined)}>Stop adding my edits</Item>
                             : <Item onSelect={() => select(draft.id)}>Add my edits to this draft</Item>}
                         {governed && direct && !unready && (
                             <Item onSelect={() => setSubmitOpen(true)}>Submit for approval</Item>
                         )}
-                        <Item icon="remove" danger onSelect={() => disposal.mutate()}>Discard draft</Item>
+                        <Divider />
+                        <Item icon="remove" danger onSelect={() => setDiscardOpen(true)}>Discard draft</Item>
                     </Menu>
                     {direct || items.length === 0
                         ? (
@@ -143,18 +122,21 @@ export function DraftPage(): ReactElement {
         >
             {open && items.length > 0 && !publishable && (
                 <Callout>
-                    You can edit this draft but not publish it. Submit it, and somebody with access to every scope it
-                    changes can review and publish it.
+                    You can edit this draft but not publish it. Submit it for approval, and someone who can publish in
+                    every application and group that it changes can review and publish it.
                 </Callout>
             )}
             {open && publishable && demands.length > 0 && (
-                <Section title="Approval needed" note="Submit this draft. It is published once these are met.">
+                <Section
+                    title="Approval needed"
+                    note="Submit this draft for approval. It can be published once these approvals are given."
+                >
                     <RequirementList requirements={demands} names={names} />
                 </Section>
             )}
             {submitted && (
                 <Callout>
-                    This draft is under review, so it cannot be edited.{" "}
+                    This draft is waiting for approval, so it cannot be edited.{" "}
                     {proposal !== undefined && (
                         <Link
                             to="/$workspace/proposals/$proposalId"
@@ -162,7 +144,7 @@ export function DraftPage(): ReactElement {
                             search={previous => ({env: previous.env})}
                             className="font-medium text-ink underline underline-offset-3"
                         >
-                            Open the proposal
+                            Open the change request
                         </Link>
                     )}
                 </Callout>
@@ -182,9 +164,12 @@ export function DraftPage(): ReactElement {
                 />
             )}
             {open && existing.length > 0 && (
-                <Violations title="Already broken without this draft" violations={existing} />
+                <Violations title="Problems that already exist without this draft" violations={existing} />
             )}
-            <Section title="Changes">
+            <Section
+                title="Changes"
+                note={open ? "What publishing this draft writes into the configuration." : undefined}
+            >
                 {changes.error !== null
                     && <Failure error={changes.error} subject="the changes" retry={changes.refetch} />}
                 {changes.isPending && <Pending rows={3} />}
@@ -203,7 +188,7 @@ export function DraftPage(): ReactElement {
             {open && items.length > 0 && (
                 <Section
                     title="Affected applications"
-                    note="What would differ once this is published and each application is deployed."
+                    note="What will differ for each application once this is published and then deployed."
                 >
                     {preview.error !== null
                         && <Failure error={preview.error} subject="the impact" retry={preview.refetch} />}
@@ -216,6 +201,17 @@ export function DraftPage(): ReactElement {
                     )}
                     <More query={preview} />
                 </Section>
+            )}
+            {discarding && (
+                <DiscardDialog
+                    draft={draft}
+                    onClose={() => setDiscardOpen(false)}
+                    onDiscarded={() => navigate({
+                        to: "/$workspace/changes",
+                        params: {workspace: slug},
+                        search: previous => ({env: previous.env}),
+                    })}
+                />
             )}
             {publishing && <PublishDialog draft={draft} onClose={() => setPublishOpen(false)} />}
             {submitting && (
@@ -235,20 +231,20 @@ function Conflicts({conflicts}: {readonly conflicts: readonly Schema<"Conflict">
     return (
         <div className="mb-3">
             <Callout tone="warning">
-                <p className="font-semibold">Another publication changed part of this draft</p>
+                <p className="font-semibold">Someone published a change to something that this draft also changes</p>
                 <ul className="mt-1">
                     {conflicts.map(({changeId, entryId, path, revision}) => (
                         <li key={`${changeId}/${entryId ?? "move"}`}>
-                            <code className="font-mono text-code">{path}</code>{" "}
+                            <span className="font-medium break-all">{path}</span>{" "}
                             {entryId === undefined
-                                ? "affects other applications, or affects them differently, since a move in"
+                                ? "reaches different applications than before, because of a move in"
                                 : "changed in"}{" "}
                             <Link
                                 to="/$workspace/revisions/$number"
                                 params={{workspace: slug, number: String(revision)}}
-                                className="font-mono text-code underline underline-offset-3"
+                                className="underline underline-offset-3"
                             >
-                                r{revision}
+                                revision {revision}
                             </Link>
                         </li>
                     ))}
@@ -266,15 +262,15 @@ function PendingAssets({assets}: {readonly assets: readonly Schema<"AssetReferen
     return (
         <div className="mb-3">
             <Callout>
-                <p className="font-semibold text-ink">Waiting for verification</p>
+                <p className="font-semibold text-ink">Finishing an upload</p>
                 <p className="mt-1">
-                    The server is checking what storage received. This draft can be published once that is done.
+                    Runtime is checking the uploaded files. You can publish once this finishes.
                 </p>
                 <ul className="mt-1">
                     {assets.map(({id, name, version}) => (
                         <li key={`${id}/${version}`}>
                             <Status tone="moving">
-                                <code className="font-mono text-code">{name ?? "An asset"}</code> v{version}
+                                {name ?? "An asset"}, version {version}
                             </Status>
                         </li>
                     ))}
@@ -309,7 +305,7 @@ function PublishDialog({draft, onClose}: PublishProps): ReactElement {
 
             onClose();
 
-            announce(`Published as r${revision.number}`);
+            announce(`Published as revision ${revision.number}. Deploy it to update running instances.`);
 
             await navigate({
                 to: "/$workspace/revisions/$number",
@@ -340,8 +336,9 @@ function PublishDialog({draft, onClose}: PublishProps): ReactElement {
     return (
         <Dialog
             open
-            title="Publish"
-            summary="Creates the next revision. Running instances change only when you deploy."
+            title="Publish this draft?"
+            summary="This creates a new revision of the configuration. Running instances stay as they are until
+                you deploy it."
             onClose={onClose}
         >
             <Form

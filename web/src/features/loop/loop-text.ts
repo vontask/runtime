@@ -153,7 +153,7 @@ export const MODES: Readonly<Record<Schema<"LoopMode">, {readonly label: string;
     },
     direct: {
         label: "Publish automatically",
-        detail: "Publishes edits at once. Where a publication policy asks for approval, a change request is opened instead.",
+        detail: "Publishes edits at once. Where a policy asks for approval, a change request is opened instead.",
     },
     authoritative: {
         label: "Undo automatically",
@@ -194,7 +194,11 @@ interface ViewText {
 
 export const CHANGE_VIEWS: Readonly<Record<ChangeView, ViewText>> = {
     decide: {label: "Needs a decision", states: DECISION_STATES, empty: "No edit is waiting for a decision."},
-    moving: {label: "In progress", states: ["pending", "proposed"], empty: "No edit is on its way into the configuration."},
+    moving: {
+        label: "In progress",
+        states: ["pending", "proposed"],
+        empty: "No edit is on its way into the configuration.",
+    },
     recorded: {label: "Recorded only", states: ["observed"], empty: "No edit has only been recorded."},
     settled: {
         label: "Decided",
@@ -210,7 +214,7 @@ export function readView(text: string | undefined): ChangeView {
 
 /** Problems of a whole application and environment that its agents report. */
 const DIAGNOSTICS: Readonly<Record<string, string>> = {
-    state_invalid: "The agent on the machine is rebuilding its record of this instance and restores nothing until then.",
+    state_invalid: "The machine is rebuilding its record of this instance and restores nothing until then.",
 };
 
 export function explainDiagnostic({code, message}: Schema<"LoopDiagnostic">): string {

@@ -119,6 +119,10 @@ function showNumber(value: number): number | string {
 function StepEditor({position, step, onChange}: EditorProps): ReactElement {
     const {kind, timeoutSeconds = DEFAULT_LIMIT, retries = 0} = step;
 
+    function changeRelease(releaseId: string | undefined): void {
+        onChange({kind, timeoutSeconds, retries, ...(releaseId === undefined ? {} : {releaseId})});
+    }
+
     return (
         <div className="grid min-w-0 gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -136,7 +140,7 @@ function StepEditor({position, step, onChange}: EditorProps): ReactElement {
                 <StepDetail step={step} onChange={onChange} />
             </div>
             {kind === "deploy" && (
-                <ReleaseFields releaseId={step.releaseId} onChange={releaseId => onChange({kind, timeoutSeconds, retries, ...(releaseId === undefined ? {} : {releaseId})})} />
+                <ReleaseFields releaseId={step.releaseId} onChange={changeRelease} />
             )}
             {kind !== "wait" && (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -268,7 +272,8 @@ function ReleaseFields({releaseId, onChange}: ReleaseProps): ReactElement {
     const located: boolean = applicationId !== "" && environmentId !== "";
     const releases = useInfiniteQuery({...releasesQuery(id, {applicationId, environmentId}), enabled: located});
     const listed = releases.data?.pages.flatMap(page => page.items) ?? [];
-    const applications: readonly ScopeNode[] = [...tree.nodes.values()].filter(node => node.scope.kind === "application");
+    const nodes: readonly ScopeNode[] = [...tree.nodes.values()];
+    const applications: readonly ScopeNode[] = nodes.filter(node => node.scope.kind === "application");
     // An older release may lie beyond the first page.
     const older: boolean = chosen !== undefined && !listed.some(release => release.id === chosen.id);
 

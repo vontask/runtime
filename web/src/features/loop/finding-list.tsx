@@ -65,7 +65,8 @@ export function FindingList({findings, file}: ListProps): ReactElement {
                 })}
             </ul>
             <p className="mt-3 max-w-2xl text-note text-ink-mute">
-                Runtime cannot store a credential from a file outside the configuration by itself. Create a secret, and refer to it in
+                Runtime cannot store a credential from a file outside the configuration by itself. Create a secret, and
+                refer to it in
                 the configuration.
             </p>
             {subject !== undefined && (

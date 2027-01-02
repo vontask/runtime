@@ -28,19 +28,29 @@ export function RevisionPage(): ReactElement {
     const [reverting, setRevertOpen] = useState(false);
 
     if (error !== null) {
-        return <div className="px-4 pt-4 sm:px-8"><Failure error={error} subject="this revision" retry={refetch} /></div>;
+        return <div className="px-4 pt-4 sm:px-6"><Failure error={error} subject="this revision" retry={refetch} /></div>;
     }
 
     if (data === undefined) {
-        return <div className="px-4 pt-7 sm:px-8"><Pending /></div>;
+        return <div className="px-4 pt-4 sm:px-6"><Pending /></div>;
     }
 
     const entries: readonly Entry[] = written.data ?? [];
 
     return (
         <Page
-            title={`Revision r${data.number}`}
-            trail={<Link to="/$workspace/changes" params={{workspace: slug}} search={previous => ({env: previous.env})} className="hover:text-ink hover:underline">Changes</Link>}
+            title={`Revision ${data.number}`}
+            crumbs={[
+                <Link
+                    key="published"
+                    to="/$workspace/changes"
+                    params={{workspace: slug}}
+                    search={previous => ({env: previous.env, show: "published"})}
+                    className="hover:text-ink hover:underline"
+                >
+                    Published
+                </Link>,
+            ]}
             summary={(
                 <>
                     <span className="block whitespace-pre-wrap text-ink">{data.message}</span>
@@ -54,8 +64,9 @@ export function RevisionPage(): ReactElement {
             {data.move === undefined
                 ? (
                     <Section
-                        title="What it wrote"
-                        note="A revert is drafted first, and never moves a scope back."
+                        title="Changes"
+                        note="What this revision wrote into the configuration. Each application uses it from its
+                            next deployment."
                     >
                         {written.error !== null
                             && <Failure error={written.error} subject="its entries" retry={written.refetch} />}
@@ -86,19 +97,26 @@ function MoveRecord({move}: {readonly move: Schema<"RevisionMove">}): ReactEleme
 
     return (
         <Section
-            title="What it moved"
-            note="Earlier revisions still resolve with the former home. To move it back, change its home again."
+            title="Move"
+            note="This revision moved an application or group. Reverting does not move it back; to do that, move
+                it again."
         >
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1.5 border-t border-edge pt-3">
-                <dt className="text-ink-mute">Scope</dt>
+                <dt className="text-ink-mute">Moved</dt>
                 <dd><ScopeLink scopeId={scopeId} /></dd>
-                <dt className="text-ink-mute">Former home</dt>
+                <dt className="text-ink-mute">From</dt>
                 <dd><ScopeLink scopeId={formerParentId ?? ""} /></dd>
-                <dt className="text-ink-mute">New home</dt>
+                <dt className="text-ink-mute">To</dt>
                 <dd><ScopeLink scopeId={parentId ?? ""} /></dd>
             </dl>
         </Section>
     );
+}
+
+const KINDS: Readonly<Partial<Record<Entry["kind"], string>>> = {patch: "override", workload: "settings"};
+
+function describeKind(kind: Entry["kind"]): string {
+    return KINDS[kind] ?? kind;
 }
 
 interface EntryProps {
@@ -114,7 +132,7 @@ function WrittenEntry({entry, revision}: EntryProps): ReactElement {
 
     return (
         <li className="border-b border-rule">
-            <div className="flex min-h-11 flex-wrap items-center gap-x-3 py-1.5">
+            <div className="flex min-h-9 flex-wrap items-center gap-x-3 py-1">
                 <Button
                     small
                     tone="quiet"
@@ -124,11 +142,12 @@ function WrittenEntry({entry, revision}: EntryProps): ReactElement {
                     aria-label={`Show ${path}`}
                     onClick={() => setExpansion(!open)}
                 />
-                <span className={`font-mono text-code font-semibold break-all ${deleted ? "line-through" : ""}`}>
+                <span className={`font-medium break-all ${deleted ? "line-through" : ""}`}>
                     {kind === "workload" ? "How it runs" : path}
                 </span>
                 <span className="text-ink-soft">
-                    {deleted ? "removed" : kind === "exclusion" ? "excluded" : kind} on <ScopeLink scopeId={scopeId} />
+                    {deleted ? "removed" : kind === "exclusion" ? "excluded" : describeKind(kind)} in{" "}
+                    <ScopeLink scopeId={scopeId} />
                 </span>
                 <span className="text-ink-mute">{findEnvironment(environmentId)?.name ?? "All environments"}</span>
                 {entry.mandatory && <Icon name="lock" size={14} className="text-ink-mute" />}

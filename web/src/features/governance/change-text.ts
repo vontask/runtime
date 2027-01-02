@@ -102,7 +102,8 @@ export function describeChange(change: Change, directory: Directory): string {
         case "group_mapping.delete":
             return "Remove the access of an identity provider's group";
         case "scope.move":
-            return `Move ${nameScope(resourceId) ?? "an application or group"} into ${nameContainer(parentId) ?? HIDDEN_SCOPE}`;
+            return `Move ${nameScope(resourceId) ?? "an application or group"} `
+                + `into ${nameContainer(parentId) ?? HIDDEN_SCOPE}`;
         case "scope.archive":
             return `Archive ${nameScope(resourceId) ?? HIDDEN_SCOPE}`;
         case "scope.restore":

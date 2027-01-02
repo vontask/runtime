@@ -81,8 +81,8 @@ export function EventList({events, live}: ListProps): ReactElement {
                             <li className="pt-2 pb-1 text-note font-medium text-ink-mute">Attempt {attempt}</li>
                         )}
                         <li className="flex items-baseline gap-x-4 py-0.5 max-sm:flex-wrap">
-                            <time dateTime={at} className="font-mono text-code text-ink-mute">{CLOCK.format(new Date(at))}</time>
-                            <span className="w-20 shrink-0 truncate font-mono text-code text-ink-soft" title={stage}>{stage}</span>
+                            <time dateTime={at} className="shrink-0 text-ink-mute tabular-nums">{CLOCK.format(new Date(at))}</time>
+                            <span className="w-20 shrink-0 truncate text-ink-soft" title={stage}>{stage}</span>
                             <span className="min-w-0 break-words max-sm:basis-full">
                                 {outcome !== undefined && <span className="block font-medium">{outcome}</span>}
                                 {reported !== undefined && <span className="block font-medium">{reported}</span>}

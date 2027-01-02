@@ -43,7 +43,7 @@ export const ACTIONS: Readonly<Record<LoopAction, ActionText>> = {
         label: "Keep on this instance",
         icon: "lock",
         done: "kept",
-        file: "The running file stays as it is. If it is edited again, the new content is listed as another live change.",
+        file: "The running file stays as it is. If it is edited again, that is a new live change.",
         configuration: "The configuration stays as it is, so the next deployment replaces the file.",
     },
     retry: {

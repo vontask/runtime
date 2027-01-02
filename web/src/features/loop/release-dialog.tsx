@@ -31,7 +31,10 @@ export function ReleaseDialog({targets, onDone, onClose}: DialogProps): ReactEle
     const [extent, setReleaseExtent] = useState<"once" | "accepted">("once");
     const client = useQueryClient();
     const announce = useToast();
-    const title: string = targets.length === 1 ? "Resume live changes?" : `Resume live changes for ${targets.length} applications?`;
+
+    const title: string = targets.length === 1
+        ? "Resume live changes?"
+        : `Resume live changes for ${targets.length} applications?`;
 
     const mutation = useMutation({
         mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/loop/releases", {
@@ -118,7 +121,7 @@ export function ReleaseDialog({targets, onDone, onClose}: DialogProps): ReactEle
                     <p className="text-note text-ink-mute">
                         {extent === "once"
                             ? "Runtime remembers the loss and pauses again if more files disappear."
-                            : "The files that are there now count as complete, and later losses are measured against them."}
+                            : "The files that are there now count as complete. Later losses are measured against them."}
                     </p>
                 </div>
                 <Callout>

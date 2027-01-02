@@ -106,7 +106,9 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
                     onChange={value => updateAddress({state: value === "candidate" ? undefined : value})}
                 />
             </FilterBar>
-            {query.error !== null && <Failure error={query.error} subject="files outside the configuration" retry={query.refetch} />}
+            {query.error !== null && (
+                <Failure error={query.error} subject="files outside the configuration" retry={query.refetch} />
+            )}
             {query.isPending && <Pending rows={6} />}
             {query.isSuccess && files.length === 0 && (
                 <p className="max-w-2xl py-2 text-ink-mute">

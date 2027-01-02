@@ -88,7 +88,7 @@ export function ReviewDialog({files, dismissed, onDone, onClose}: DialogProps): 
                 <p>
                     {dismissed
                         ? "Files on the instance stay as they are. Later searches find them again without asking for "
-                            + "another decision. To leave out a whole folder, exclude it in the live change policy instead."
+                            + "another decision. To leave out a whole folder, exclude it in the live change policy."
                         : "The files wait for a decision again and can be imported."}
                 </p>
                 {files.length > FILE_LIMIT && (
