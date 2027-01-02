@@ -2549,7 +2549,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Change access"}).click();
 
-            const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
+            const dialog = page.getByRole("dialog", {name: "Change access for several people"});
 
             await expect(dialog).toBeVisible();
             await dialog.getByRole("checkbox", {name: /Aroha Ngata/}).check();
@@ -2568,7 +2568,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Change access"}).click();
 
-            const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
+            const dialog = page.getByRole("dialog", {name: "Change access for several people"});
 
             await dialog.getByRole("checkbox", {name: /Aroha Ngata/}).check();
             await dialog.getByRole("checkbox", {name: "/games group", exact: true}).check();

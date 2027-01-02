@@ -50,7 +50,7 @@ export function MemberPanel(): ReactElement {
     return (
         <>
             <RequestSection />
-            <Section title="Members" note="A role applies to one application or group and everything inside it.">
+            <Section title="People" note="A role applies to one application or group and everything inside it.">
                 <Toolbar
                     label="Members"
                     actions={can("access.manage") && (
