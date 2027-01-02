@@ -60,6 +60,29 @@ func Append(ctx context.Context, tx pgx.Tx, event Event) error {
 	return nil
 }
 
+// Broadcast tells every workspace about something that concerns the whole installation. It carries no details.
+func Broadcast(ctx context.Context, tx pgx.Tx, kind string, resource uuid.UUID) error {
+	rows, err := tx.Query(ctx, "SELECT id FROM workspaces ORDER BY id")
+
+	if err != nil {
+		return fmt.Errorf("list workspaces: %w", err)
+	}
+
+	workspaces, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+
+	if err != nil {
+		return fmt.Errorf("list workspaces: %w", err)
+	}
+
+	for _, workspace := range workspaces {
+		if err := Append(ctx, tx, Event{Workspace: workspace, Type: kind, Resource: resource}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // Hub wakes streams when their workspace has new events. Streams also poll, so a lost notification only adds delay.
 type Hub struct {
 	pool *pgxpool.Pool

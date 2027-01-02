@@ -12,6 +12,7 @@ never contain configuration, so the receiver reads the details through the API w
 - [Attention](#attention) - **Mandatory:** Problems with live changes that somebody should look at.
 - [Agents](#agents) - **Mandatory:** When an agent is announced as offline or online.
 - [Runtime updates](#runtime-updates) - **Reference:** Updates of the control plane and agents.
+- [Backups of Runtime](#backups-of-runtime) - **Reference:** Events about backups of the control plane.
 - [Approvals](#approvals) - **Mandatory:** How an outside system learns of a pending decision and records one.
 - [Management](#management) - **Mandatory:** Permissions, policies, limits, and permitted addresses.
 
@@ -116,6 +117,18 @@ not announced. There is one event for an agent and none for its instances.
 
 The first three concern the installation and are therefore sent to every workspace. None of them carries details, since
 only an administrator of the installation may read them. `runtime-updates.md` defines the runs.
+
+## Backups of Runtime
+
+| Event | Meaning |
+| --- | --- |
+| `runtime.backup_succeeded` | A backup of the control plane is complete, or another tool reported one |
+| `runtime.backup_failed` | A backup of the control plane failed for good, or another tool reported a failure |
+| `runtime.backup_overdue` | A destination has had no success for the configured time. It is announced once |
+| `runtime.backup_settings_changed` | An administrator changed the mode, schedule, retention, or warning |
+
+Like updates, these concern the installation and are sent to every workspace without details.
+[control-recovery.md](control-recovery.md) defines the backups. Those of instances have events of their own.
 
 ## Approvals
 

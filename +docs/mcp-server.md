@@ -56,6 +56,7 @@ its own.
 | `read_monitoring` | No | Combined health, current use, attention, and members of a workspace, group, or application, with server filters and paging |
 | `read_usage` | No | One instance's current measurement and 24-hour history, with explicit range, bucket, and aggregation |
 | `sample_usage` | No | A bounded live sample of one instance's measurement stream, resumable from the last event ID |
+| `read_recovery` | No | Whether Runtime itself is backed up, each destination with its last success, and past attempts. Needs the session of an administrator of the installation |
 | `read_updates` | No | The installed and available version of Runtime, its updaters, and runs or agents. Needs the session of an administrator of the installation |
 | `search_audit`, `verify_audit` | No | Audit history of a workspace, a group, or an instance, and the integrity of the workspace's log |
 | `preview_group` | No | What a change to a group's members or rule would add, remove, and refuse |

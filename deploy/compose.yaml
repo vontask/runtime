@@ -49,10 +49,15 @@ services:
       # A later change of this location has to be accepted with runtime storage accept.
       RUNTIME_ASSET_DIRECTORY: /var/lib/runtime/assets
       RUNTIME_UPDATE_DIRECTORY: /var/lib/runtime/updates
+      # Backups of Runtime itself. Set the public recovery key and a directory on another disk that user 65532 may
+      # write to. A bucket needs an override file. See +docs/control-recovery.md.
+      RUNTIME_RECOVERY_RECIPIENTS: ${RUNTIME_RECOVERY_RECIPIENTS:-}
+      RUNTIME_RECOVERY_DIRECTORY: ${RUNTIME_RECOVERY_PATH:+/var/lib/runtime/recovery}
     secrets:
       - master-key
     volumes:
       - assets:/var/lib/runtime/assets
+      - ${RUNTIME_RECOVERY_PATH:-recovery}:/var/lib/runtime/recovery
       - server-requests:/var/lib/runtime/updates/requests
       - server-status:/var/lib/runtime/updates/status:ro
     ports:
@@ -140,6 +145,7 @@ volumes:
   agent-updater:
   assets:
   postgres:
+  recovery:
   server-requests:
   server-status:
   server-updater:

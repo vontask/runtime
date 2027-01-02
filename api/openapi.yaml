@@ -33,6 +33,7 @@ tags:
   - name: assets
   - name: storage
   - name: updates
+  - name: recovery
   - name: transfers
   - name: secrets
   - name: releases
@@ -5917,6 +5918,81 @@ paths:
         their new version. Fails with `update_ended` when the run has ended. Requires an installation administrator.
       responses:
         '200': {description: Run, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /recovery:
+    get:
+      operationId: getRecovery
+      tags: [recovery]
+      summary: Read the backups of the control plane and whether one is overdue.
+      description: >-
+        Shows the settings, the destinations that the operator of the server configured, the last results, and everything
+        that puts the backups at risk. Requires an installation administrator.
+      responses:
+        '200': {description: Overview, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryOverview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /recovery/settings:
+    put:
+      operationId: setRecoverySettings
+      x-audit: recovery.settings_changed
+      tags: [recovery]
+      summary: Replace the settings for backups of the control plane.
+      description: >-
+        Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with
+        `recovery_recipient_missing` while the server has no public recovery key, and with
+        `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a
+        backup contains the master key. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RecoverySettingsPut'}}}
+      responses:
+        '200': {description: Overview with the new settings, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryOverview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /recovery/backups:
+    get:
+      operationId: listRecoveryBackups
+      tags: [recovery]
+      summary: List attempts to back up the control plane, newest first.
+      description: >-
+        Lists what this installation recorded. `runtime-server recovery list` shows what a destination really holds.
+        Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Backups, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryRunPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: startRecoveryBackup
+      x-audit: recovery.requested
+      x-rate-limit: expensive
+      tags: [recovery]
+      summary: Back up the control plane now.
+      description: >-
+        Queues one backup for each configured destination that has none waiting or running, and fails with
+        `recovery_active` when every one has. It needs a public recovery key and a destination, and works in every mode.
+        Requires an installation administrator.
+      responses:
+        '202': {description: Queued backups, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryRunPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /recovery/reports:
+    post:
+      operationId: reportRecoveryBackup
+      x-audit: recovery.reported
+      tags: [recovery]
+      summary: Report the outcome of a backup that other tools made.
+      description: >-
+        Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success
+        decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use
+        `runtime-server recovery report`, which needs no account.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryReport'}}}
+      responses:
+        '201': {description: Recorded report, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryRun'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /extensions/packages:
@@ -14164,12 +14240,123 @@ components:
         checkedAt: {type: string, format: date-time, description: The last successful check. Absent before the first.}
         checkFailure: {$ref: '#/components/schemas/UpdateNotice'}
         notices: {type: array, items: {$ref: '#/components/schemas/UpdateNotice'}}
+    RecoveryMode:
+      type: string
+      description: >-
+        `managed` makes backups on a schedule. `external` leaves that to other tools and only watches for their reports.
+        `disabled` does neither.
+      enum: [disabled, managed, external]
+      x-enum-varnames: [RecoveryDisabled, RecoveryManaged, RecoveryExternal]
+    RecoverySettings:
+      type: object
+      required: [revision, mode, schedule, timeZone, keep, overdueHours]
+      properties:
+        revision: {type: integer, format: int64}
+        mode: {$ref: '#/components/schemas/RecoveryMode'}
+        schedule: {type: string, description: 'A cron expression with five fields. Only `managed` uses it.', example: 0 3 * * 0}
+        timeZone: {type: string, description: The IANA time zone of the schedule., example: Australia/Sydney}
+        keep: {type: integer, description: How many successful backups stay at each destination.}
+        overdueHours: {type: integer, description: Hours after the last success when the next one counts as overdue.}
+        nextRunAt: {type: string, format: date-time, description: When the next scheduled backup begins.}
+        changedBy: {$ref: '#/components/schemas/Actor'}
+        changedAt: {type: string, format: date-time}
+    RecoverySettingsPut:
+      type: object
+      required: [revision, mode, schedule, timeZone, keep, overdueHours]
+      properties:
+        revision: {type: integer, format: int64, minimum: 0}
+        mode: {$ref: '#/components/schemas/RecoveryMode'}
+        schedule: {type: string, minLength: 1, maxLength: 200, example: 0 3 * * 0}
+        timeZone: {type: string, minLength: 1, maxLength: 100, example: Australia/Sydney}
+        keep: {type: integer, minimum: 1, maximum: 365}
+        overdueHours: {type: integer, minimum: 1, maximum: 8784}
+    RecoveryPlace:
+      type: string
+      description: >-
+        `local` and `s3` are the destinations of the server. `command` stands for a backup that
+        `runtime-server recovery create` wrote elsewhere, and `external` for the report of another tool.
+      enum: [local, s3, command, external]
+      x-enum-varnames: [RecoveryPlaceLocal, RecoveryPlaceRemote, RecoveryPlaceCommand, RecoveryPlaceExternal]
+    RecoveryNotice:
+      type: object
+      description: Something that puts the backups at risk.
+      required: [code, message]
+      properties:
+        code: {type: string, description: 'Stable, for example `recovery_recipient_missing`, `backup_overdue`, or `backup_failed`.'}
+        message: {type: string}
+    RecoveryDestination:
+      type: object
+      required: [name, location]
+      properties:
+        name: {$ref: '#/components/schemas/RecoveryPlace'}
+        location: {type: string, description: The directory or bucket. It never contains a credential.}
+        lastSuccessAt: {type: string, format: date-time}
+        lastRun: {$ref: '#/components/schemas/RecoveryRun'}
+    RecoveryOverview:
+      type: object
+      x-bounded: At most three destinations, one notice for each kind of problem, and the public keys that the operator set.
+      required: [settings, recipients, destinations, overdue, notices]
+      properties:
+        settings: {$ref: '#/components/schemas/RecoverySettings'}
+        recipients:
+          type: array
+          description: >-
+            The public recovery keys. Only the private key that belongs to one of them opens a backup. Runtime never has
+            it, so nobody can restore a backup once that key is lost.
+          items: {type: string}
+        signer:
+          type: string
+          description: >-
+            The public key that proves the origin of a backup. Keep it with the private recovery key and compare it
+            before you restore. Absent before the first backup.
+        destinations: {type: array, items: {$ref: '#/components/schemas/RecoveryDestination'}}
+        overdue: {type: boolean}
+        overdueSince: {type: string, format: date-time}
+        restoredAt: {type: string, format: date-time, description: When this installation was restored from a backup. Absent once the settings have been changed since.}
+        notices: {type: array, items: {$ref: '#/components/schemas/RecoveryNotice'}}
+    RecoveryRun:
+      type: object
+      required: [id, destination, cause, state, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        backupId: {type: string, format: uuid, description: The backup at the destination. A repeated attempt makes another one.}
+        destination: {$ref: '#/components/schemas/RecoveryPlace'}
+        cause: {type: string, enum: [schedule, manual, command, report], x-enum-varnames: [RecoveryCauseSchedule, RecoveryCauseManual, RecoveryCauseCommand, RecoveryCauseReport]}
+        state: {type: string, enum: [queued, running, succeeded, failed], x-enum-varnames: [RecoveryRunQueued, RecoveryRunRunning, RecoveryRunSucceeded, RecoveryRunFailed]}
+        code: {type: string, description: 'Why it failed. After a success, `retention_incomplete` says that old backups could not be removed.'}
+        message: {type: string}
+        reference: {type: string, description: What another tool calls its backup.}
+        version: {type: string, description: The version of Runtime that the backup needs at least.}
+        totalBytes: {type: integer, format: int64, description: 'Size of the whole backup, including what it shares with others.'}
+        sentBytes: {type: integer, format: int64, description: What had to be transferred.}
+        assets: {type: integer, description: Different files in the backup.}
+        sentAssets: {type: integer, description: Files that the destination did not have yet.}
+        repairedAssets: {type: integer, description: 'Files that were missing or damaged at the destination, and were sent again.'}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    RecoveryRunPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RecoveryRun'}}
+        nextCursor: {type: string}
+    RecoveryReport:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: {type: string, enum: [succeeded, failed], x-enum-varnames: [RecoveryReportSucceeded, RecoveryReportFailed]}
+        finishedAt: {type: string, format: date-time, description: When the backup ended. The time of the report by default.}
+        reference: {type: string, maxLength: 200, description: 'What the tool calls the backup, for example the name of an archive.'}
+        sizeBytes: {type: integer, format: int64, minimum: 0}
+        message: {type: string, maxLength: 500, description: Why it failed. Never include a secret.}
     MasterKeyUsage:
       type: object
       required: [secretVersions, credentials, signInSecrets, auditChains]
       properties:
         secretVersions: {type: integer, format: int64}
-        credentials: {type: integer, format: int64, description: "Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks, and the collected text of discovered files."}
+        credentials: {type: integer, format: int64, description: "Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks and of the backups of Runtime, and the collected text of discovered files."}
         signInSecrets: {type: integer, format: int64, description: Client secrets of identity providers and keys of authenticator apps.}
         auditChains: {type: integer, format: int64, description: Audit logs whose newest signatures need the key.}
     MasterKey:

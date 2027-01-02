@@ -153,6 +153,26 @@ var gauges = []counted{
 		values: []string{"pending", "running", "succeeded", "failed", "skipped", "cancelled"},
 		query:  "SELECT state, count(*) FROM extension_schedule_occurrences GROUP BY 1",
 	},
+	{
+		name: "runtime_recovery_overdue", help: "Whether a backup of Runtime itself is overdue.",
+		query: "SELECT '', count(*) FROM recovery_settings WHERE overdue_since IS NOT NULL",
+	},
+	{
+		name: "runtime_recovery_failing", label: "destination",
+		help:   "Whether the last finished backup of Runtime itself failed, by destination.",
+		values: []string{"local", "s3", "external"},
+		query: `SELECT destination, (state = 'failed')::int::bigint FROM (
+				SELECT DISTINCT ON (destination) destination, state FROM recovery_runs
+				WHERE finished_at IS NOT NULL ORDER BY destination, finished_at DESC
+			) latest`,
+	},
+	{
+		name: "runtime_recovery_last_success_timestamp_seconds", label: "destination",
+		help:   "When the last successful backup of Runtime itself ended, or 0 without one.",
+		values: []string{"local", "s3", "external"},
+		query: `SELECT destination, floor(extract(epoch FROM max(finished_at)))::bigint FROM recovery_runs
+			WHERE state = 'succeeded' GROUP BY 1`,
+	},
 }
 
 // Inventory reports the state of the whole installation. Every replica reports the same numbers.

@@ -69,7 +69,7 @@ func outlineUsage(counts map[string]int64) generated.MasterKeyUsage {
 		SecretVersions: counts["secretVersions"] + counts["stagedSecrets"], AuditChains: counts["auditChains"],
 		Credentials: counts["credentials"] + counts["webhookSecrets"] + counts["registryPasswords"] +
 			counts["discoveredContent"] + counts["panelCredentials"] + counts["importCredentials"] +
-			counts["mirrorCredentials"],
+			counts["mirrorCredentials"] + counts["recoverySigners"],
 		SignInSecrets: counts["clientSecrets"] + counts["authenticatorKeys"],
 	}
 }

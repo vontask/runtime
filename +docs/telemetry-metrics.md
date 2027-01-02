@@ -57,6 +57,9 @@ Questions about one workspace belong to the API, which checks permissions.
 | `runtime_mirror_lag_seconds` | Age of the oldest revision that an enabled mirror lacks |
 | `runtime_loop_changes` | Undecided live changes by `state` |
 | `runtime_loop_targets` | Applications in an environment where Loop is `suspended`, or where its reconciliation is `failing` and repeated, by `state` |
+| `runtime_recovery_overdue` | `1` while a backup of the control plane is overdue |
+| `runtime_recovery_failing` | `1` when the last backup to a `destination` failed |
+| `runtime_recovery_last_success_timestamp_seconds` | When the last successful backup to a `destination` ended, or `0` |
 | `runtime_audit_destinations_failing` | Enabled audit destinations that do not accept records |
 | `runtime_audit_records_unsealed` | Audit records that wait to be sealed |
 | `runtime_discovered_files` | Files that no release owned when they were found, by `state` |

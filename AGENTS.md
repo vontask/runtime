@@ -83,6 +83,7 @@ you are changing.
 - [`+docs/mcp-server.md`](+docs/mcp-server.md): the MCP server's boundary, tools, results, and client setup.
 - [`+docs/release-management.md`](+docs/release-management.md): versions, tags, and published artifacts.
 - [`+docs/runtime-updates.md`](+docs/runtime-updates.md): updates of the control plane and agents, their verification, and recovery.
+- [`+docs/control-recovery.md`](+docs/control-recovery.md): backups of the control plane itself, recovery keys, retention, and restoration.
 - [`+docs/regression-catalogue.md`](+docs/regression-catalogue.md): failures from the reference implementation that must not return.
 - [`+docs/migration-considerations.md`](+docs/migration-considerations.md): mapping from the reference implementation.
 

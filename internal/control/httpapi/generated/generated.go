@@ -4009,6 +4009,117 @@ func (e ReadinessKind) Valid() bool {
 	}
 }
 
+// Defines values for RecoveryMode.
+const (
+	RecoveryDisabled RecoveryMode = "disabled"
+	RecoveryExternal RecoveryMode = "external"
+	RecoveryManaged  RecoveryMode = "managed"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryMode enum.
+func (e RecoveryMode) Valid() bool {
+	switch e {
+	case RecoveryDisabled:
+		return true
+	case RecoveryExternal:
+		return true
+	case RecoveryManaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecoveryPlace.
+const (
+	RecoveryPlaceCommand  RecoveryPlace = "command"
+	RecoveryPlaceExternal RecoveryPlace = "external"
+	RecoveryPlaceLocal    RecoveryPlace = "local"
+	RecoveryPlaceRemote   RecoveryPlace = "s3"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryPlace enum.
+func (e RecoveryPlace) Valid() bool {
+	switch e {
+	case RecoveryPlaceCommand:
+		return true
+	case RecoveryPlaceExternal:
+		return true
+	case RecoveryPlaceLocal:
+		return true
+	case RecoveryPlaceRemote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecoveryReportOutcome.
+const (
+	RecoveryReportFailed    RecoveryReportOutcome = "failed"
+	RecoveryReportSucceeded RecoveryReportOutcome = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryReportOutcome enum.
+func (e RecoveryReportOutcome) Valid() bool {
+	switch e {
+	case RecoveryReportFailed:
+		return true
+	case RecoveryReportSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecoveryRunCause.
+const (
+	RecoveryCauseCommand  RecoveryRunCause = "command"
+	RecoveryCauseManual   RecoveryRunCause = "manual"
+	RecoveryCauseReport   RecoveryRunCause = "report"
+	RecoveryCauseSchedule RecoveryRunCause = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryRunCause enum.
+func (e RecoveryRunCause) Valid() bool {
+	switch e {
+	case RecoveryCauseCommand:
+		return true
+	case RecoveryCauseManual:
+		return true
+	case RecoveryCauseReport:
+		return true
+	case RecoveryCauseSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecoveryRunState.
+const (
+	RecoveryRunFailed    RecoveryRunState = "failed"
+	RecoveryRunQueued    RecoveryRunState = "queued"
+	RecoveryRunRunning   RecoveryRunState = "running"
+	RecoveryRunSucceeded RecoveryRunState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryRunState enum.
+func (e RecoveryRunState) Valid() bool {
+	switch e {
+	case RecoveryRunFailed:
+		return true
+	case RecoveryRunQueued:
+		return true
+	case RecoveryRunRunning:
+		return true
+	case RecoveryRunSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RevertMode.
 const (
 	RevertModeRestore RevertMode = "restore"
@@ -11109,7 +11220,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks, and the collected text of discovered files.
+	// Credentials Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks and of the backups of Runtime, and the collected text of discovered files.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -12520,6 +12631,168 @@ type ReadinessKind string
 type RecoveryCodes struct {
 	// Codes Empty when the account keeps the codes it has.
 	Codes []string `json:"codes"`
+}
+
+// RecoveryDestination defines model for RecoveryDestination.
+type RecoveryDestination struct {
+	LastRun       *RecoveryRun `json:"lastRun,omitempty"`
+	LastSuccessAt *time.Time   `json:"lastSuccessAt,omitempty"`
+
+	// Location The directory or bucket. It never contains a credential.
+	Location string `json:"location"`
+
+	// Name `local` and `s3` are the destinations of the server. `command` stands for a backup that `runtime-server recovery create` wrote elsewhere, and `external` for the report of another tool.
+	Name RecoveryPlace `json:"name"`
+}
+
+// RecoveryMode `managed` makes backups on a schedule. `external` leaves that to other tools and only watches for their reports. `disabled` does neither.
+type RecoveryMode string
+
+// RecoveryNotice Something that puts the backups at risk.
+type RecoveryNotice struct {
+	// Code Stable, for example `recovery_recipient_missing`, `backup_overdue`, or `backup_failed`.
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// RecoveryOverview defines model for RecoveryOverview.
+type RecoveryOverview struct {
+	Destinations []RecoveryDestination `json:"destinations"`
+	Notices      []RecoveryNotice      `json:"notices"`
+	Overdue      bool                  `json:"overdue"`
+	OverdueSince *time.Time            `json:"overdueSince,omitempty"`
+
+	// Recipients The public recovery keys. Only the private key that belongs to one of them opens a backup. Runtime never has it, so nobody can restore a backup once that key is lost.
+	Recipients []string `json:"recipients"`
+
+	// RestoredAt When this installation was restored from a backup. Absent once the settings have been changed since.
+	RestoredAt *time.Time       `json:"restoredAt,omitempty"`
+	Settings   RecoverySettings `json:"settings"`
+
+	// Signer The public key that proves the origin of a backup. Keep it with the private recovery key and compare it before you restore. Absent before the first backup.
+	Signer *string `json:"signer,omitempty"`
+}
+
+// RecoveryPlace `local` and `s3` are the destinations of the server. `command` stands for a backup that `runtime-server recovery create` wrote elsewhere, and `external` for the report of another tool.
+type RecoveryPlace string
+
+// RecoveryReport defines model for RecoveryReport.
+type RecoveryReport struct {
+	// FinishedAt When the backup ended. The time of the report by default.
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+
+	// Message Why it failed. Never include a secret.
+	Message *string               `json:"message,omitempty"`
+	Outcome RecoveryReportOutcome `json:"outcome"`
+
+	// Reference What the tool calls the backup, for example the name of an archive.
+	Reference *string `json:"reference,omitempty"`
+	SizeBytes *int64  `json:"sizeBytes,omitempty"`
+}
+
+// RecoveryReportOutcome defines model for RecoveryReport.Outcome.
+type RecoveryReportOutcome string
+
+// RecoveryRun defines model for RecoveryRun.
+type RecoveryRun struct {
+	// Assets Different files in the backup.
+	Assets *int `json:"assets,omitempty"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// BackupID The backup at the destination. A repeated attempt makes another one.
+	BackupID *openapi_types.UUID `json:"backupId,omitempty"`
+	Cause    RecoveryRunCause    `json:"cause"`
+
+	// Code Why it failed. After a success, `retention_incomplete` says that old backups could not be removed.
+	Code      *string   `json:"code,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Destination `local` and `s3` are the destinations of the server. `command` stands for a backup that `runtime-server recovery create` wrote elsewhere, and `external` for the report of another tool.
+	Destination RecoveryPlace      `json:"destination"`
+	FinishedAt  *time.Time         `json:"finishedAt,omitempty"`
+	ID          openapi_types.UUID `json:"id"`
+	Message     *string            `json:"message,omitempty"`
+
+	// Reference What another tool calls its backup.
+	Reference *string `json:"reference,omitempty"`
+
+	// RepairedAssets Files that were missing or damaged at the destination, and were sent again.
+	RepairedAssets *int `json:"repairedAssets,omitempty"`
+
+	// SentAssets Files that the destination did not have yet.
+	SentAssets *int `json:"sentAssets,omitempty"`
+
+	// SentBytes What had to be transferred.
+	SentBytes *int64           `json:"sentBytes,omitempty"`
+	StartedAt *time.Time       `json:"startedAt,omitempty"`
+	State     RecoveryRunState `json:"state"`
+
+	// TotalBytes Size of the whole backup, including what it shares with others.
+	TotalBytes *int64 `json:"totalBytes,omitempty"`
+
+	// Version The version of Runtime that the backup needs at least.
+	Version *string `json:"version,omitempty"`
+}
+
+// RecoveryRunCause defines model for RecoveryRun.Cause.
+type RecoveryRunCause string
+
+// RecoveryRunState defines model for RecoveryRun.State.
+type RecoveryRunState string
+
+// RecoveryRunPage defines model for RecoveryRunPage.
+type RecoveryRunPage struct {
+	Items      []RecoveryRun `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// RecoverySettings defines model for RecoverySettings.
+type RecoverySettings struct {
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// ChangedBy Who performed an action. The name is the one recorded at the time.
+	ChangedBy *Actor `json:"changedBy,omitempty"`
+
+	// Keep How many successful backups stay at each destination.
+	Keep int `json:"keep"`
+
+	// Mode `managed` makes backups on a schedule. `external` leaves that to other tools and only watches for their reports. `disabled` does neither.
+	Mode RecoveryMode `json:"mode"`
+
+	// NextRunAt When the next scheduled backup begins.
+	NextRunAt *time.Time `json:"nextRunAt,omitempty"`
+
+	// OverdueHours Hours after the last success when the next one counts as overdue.
+	OverdueHours int   `json:"overdueHours"`
+	Revision     int64 `json:"revision"`
+
+	// Schedule A cron expression with five fields. Only `managed` uses it.
+	//
+	// Example: 0 3 * * 0
+	Schedule string `json:"schedule"`
+
+	// TimeZone The IANA time zone of the schedule.
+	//
+	// Example: Australia/Sydney
+	TimeZone string `json:"timeZone"`
+}
+
+// RecoverySettingsPut defines model for RecoverySettingsPut.
+type RecoverySettingsPut struct {
+	Keep int `json:"keep"`
+
+	// Mode `managed` makes backups on a schedule. `external` leaves that to other tools and only watches for their reports. `disabled` does neither.
+	Mode         RecoveryMode `json:"mode"`
+	OverdueHours int          `json:"overdueHours"`
+	Revision     int64        `json:"revision"`
+
+	// Schedule Example: 0 3 * * 0
+	Schedule string `json:"schedule"`
+
+	// TimeZone Example: Australia/Sydney
+	TimeZone string `json:"timeZone"`
 }
 
 // Registry defines model for Registry.
@@ -15287,6 +15560,14 @@ type DeactivateExtensionThemeParams struct {
 	Revision int64 `form:"revision" json:"revision"`
 }
 
+// ListRecoveryBackupsParams defines parameters for ListRecoveryBackups.
+type ListRecoveryBackupsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // FinishProviderSignInParams defines parameters for FinishProviderSignIn.
 type FinishProviderSignInParams struct {
 	State *string `form:"state,omitempty" json:"state,omitempty"`
@@ -16842,6 +17123,12 @@ type ConfirmSecondFactorJSONRequestBody = SecondFactorConfirm
 // CreateSSHKeyJSONRequestBody defines body for CreateSSHKey for application/json ContentType.
 type CreateSSHKeyJSONRequestBody = SSHKeyCreate
 
+// ReportRecoveryBackupJSONRequestBody defines body for ReportRecoveryBackup for application/json ContentType.
+type ReportRecoveryBackupJSONRequestBody = RecoveryReport
+
+// SetRecoverySettingsJSONRequestBody defines body for SetRecoverySettings for application/json ContentType.
+type SetRecoverySettingsJSONRequestBody = RecoverySettingsPut
+
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionCreate
 
@@ -17493,6 +17780,21 @@ type ServerInterface interface {
 	// GetContract Read this document as the server uses it.
 	// (GET /openapi.yaml)
 	GetContract(w http.ResponseWriter, r *http.Request)
+	// GetRecovery Read the backups of the control plane and whether one is overdue.
+	// (GET /recovery)
+	GetRecovery(w http.ResponseWriter, r *http.Request)
+	// ListRecoveryBackups List attempts to back up the control plane, newest first.
+	// (GET /recovery/backups)
+	ListRecoveryBackups(w http.ResponseWriter, r *http.Request, params ListRecoveryBackupsParams)
+	// StartRecoveryBackup Back up the control plane now.
+	// (POST /recovery/backups)
+	StartRecoveryBackup(w http.ResponseWriter, r *http.Request)
+	// ReportRecoveryBackup Report the outcome of a backup that other tools made.
+	// (POST /recovery/reports)
+	ReportRecoveryBackup(w http.ResponseWriter, r *http.Request)
+	// SetRecoverySettings Replace the settings for backups of the control plane.
+	// (PUT /recovery/settings)
+	SetRecoverySettings(w http.ResponseWriter, r *http.Request)
 	// CreateSession Sign in with an email address and password.
 	// (POST /sessions)
 	CreateSession(w http.ResponseWriter, r *http.Request)
@@ -20322,6 +20624,108 @@ func (siw *ServerInterfaceWrapper) GetContract(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetContract(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRecovery operation middleware
+func (siw *ServerInterfaceWrapper) GetRecovery(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecovery(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRecoveryBackups operation middleware
+func (siw *ServerInterfaceWrapper) ListRecoveryBackups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRecoveryBackupsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRecoveryBackups(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartRecoveryBackup operation middleware
+func (siw *ServerInterfaceWrapper) StartRecoveryBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartRecoveryBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportRecoveryBackup operation middleware
+func (siw *ServerInterfaceWrapper) ReportRecoveryBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportRecoveryBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRecoverySettings operation middleware
+func (siw *ServerInterfaceWrapper) SetRecoverySettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRecoverySettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41082,6 +41486,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/pause", wrapper.PauseUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/resume", wrapper.ResumeUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/cancel", wrapper.CancelUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/recovery", wrapper.GetRecovery)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/recovery/settings", wrapper.SetRecoverySettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/recovery/backups", wrapper.ListRecoveryBackups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/recovery/backups", wrapper.StartRecoveryBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/recovery/reports", wrapper.ReportRecoveryBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/packages", wrapper.ListExtensionPackages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/packages", wrapper.InstallExtensionPackage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/packages/inspect", wrapper.InspectExtensionPackage)

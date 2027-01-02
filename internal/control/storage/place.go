@@ -102,6 +102,11 @@ func (place *place) owns(key string) bool {
 	return first == string(place.purpose) && uuid.Validate(second) == nil && rest != ""
 }
 
+// Marker returns the key of the object that says which installation owns a place.
+func Marker(segment string) string {
+	return path.Join(segment, markerName)
+}
+
 // open admits the caller once the profile is where the database expects it and belongs to this installation.
 func (place *place) open(ctx context.Context) (Place, error) {
 	if err := place.admit(ctx); err != nil {
@@ -139,7 +144,7 @@ func (place *place) claim(ctx context.Context, write bool) error {
 		return err
 	}
 
-	key := path.Join(place.segment(), markerName)
+	key := Marker(place.segment())
 
 	read := func() ([]byte, error) {
 		body, err := place.backend.Open(ctx, key, 0)

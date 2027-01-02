@@ -6403,6 +6403,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the backups of the control plane and whether one is overdue.
+         * @description Shows the settings, the destinations that the operator of the server configured, the last results, and everything that puts the backups at risk. Requires an installation administrator.
+         */
+        get: operations["getRecovery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recovery/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the settings for backups of the control plane.
+         * @description Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+         */
+        put: operations["setRecoverySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recovery/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List attempts to back up the control plane, newest first.
+         * @description Lists what this installation recorded. `runtime-server recovery list` shows what a destination really holds. Requires an installation administrator.
+         */
+        get: operations["listRecoveryBackups"];
+        put?: never;
+        /**
+         * Back up the control plane now.
+         * @description Queues one backup for each configured destination that has none waiting or running, and fails with `recovery_active` when every one has. It needs a public recovery key and a destination, and works in every mode. Requires an installation administrator.
+         */
+        post: operations["startRecoveryBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recovery/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the outcome of a backup that other tools made.
+         * @description Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+         */
+        post: operations["reportRecoveryBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/extensions/packages": {
         parameters: {
             query?: never;
@@ -14831,12 +14915,154 @@ export interface components {
             checkFailure?: components["schemas"]["UpdateNotice"];
             notices: components["schemas"]["UpdateNotice"][];
         };
+        /**
+         * @description `managed` makes backups on a schedule. `external` leaves that to other tools and only watches for their reports. `disabled` does neither.
+         * @enum {string}
+         */
+        RecoveryMode: "disabled" | "managed" | "external";
+        RecoverySettings: {
+            /** Format: int64 */
+            revision: number;
+            mode: components["schemas"]["RecoveryMode"];
+            /**
+             * @description A cron expression with five fields. Only `managed` uses it.
+             * @example 0 3 * * 0
+             */
+            schedule: string;
+            /**
+             * @description The IANA time zone of the schedule.
+             * @example Australia/Sydney
+             */
+            timeZone: string;
+            /** @description How many successful backups stay at each destination. */
+            keep: number;
+            /** @description Hours after the last success when the next one counts as overdue. */
+            overdueHours: number;
+            /**
+             * Format: date-time
+             * @description When the next scheduled backup begins.
+             */
+            nextRunAt?: string;
+            changedBy?: components["schemas"]["Actor"];
+            /** Format: date-time */
+            changedAt?: string;
+        };
+        RecoverySettingsPut: {
+            /** Format: int64 */
+            revision: number;
+            mode: components["schemas"]["RecoveryMode"];
+            /** @example 0 3 * * 0 */
+            schedule: string;
+            /** @example Australia/Sydney */
+            timeZone: string;
+            keep: number;
+            overdueHours: number;
+        };
+        /**
+         * @description `local` and `s3` are the destinations of the server. `command` stands for a backup that `runtime-server recovery create` wrote elsewhere, and `external` for the report of another tool.
+         * @enum {string}
+         */
+        RecoveryPlace: "local" | "s3" | "command" | "external";
+        /** @description Something that puts the backups at risk. */
+        RecoveryNotice: {
+            /** @description Stable, for example `recovery_recipient_missing`, `backup_overdue`, or `backup_failed`. */
+            code: string;
+            message: string;
+        };
+        RecoveryDestination: {
+            name: components["schemas"]["RecoveryPlace"];
+            /** @description The directory or bucket. It never contains a credential. */
+            location: string;
+            /** Format: date-time */
+            lastSuccessAt?: string;
+            lastRun?: components["schemas"]["RecoveryRun"];
+        };
+        RecoveryOverview: {
+            settings: components["schemas"]["RecoverySettings"];
+            /** @description The public recovery keys. Only the private key that belongs to one of them opens a backup. Runtime never has it, so nobody can restore a backup once that key is lost. */
+            recipients: string[];
+            /** @description The public key that proves the origin of a backup. Keep it with the private recovery key and compare it before you restore. Absent before the first backup. */
+            signer?: string;
+            destinations: components["schemas"]["RecoveryDestination"][];
+            overdue: boolean;
+            /** Format: date-time */
+            overdueSince?: string;
+            /**
+             * Format: date-time
+             * @description When this installation was restored from a backup. Absent once the settings have been changed since.
+             */
+            restoredAt?: string;
+            notices: components["schemas"]["RecoveryNotice"][];
+        };
+        RecoveryRun: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The backup at the destination. A repeated attempt makes another one.
+             */
+            backupId?: string;
+            destination: components["schemas"]["RecoveryPlace"];
+            /** @enum {string} */
+            cause: "schedule" | "manual" | "command" | "report";
+            /** @enum {string} */
+            state: "queued" | "running" | "succeeded" | "failed";
+            /** @description Why it failed. After a success, `retention_incomplete` says that old backups could not be removed. */
+            code?: string;
+            message?: string;
+            /** @description What another tool calls its backup. */
+            reference?: string;
+            /** @description The version of Runtime that the backup needs at least. */
+            version?: string;
+            /**
+             * Format: int64
+             * @description Size of the whole backup, including what it shares with others.
+             */
+            totalBytes?: number;
+            /**
+             * Format: int64
+             * @description What had to be transferred.
+             */
+            sentBytes?: number;
+            /** @description Different files in the backup. */
+            assets?: number;
+            /** @description Files that the destination did not have yet. */
+            sentAssets?: number;
+            /** @description Files that were missing or damaged at the destination, and were sent again. */
+            repairedAssets?: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        RecoveryRunPage: {
+            items: components["schemas"]["RecoveryRun"][];
+            nextCursor?: string;
+        };
+        RecoveryReport: {
+            /** @enum {string} */
+            outcome: "succeeded" | "failed";
+            /**
+             * Format: date-time
+             * @description When the backup ended. The time of the report by default.
+             */
+            finishedAt?: string;
+            /** @description What the tool calls the backup, for example the name of an archive. */
+            reference?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            /** @description Why it failed. Never include a secret. */
+            message?: string;
+        };
         MasterKeyUsage: {
             /** Format: int64 */
             secretVersions: number;
             /**
              * Format: int64
-             * @description Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks, and the collected text of discovered files.
+             * @description Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks and of the backups of Runtime, and the collected text of discovered files.
              */
             credentials: number;
             /**
@@ -26953,6 +27179,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryOverview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setRecoverySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverySettingsPut"];
+            };
+        };
+        responses: {
+            /** @description Overview with the new settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryOverview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listRecoveryBackups: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryRunPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startRecoveryBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued backups */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryRunPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    reportRecoveryBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryReport"];
+            };
+        };
+        responses: {
+            /** @description Recorded report */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryRun"];
                 };
             };
             default: components["responses"]["Error"];
