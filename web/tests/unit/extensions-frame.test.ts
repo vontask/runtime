@@ -61,7 +61,8 @@ describe("the extension bridge protocol", () => {
 
         expect([...THEME_TOKEN_NAMES].sort()).toEqual(
             [...themed].filter(name => !name.startsWith("text-") && !name.startsWith("font-")
-                && !name.startsWith("radius-") && !name.startsWith("color-") && !name.startsWith("shadow-")
+                && !name.startsWith("radius-") && !name.startsWith("color-") && !name.startsWith("border-color-")
+                && !name.startsWith("shadow-")
                 && name !== "breakpoint-sm" && name !== "breakpoint-md" && name !== "breakpoint-lg"
                 && name !== "breakpoint-xl" && name !== "animate-rise" && name !== "animate-slide"
                 && name !== "animate-turn" && name !== "animate-breathe").sort(),

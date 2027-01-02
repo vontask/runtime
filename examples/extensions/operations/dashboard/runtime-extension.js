@@ -28,6 +28,7 @@ export const THEME_TOKEN_NAMES = [
     "sheet",
     "raised",
     "sunk",
+    "field",
     "hover",
     "rule",
     "edge",
