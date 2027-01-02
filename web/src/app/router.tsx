@@ -53,6 +53,7 @@ import {RunPage} from "@/features/updates/run-page";
 import {WorkflowPage, WorkflowRunPage} from "@/features/workflows/workflow-page";
 import {WorkflowsPage} from "@/features/workflows/workflows-page";
 import {buttonClass} from "@/ui/button";
+import {useInteractionGuard} from "@/ui/interaction";
 import {Failure} from "@/ui/notice";
 
 import {ApplicationsPage} from "./applications-page";
@@ -180,7 +181,14 @@ function Crash({error, reset}: ErrorComponentProps): ReactElement {
     );
 }
 
-const root = createRootRoute({component: Outlet, notFoundComponent: () => <Missing />});
+/** Holds every page, including the ones before sign-in. */
+function Root(): ReactElement {
+    useInteractionGuard();
+
+    return <Outlet />;
+}
+
+const root = createRootRoute({component: Root, notFoundComponent: () => <Missing />});
 
 const welcome = createRoute({getParentRoute: () => root, path: "/", component: WelcomePage});
 const setup = createRoute({getParentRoute: () => root, path: "/setup", component: SetupPage});

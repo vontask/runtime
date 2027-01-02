@@ -1,5 +1,5 @@
-import {Link} from "@tanstack/react-router";
-import type {ReactElement} from "react";
+import {createLink, Link} from "@tanstack/react-router";
+import type {ComponentProps, ReactElement} from "react";
 
 import {usePluginPageEntries} from "@/features/extensions/placement/plugin-slot";
 import {pointIcon} from "@/features/extensions/placement/placement-text";
@@ -10,6 +10,17 @@ import {Tooltip} from "@/ui/tooltip";
 import {findPlace, listAreas, type Area} from "./areas";
 import {useWorkspace} from "./workspace";
 import {WorkspaceMenu} from "./workspace-menu";
+
+interface AnchorProps extends ComponentProps<"a"> {
+    readonly current: boolean;
+}
+
+function Anchor({current, ...rest}: AnchorProps): ReactElement {
+    return <a {...rest} aria-current={current ? "page" : undefined} />;
+}
+
+/** The router would also mark every link whose address begins the current one, such as the overview on each page. */
+const PlaceLink = createLink(Anchor);
 
 const ENTRY = "relative flex h-8 items-center rounded-sm -outline-offset-2 transition-colors duration-100 "
     + "pointer-coarse:h-11";
@@ -56,21 +67,21 @@ function AreaEntry({area, segment, compact, undecided, onOpen}: AreaProps): Reac
     }
 
     const entry: ReactElement = (
-        <Link
+        <PlaceLink
             to={first.to}
             params={{workspace: slug}}
             search={previous => ({env: previous.env})}
             onClick={onOpen}
             aria-label={compact ? label : undefined}
             // The section marks the page when it is listed, and otherwise the area does.
-            aria-current={current && !expanded ? "page" : undefined}
+            current={current && !expanded}
             className={`${ENTRY} ${compact ? "justify-center" : "gap-2.5 px-2"} ${current ? (expanded ? "font-medium text-rail-ink" : CURRENT) : IDLE}`}
         >
             {current && !expanded && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-0.5 bg-azure" />}
             <Icon name={icon} />
             {!compact && <span className="truncate">{label}</span>}
             {!compact && !expanded && label === "Changes" && badge}
-        </Link>
+        </PlaceLink>
     );
 
     return (
@@ -83,17 +94,17 @@ function AreaEntry({area, segment, compact, undecided, onOpen}: AreaProps): Reac
 
                         return (
                             <li key={section.to}>
-                                <Link
+                                <PlaceLink
                                     to={section.to}
                                     params={{workspace: slug}}
                                     search={previous => ({env: previous.env})}
                                     onClick={onOpen}
-                                    aria-current={chosen ? "page" : undefined}
+                                    current={chosen}
                                     className={`relative flex h-7 items-center rounded-sm px-2 -outline-offset-2 transition-colors duration-100 pointer-coarse:h-11 ${chosen ? `${CURRENT} before:absolute before:inset-y-0 before:-left-[9px] before:w-0.5 before:bg-azure` : IDLE}`}
                                 >
                                     <span className="truncate">{section.label}</span>
                                     {section.to === "/$workspace/loop" && badge}
-                                </Link>
+                                </PlaceLink>
                             </li>
                         );
                     })}

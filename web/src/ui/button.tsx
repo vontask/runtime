@@ -20,6 +20,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     readonly icon?: IconName | undefined;
     readonly busy?: boolean;
     readonly small?: boolean;
+    /** Off where the button takes focus by itself, because its open tooltip would take the first Escape. */
+    readonly hinted?: boolean;
     readonly ref?: Ref<HTMLButtonElement>;
 }
 
@@ -30,7 +32,8 @@ export function buttonClass(tone: ButtonTone = "plain", small = false): string {
 }
 
 export function Button(props: ButtonProps): ReactElement {
-    const {tone = "plain", icon, busy = false, small = false, className, children, disabled, ...rest} = props;
+    const {tone = "plain", icon, busy = false, small = false, hinted = true, ...remaining} = props;
+    const {className, children, disabled, ...rest} = remaining;
 
     const label: string | undefined = rest["aria-label"];
 
@@ -48,7 +51,7 @@ export function Button(props: ButtonProps): ReactElement {
     );
 
     // An icon alone has to be explained. Its own provider keeps the button usable outside the shell, as in tests.
-    return children === undefined && label !== undefined
+    return hinted && children === undefined && label !== undefined
         ? <TooltipProvider delayDuration={500}><Tooltip content={label}>{button}</Tooltip></TooltipProvider>
         : button;
 }

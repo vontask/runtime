@@ -78,7 +78,9 @@ export function EnvironmentSwitch(): ReactElement | null {
                             className="flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-sm px-2 inset-ring inset-ring-line hover:bg-hover pointer-coarse:h-9"
                         >
                             <span className="sr-only">Environment: </span>
-                            <span className="truncate max-sm:max-w-20">{environment?.name ?? "All environments"}</span>
+                            <span className="truncate max-sm:max-w-24">
+                                {environment?.name ?? <>All<span className="max-sm:sr-only"> environments</span></>}
+                            </span>
                             <Icon name="down" size={12} className="text-ink-mute" />
                         </button>
                     )}

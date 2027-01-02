@@ -8,7 +8,6 @@ import {SafeModeBanner} from "@/features/extensions/safe-mode-banner";
 import {PreviewBar} from "@/features/extensions/theme/preview-bar";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
-import {useInteractionGuard} from "@/ui/interaction";
 import {Shortcut} from "@/ui/menu";
 import {Empty} from "@/ui/notice";
 import {CrumbSlot} from "@/ui/page";
@@ -109,7 +108,6 @@ export function Shell(): ReactElement {
     const applications: PanelState = usePanel("applications", {initial: 256, minimum: 192, maximum: 480});
     const sheet = useRef<HTMLElement>(null);
 
-    useInteractionGuard();
     useShortcuts({onSearch: () => setPaletteOpen(true), onSidebar: sidebar.toggle});
 
     useEffect(() => {

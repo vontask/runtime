@@ -134,7 +134,7 @@ test("chooses instances from the keyboard, announces how many, and returns focus
 test("returns focus to the menu button after a dialog opened from its menu", async ({page}) => {
     await visit(page, `${base}/agents/${uuid("syd-02")}`);
 
-    const trigger = page.getByRole("button", {name: "Agent actions"});
+    const trigger = page.getByRole("button", {name: "Machine actions"});
 
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
@@ -286,7 +286,7 @@ test.describe("with forced colours", () => {
 
     test("keeps borders around fields and dialogs", async ({page}) => {
         await visit(page, `${base}/agents/${uuid("syd-02")}`);
-        await page.getByRole("button", {name: "Agent actions"}).click();
+        await page.getByRole("button", {name: "Machine actions"}).click();
         await page.getByRole("menuitem", {name: "Rename"}).click();
 
         const dialog = page.getByRole("dialog");

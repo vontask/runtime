@@ -69,7 +69,7 @@ export function Dialog({open, title, summary, wide = false, children, onClose}: 
                             {summary !== undefined && <div className="mt-0.5 text-ink-soft">{summary}</div>}
                         </div>
                         <Primitive.Close asChild>
-                            <Button tone="quiet" icon="close" aria-label="Close" className="-mt-1 -mr-2" />
+                            <Button tone="quiet" icon="close" aria-label="Close" hinted={false} className="-mt-1 -mr-2" />
                         </Primitive.Close>
                     </header>
                     {children}
