@@ -5,6 +5,8 @@ COPY web/package.json web/pnpm-lock.yaml ./
 RUN npm install --global "$(node -p "require('./package.json').packageManager")" && pnpm install --frozen-lockfile
 COPY web/ ./
 COPY sdk/dashboard/src/protocol.ts /source/sdk/dashboard/src/protocol.ts
+# The build also checks the types of the tests, and one of them connects an earlier SDK.
+COPY sdk/dashboard/tests/fixtures/ /source/sdk/dashboard/tests/fixtures/
 RUN pnpm build
 
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS binary
