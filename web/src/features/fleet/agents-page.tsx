@@ -10,7 +10,7 @@ import {describeResources} from "@/features/configuration/workload-summary";
 import {Button} from "@/ui/button";
 import {DataTable, type Column} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
-import {Select} from "@/ui/field";
+import {Choice} from "@/ui/field";
 import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
@@ -28,6 +28,12 @@ import {ScopeLink} from "./scope-link";
 type Agent = Schema<"Agent">;
 type Room = Schema<"Capacity">["agents"][number];
 type StatusFilter = "all" | "attention" | "paused";
+
+const FILTERS = [
+    {value: "all", label: "All"},
+    {value: "attention", label: "Needs attention"},
+    {value: "paused", label: "No new instances"},
+] as const;
 
 function matches(agent: Agent, filter: StatusFilter): boolean {
     switch (filter) {
@@ -166,16 +172,7 @@ export function AgentsPage(): ReactElement {
                             value={search}
                             onChange={setSearch}
                         />
-                        <Select
-                            aria-label="Status"
-                            value={filter}
-                            className="max-w-48"
-                            onChange={event => setFilter(event.target.value as StatusFilter)}
-                        >
-                            <option value="all">Every status</option>
-                            <option value="attention">Needs attention</option>
-                            <option value="paused">No new instances</option>
-                        </Select>
+                        <Choice label="Status" value={filter} options={FILTERS} onChange={setFilter} />
                     </Toolbar>
                     {manageable && (
                         <SelectionBar count={chosen.length} noun="machine" onClear={() => setSelected(new Set())}>

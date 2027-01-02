@@ -1598,7 +1598,7 @@ const SCREENS: readonly Screen[] = [
         },
         act: async page => {
             await page.getByRole("button", {name: "Add a machine"}).click();
-            await page.getByRole("button", {name: "Create token"}).click();
+            await page.getByRole("button", {name: "Create setup token"}).click();
             await expect(page.getByText("Run this on the machine")).toBeVisible();
         },
     },
@@ -1659,7 +1659,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-delete-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByRole("row", {name: /Before migration/}).getByRole("button", {name: /^Actions for/}).click();
+            await page.getByRole("row", {name: /After plugin change/}).getByRole("button", {name: /^Actions for/}).click();
             await page.getByRole("menuitem", {name: "Delete"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
@@ -1668,7 +1668,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-policy-form",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByText("Policies").click();
+            await page.getByText("Policies", {exact: true}).click();
             await page.getByRole("button", {name: "New policy"}).click();
             await expect(page.getByLabel("Name", {exact: true}).last()).toBeVisible();
         },
@@ -1677,7 +1677,7 @@ const SCREENS: readonly Screen[] = [
         name: "backups-schedule-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByText("Policies").click();
+            await page.getByText("Policies", {exact: true}).click();
             await expect(page.getByText("0 3 * * *")).toBeVisible();
             await page.getByRole("button", {name: "Schedule"}).first().click();
             await expect(page.getByRole("dialog").getByLabel("Cron expression")).toHaveValue("0 3 * * *");

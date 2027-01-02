@@ -1,6 +1,6 @@
 import {useQuery} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
-import {Fragment, useState} from "react";
+import {Link, useNavigate, useParams} from "@tanstack/react-router";
+import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {listApplications, reachesIncluded, traceLineage, type ScopeNode} from "@/api/access";
@@ -22,8 +22,9 @@ import {MonitoringPanel} from "@/features/monitoring/monitoring-page";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
 import {Button, buttonClass} from "@/ui/button";
-import {Menu} from "@/ui/menu";
+import {Item, Menu} from "@/ui/menu";
 import {Empty, Failure} from "@/ui/notice";
+import {Crumbs, Page} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {ViewTabs} from "@/ui/view-tabs";
 
@@ -35,37 +36,28 @@ import {ScopeDialogs, ScopeItems, type ScopeAction} from "./scope-actions";
 import {pickView, type ScopeView} from "./scope-view";
 
 const TABS: readonly {readonly view: ScopeView; readonly label: string}[] = [
-    {view: "state", label: "Running"},
+    {view: "state", label: "Overview"},
     {view: "instances", label: "Instances"},
     {view: "monitoring", label: "Monitoring"},
     {view: "configuration", label: "Configuration"},
     {view: "releases", label: "Releases"},
-    {view: "loop", label: "Loop"},
+    {view: "loop", label: "Live changes"},
     {view: "policies", label: "Policies"},
     {view: "activity", label: "Activity"},
 ];
 
-function ScopeTrail({node}: {readonly node: ScopeNode}): ReactElement {
-    const {slug, name} = useWorkspace();
-    const ancestors: readonly ScopeNode[] = traceLineage(node).slice(0, -1);
-
-    return (
-        <nav aria-label="Path" className="flex flex-wrap items-center">
-            {ancestors.map(({scope}) => (
-                <Fragment key={scope.id}>
-                    <Link
-                        to="/$workspace/scopes/$scopeId/$view"
-                        params={{workspace: slug, scopeId: scope.id, view: "state"}}
-                        search={previous => ({env: previous.env})}
-                        className="rounded-xs hover:text-ink hover:underline"
-                    >
-                        {scope.kind === "root" ? name : scope.name}
-                    </Link>
-                    <span aria-hidden="true" className="mx-1.5">/</span>
-                </Fragment>
-            ))}
-        </nav>
-    );
+/** The ancestors of a scope, for the breadcrumbs in the top bar. */
+function listCrumbs(node: ScopeNode, slug: string, workspaceName: string): readonly ReactElement[] {
+    return traceLineage(node).slice(0, -1).map(({scope}) => (
+        <Link
+            to="/$workspace/scopes/$scopeId/$view"
+            params={{workspace: slug, scopeId: scope.id, view: "state"}}
+            search={previous => ({env: previous.env})}
+            className="rounded-xs hover:text-ink"
+        >
+            {scope.kind === "root" ? workspaceName : scope.name}
+        </Link>
+    ));
 }
 
 /** Counts what is in a group. Only a group that reaches something included has more than one kind to tell apart. */
@@ -115,6 +107,7 @@ export function ScopePage(): ReactElement {
     const {applicationName} = useBranding();
     const [deploying, setDeployOpen] = useState(false);
     const [intent, setScopeIntent] = useState<ScopeAction>();
+    const navigate = useNavigate();
     const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
     const node: ScopeNode | undefined = findScope(scopeId);
     const watched: boolean = useConcerned({node, environmentId: environment?.id});
@@ -124,7 +117,7 @@ export function ScopePage(): ReactElement {
         const restorable: boolean = former.deletedAt === undefined;
 
         return (
-            <div className="px-4 pt-4 sm:px-8">
+            <Page title={former.name}>
                 <Empty
                     title={`${former.name} is ${restorable ? "archived" : "deleted"}`}
                     action={restorable && (
@@ -137,21 +130,20 @@ export function ScopePage(): ReactElement {
                         </Link>
                     )}
                 >
-                    Its revisions, releases, and audit records remain. It was at{" "}
-                    <code className="font-mono text-code">{former.path}</code>.
+                    Its revisions, releases, and audit records remain. It was at {former.path}.
                 </Empty>
-            </div>
+            </Page>
         );
     }
 
     if (node === undefined) {
         return (
-            <div className="px-4 pt-4 sm:px-8">
+            <Page title="Not found">
                 <Failure
-                    error={new ApiError("not_found", "The scope was not found.", 404)}
+                    error={new ApiError("not_found", "This application or group was not found.", 404)}
                     subject="this application or group"
                 />
-            </div>
+            </Page>
         );
     }
 
@@ -166,11 +158,14 @@ export function ScopePage(): ReactElement {
 
     const listed: boolean = view === "instances" || (scope.kind === "group" && reachesIncluded(node));
 
+    // Few scopes hold a policy, so its page is reached from the menu and has a tab only while it is open.
     const tabs = TABS.filter(tab => (tab.view !== "releases" || application)
         && (tab.view !== "instances" || listed)
         && (tab.view !== "loop" || watched || view === "loop")
-        && (tab.view !== "policies" || governed)
+        && (tab.view !== "policies" || view === "policies")
         && (tab.view !== "activity" || (scope.kind !== "root" && can("audit.read", {scopeId}))));
+
+    const manageable: boolean = scope.kind !== "root" && (can("scope.manage", {scopeId}) || holds("group.manage"));
 
     const deployable: boolean = application
         && environment !== undefined
@@ -179,20 +174,31 @@ export function ScopePage(): ReactElement {
     return (
         <div className="pb-24">
             <title>{`${title} · ${applicationName}`}</title>
-            <header className="px-4 pt-5 sm:px-8 sm:pt-6">
-                <div className="flex min-h-5.5 flex-wrap items-center gap-x-4 text-ink-mute">
-                    {node.parent === undefined ? "Workspace" : <ScopeTrail node={node} />}
+            <header className="px-4 pt-4 sm:px-6">
+                <Crumbs title={title} crumbs={listCrumbs(node, slug, name)} />
+                <div className="flex flex-wrap items-center gap-x-4 text-ink-mute empty:hidden">
                     <AlsoLine node={node} />
                 </div>
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                     <div className="min-w-0">
-                        <h1 className="text-name font-semibold tracking-[-0.02em] break-words">{title}</h1>
+                        <h1 className="text-name font-semibold tracking-[-0.01em] break-words">{title}</h1>
                         {!application && <GroupSummary node={node} />}
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
-                        {scope.kind !== "root" && (can("scope.manage", {scopeId}) || holds("group.manage")) && (
+                        {(governed || manageable) && (
                             <Menu trigger={<Button icon="more" aria-label={`More for ${title}`} />}>
-                                <ScopeItems node={node} onIntend={setScopeIntent} />
+                                {manageable && <ScopeItems node={node} onIntend={setScopeIntent} />}
+                                {governed && (
+                                    <Item
+                                        onSelect={() => void navigate({
+                                            to: "/$workspace/scopes/$scopeId/$view",
+                                            params: {workspace: slug, scopeId, view: "policies"},
+                                            search: previous => ({env: previous.env}),
+                                        })}
+                                    >
+                                        Policies
+                                    </Item>
+                                )}
                             </Menu>
                         )}
                         {!application && can("scope.manage", {scopeId}) && (
@@ -219,7 +225,7 @@ export function ScopePage(): ReactElement {
                     label={`${title} pages`}
                     tabs={tabs.map(tab => ({
                         key: tab.view,
-                        label: tab.view === "state" && !application ? "Contents" : tab.label,
+                        label: tab.label,
                         selected: tab.view === view,
                         link: {
                             to: "/$workspace/scopes/$scopeId/$view",
@@ -230,17 +236,17 @@ export function ScopePage(): ReactElement {
             </header>
             {view === "configuration" && <ConfigurationView key={scopeId} node={node} />}
             {view === "state" && (
-                <div className="px-4 pt-6 sm:px-8">
+                <div className="px-4 pt-4 sm:px-6">
                     {application
                         ? <ApplicationState key={scopeId} node={node} />
                         : <GroupState key={scopeId} node={node} />}
                 </div>
             )}
-            {view === "instances" && <div className="px-4 pt-6 sm:px-8"><InstanceList key={scopeId} node={node} /></div>}
-            {view === "monitoring" && <div className="px-4 pt-6 sm:px-8"><MonitoringPanel key={scopeId} scopeId={scopeId} /></div>}
-            {view === "releases" && <div className="px-4 pt-6 sm:px-8"><ReleasesView key={scopeId} node={node} /></div>}
+            {view === "instances" && <div className="px-4 pt-4 sm:px-6"><InstanceList key={scopeId} node={node} /></div>}
+            {view === "monitoring" && <div className="px-4 pt-4 sm:px-6"><MonitoringPanel key={scopeId} scopeId={scopeId} /></div>}
+            {view === "releases" && <div className="px-4 pt-4 sm:px-6"><ReleasesView key={scopeId} node={node} /></div>}
             {view === "loop" && (
-                <div className="px-4 pt-6 sm:px-8">
+                <div className="px-4 pt-4 sm:px-6">
                     <LoopView
                         key={scopeId}
                         place={locateScope(scopeId, {findScope, environment})}
@@ -248,9 +254,9 @@ export function ScopePage(): ReactElement {
                     />
                 </div>
             )}
-            {view === "policies" && <div className="px-4 pt-6 sm:px-8"><PolicyView key={scopeId} node={node} /></div>}
+            {view === "policies" && <div className="px-4 pt-4 sm:px-6"><PolicyView key={scopeId} node={node} /></div>}
             {view === "activity" && (
-                <div className="px-4 pt-6 sm:px-8">
+                <div className="px-4 pt-4 sm:px-6">
                     <ScopeActivity key={scopeId} node={node} />
                 </div>
             )}

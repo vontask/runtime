@@ -9,9 +9,11 @@ import {useWorkspace} from "@/app/workspace";
 import {FleetTable} from "@/features/fleet/fleet-table";
 import {MemberList} from "@/features/groups/member-list";
 import {Button} from "@/ui/button";
+import {ContextMenu} from "@/ui/menu";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 
+import {ScopeDialogs, ScopeItems, type ScopeAction} from "./scope-actions";
 import {ScopeDialog, type ScopeIntent} from "./scope-dialog";
 
 /** What a group contains. The two kinds of member get a part each once there is something to tell apart. */
@@ -45,6 +47,7 @@ function HomeState({node}: {readonly node: ScopeNode}): ReactElement {
     const {id, slug, name, can} = useWorkspace();
     const {scope, children} = node;
     const [intent, setScopeIntent] = useState<ScopeIntent>();
+    const [action, setAction] = useState<ScopeAction>();
     const targets = useQuery({...targetsQuery(id), enabled: listApplications(node).length > 0});
 
     if (children.length === 0) {
@@ -80,19 +83,27 @@ function HomeState({node}: {readonly node: ScopeNode}): ReactElement {
     }
 
     return (
-        <FleetTable
-            nodes={children}
-            targets={targets.data ?? []}
-            renderName={({scope: child}) => (
-                <Link
-                    to="/$workspace/scopes/$scopeId/$view"
-                    params={{workspace: slug, scopeId: child.id, view: "state"}}
-                    search={previous => ({env: previous.env})}
-                    className="font-medium decoration-edge underline-offset-3 hover:underline"
-                >
-                    {child.name}
-                </Link>
+        <>
+            <FleetTable
+                nodes={children}
+                targets={targets.data ?? []}
+                renderName={member => (
+                    <ContextMenu items={<ScopeItems node={member} onIntend={setAction} />}>
+                        <Link
+                            to="/$workspace/scopes/$scopeId/$view"
+                            params={{workspace: slug, scopeId: member.scope.id, view: "state"}}
+                            search={previous => ({env: previous.env})}
+                            data-resource
+                            className="font-medium decoration-edge underline-offset-3 hover:underline"
+                        >
+                            {member.scope.name}
+                        </Link>
+                    </ContextMenu>
+                )}
+            />
+            {action !== undefined && (
+                <ScopeDialogs action={action} onIntend={setAction} onClose={() => setAction(undefined)} />
             )}
-        />
+        </>
     );
 }
