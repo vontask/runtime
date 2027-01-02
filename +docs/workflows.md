@@ -176,8 +176,9 @@ The OpenAPI document defines workflows, runs, schedules, next-run previews, canc
 `runtime workflow list|get|create|update|delete`, `runtime workflow run list|get|start|cancel|retry`, and
 `runtime workflow schedule list|create|get|update|delete|next`. Definition creation and update read a JSON or YAML
 definition with `-f`. The dashboard has a Workflows area and pages for a definition, its schedules, and a run with
-targets, steps, and per-instance results. It can create definitions and schedules, start runs manually, preview next
-runs, cancel and retry.
+targets, steps, and per-instance results. It can create, edit, and delete definitions and schedules, start runs
+manually, preview next runs, cancel, and retry. It describes common schedules in words and always shows their cron
+expression as well.
 
 ## Designing a capability
 
