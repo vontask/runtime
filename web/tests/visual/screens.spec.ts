@@ -131,7 +131,7 @@ const EXAMINED: Overrides = {
 };
 
 async function openHeld(page: Page): Promise<void> {
-    await page.getByRole("button", {name: "claims.jar"}).click();
+    await page.getByRole("button", {name: "claims.jar", exact: true}).click();
     await expect(page.getByRole("dialog").getByText("Holds credentials")).toBeVisible();
 }
 
@@ -1706,7 +1706,7 @@ const SCREENS: readonly Screen[] = [
         name: "asset",
         path: `${base}/assets`,
         act: async page => {
-            await page.getByRole("button", {name: "claims.jar"}).click();
+            await page.getByRole("button", {name: "claims.jar", exact: true}).click();
             await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
         },
     },
@@ -1723,7 +1723,7 @@ const SCREENS: readonly Screen[] = [
             ]},
         },
         act: async page => {
-            await page.getByRole("button", {name: "claims.jar"}).click();
+            await page.getByRole("button", {name: "claims.jar", exact: true}).click();
             await expect(page.getByRole("dialog").getByText("Failed verification")).toBeVisible();
         },
     },

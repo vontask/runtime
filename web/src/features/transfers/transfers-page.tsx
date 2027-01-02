@@ -99,7 +99,7 @@ export function TransfersPage(): ReactElement {
                 </>
             ),
         },
-        {key: "controls", label: "Actions", render: transfer => <TransferControls transfer={transfer} />},
+        {key: "controls", label: "", render: transfer => <TransferControls transfer={transfer} />},
     ];
 
     return (

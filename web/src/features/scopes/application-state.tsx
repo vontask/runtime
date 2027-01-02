@@ -85,7 +85,7 @@ function Comparison({node, targets}: ComparisonProps): ReactElement {
 
     return (
         <>
-            <Ledger label="Environments" columns={["Environment", "Instances", "Release", "Runs on"]}>
+            <Ledger label="Environments" columns={["Environment", "Instances", "Release", "Runs with"]}>
                 {environments.map(environment => {
                     const target: Target | undefined = targets.find(item => item.environmentId === environment.id);
 
@@ -114,7 +114,7 @@ function Comparison({node, targets}: ComparisonProps): ReactElement {
                             <Cell label="Release">
                                 {target !== undefined && <ReleaseName releaseId={target.activeReleaseId} />}
                             </Cell>
-                            <Cell label="Runs on">{target !== undefined && <PlacementRule target={target} />}</Cell>
+                            <Cell label="Runs with">{target !== undefined && <PlacementRule target={target} />}</Cell>
                         </tr>
                     );
                 })}
@@ -139,7 +139,7 @@ export function PlacementRule({target}: {readonly target: Target}): ReactElement
             <span className="font-mono text-code">{target.provider}</span>
             {labels.length > 0 && (
                 <span className="text-ink-soft">
-                    {" "}agents with{" "}
+                    {" "}on machines with{" "}
                     <span className="font-mono text-code">
                         {labels.map(([key, value]) => `${key}=${value}`).join(", ")}
                     </span>
@@ -198,7 +198,7 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                         <Button tone="primary" onClick={() => setEditorOpen(true)}>Set up {environment.name}</Button>
                     )}
                 >
-                    Choose how many instances to run and which agents may run them.
+                    Choose how many instances to run and which machines may run them.
                 </Empty>
                 {dialog}
             </>
@@ -221,7 +221,7 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
 
     return (
         <>
-            <dl className="-mt-6">
+            <dl className="-mt-4">
                 <StateRow
                     label="Instances"
                     wanted={target.replicas}
@@ -241,7 +241,7 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                     moving={moving}
                 />
                 <div className="flex min-h-11 flex-wrap items-center gap-x-4 border-b border-rule py-1.5">
-                    <dt className="w-24 text-ink-mute">Runs on</dt>
+                    <dt className="w-24 text-ink-mute">Runs with</dt>
                     <dd className="flex min-w-0 flex-1 items-center justify-between gap-3">
                         <PlacementRule target={target} />
                         {adjustable && (
@@ -261,7 +261,7 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                     hidden={["application", "environment"]}
                     empty={target.replicas === 0
                         ? "None yet. Raise the instance count to run this application."
-                        : "An instance appears once an agent has capacity for it."}
+                        : "An instance appears once a machine has room for it."}
                 />
             </Section>
             <LoopSummary node={node} environmentId={environment.id} live={target.live} />

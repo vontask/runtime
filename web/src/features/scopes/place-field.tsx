@@ -37,14 +37,14 @@ export function PlaceField({value, permission, hint, onChange}: PlaceProps): Rea
 
     return (
         <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Scope" hint={hint}>
+            <Field label="Lives in" hint={hint}>
                 {links => (
                     <Select
                         {...links}
                         value={scopeId}
                         onChange={event => onChange({scopeId: event.target.value, environmentId: undefined})}
                     >
-                        <option value="" disabled>Choose a scope</option>
+                        <option value="" disabled>Choose a place</option>
                         {scopes.map(node => (
                             <option key={node.scope.id} value={node.scope.id}>{describePath(node, name)}</option>
                         ))}

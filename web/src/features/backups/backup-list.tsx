@@ -124,7 +124,7 @@ function describeColumns(
         },
         {
             key: "restore",
-            label: "Restore",
+            label: "",
             render: backup => backup.state === "available" && (
                 <Button small onClick={() => onRestore(backup)}>Restore</Button>
             ),

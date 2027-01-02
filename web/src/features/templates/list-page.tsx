@@ -112,7 +112,7 @@ export function ListPage(): ReactElement {
                                     },
                                     {
                                         key: "create",
-                                        label: "Create",
+                                        label: "",
                                         render: template => <CreateLink template={template} />,
                                     },
                                 ]}

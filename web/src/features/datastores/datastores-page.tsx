@@ -64,7 +64,7 @@ function describeColumns(onOpen: (datastore: Datastore) => void): readonly Colum
                 <span className="font-mono text-code break-all">{describeEndpoint(datastore.endpoint)}</span>
             ),
         },
-        {key: "owner", label: "Lives in", sort: datastore => datastore.ownerName, render: ({ownerName}) => ownerName},
+        {key: "owner", label: "Owner", sort: datastore => datastore.ownerName, render: ({ownerName}) => ownerName},
         {
             key: "added",
             label: "Added",
@@ -126,7 +126,7 @@ export function DatastoresPage(): ReactElement {
                     <Toolbar label="Find databases">
                         <SearchField
                             label="Search databases"
-                            placeholder="Name, place, or address"
+                            placeholder="Name, owner, or address"
                             value={search}
                             onChange={setSearch}
                         />

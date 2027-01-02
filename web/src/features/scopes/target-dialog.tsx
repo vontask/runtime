@@ -101,7 +101,7 @@ export function TargetDialog({node, environment, target, onClose}: DialogProps):
                 {removed > 0 && (
                     <Callout tone="warning">
                         {removed === 1 ? "1 instance" : `${removed} instances`} will stop and be removed. Their files
-                        move to the agent&apos;s retention directory.
+                        move to the machine&apos;s retention directory.
                     </Callout>
                 )}
                 <Field
@@ -124,8 +124,8 @@ export function TargetDialog({node, environment, target, onClose}: DialogProps):
                 </Field>
                 <datalist id="target-providers">{providers.map(name => <option key={name} value={name} />)}</datalist>
                 <Field
-                    label="Agent labels"
-                    hint="Only agents with every label are used. Leave empty to allow any agent."
+                    label="Machine labels"
+                    hint="Only machines with every label are used. Leave empty to allow any machine."
                     error={labels === undefined ? "Write each label as key=value on its own line." : undefined}
                 >
                     {links => (
