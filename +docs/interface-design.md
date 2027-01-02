@@ -47,8 +47,8 @@ Follow these steps in order. A smaller change skips only the steps that it can't
 5. **Design every state.** Cover all [page states](#page-states), both themes, and the width of a phone. Try the longest
    realistic names, and dozens of instances instead of three.
 6. **Add it to the visual suite.** Put the data in the fixtures in `web/tests/visual`, and an entry for the page and
-   each important state in `screens.spec.ts` or one of the `*-screens.ts` files. Put the label `visual` on the pull request,
-   as [development-workflow.md](development-workflow.md#targeted-verification) describes. Open the images of the changed
+   each important state in `screens.spec.ts` or one of the `*-screens.ts` files. Put the label `visual` on the pull
+   request, as [development-workflow.md](development-workflow.md#targeted-verification) describes. Open the images of the changed
    screens in all four combinations of desktop, phone, light, and dark. A passing suite doesn't show that a page looks
    right, because nothing compares the images.
 7. **Review it as a first-time operator.** Use only what is on the screen to answer these questions. Correct the page if
