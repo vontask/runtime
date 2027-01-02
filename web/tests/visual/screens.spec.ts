@@ -1596,7 +1596,7 @@ const SCREENS: readonly Screen[] = [
             },
         },
         act: async page => {
-            await page.getByRole("button", {name: "Enrol an agent"}).click();
+            await page.getByRole("button", {name: "Add a machine"}).click();
             await page.getByRole("button", {name: "Create token"}).click();
             await expect(page.getByText("Run this on the machine")).toBeVisible();
         },
