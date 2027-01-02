@@ -64,7 +64,10 @@ export function Breadcrumbs({segment, compact, slot}: TrailProps): ReactElement 
                     {grouped && (
                         <>
                             <span className="contents max-sm:hidden"><Slash /></span>
-                            <SectionCrumb to={place.section.to} label={place.section.label} />
+                            {/* A narrow window has room for the name of the page alone. */}
+                            <span className="flex min-w-0 max-sm:in-[:has(>*>[aria-current=page])]:hidden">
+                                <SectionCrumb to={place.section.to} label={place.section.label} />
+                            </span>
                             {siblings.length > 1 && (
                                 <span className={compact ? "" : "md:hidden"}>
                                     <Menu

@@ -139,6 +139,10 @@ test("returns focus to the menu button after a dialog opened from its menu", asy
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
 
+    await expect(page.getByRole("menuitem").first()).toBeFocused();
+
+    await page.keyboard.press("ArrowDown");
+
     await expect(page.getByRole("menuitem", {name: "Rename"})).toBeFocused();
 
     await expectOutline(page);
