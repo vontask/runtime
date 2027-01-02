@@ -490,6 +490,7 @@
                 height: auto;
                 padding: 0;
                 border: 0;
+                background: none;
             }
 
             th.select-cell::after {
@@ -542,7 +543,7 @@
 
             /* A label without a value says nothing in a stacked row. */
             td:empty,
-            td[data-label]:empty {
+            td[data-label]:has(> div:only-child:empty) {
                 display: none;
             }
 
