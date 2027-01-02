@@ -20,7 +20,6 @@ import {ViewTabs} from "@/ui/view-tabs";
 import {DefinitionView} from "./definition-view";
 import {FindingList} from "./finding-list";
 import {useParents} from "./scope-field";
-import {useCrumbs} from "./template-crumbs";
 import {TemplateMenu} from "./template-menu";
 import {UpgradeDialog, type UpgradePlace} from "./upgrade-dialog";
 
@@ -57,13 +56,12 @@ function TemplateContent({template}: ViewProps): ReactElement {
     const {view: segment} = useParams({strict: false});
     const {name, description, scopeId, archivedAt, id: templateId} = template;
     const view: TemplateView = VIEWS.find(([key]) => key === segment)?.[0] ?? "definition";
-    const crumbs: readonly ReactElement[] = useCrumbs(undefined);
     const usable: boolean = useParents(scopeId).length > 0 && archivedAt === undefined;
 
     return (
         <Page
             title={name}
-            crumbs={crumbs}
+            crumbs={[]}
             summary={(
                 <>
                     {description !== "" && <p className="break-words whitespace-pre-line">{description}</p>}
@@ -128,7 +126,7 @@ function VersionView({template: {id: templateId, latestVersion}}: ViewProps): Re
         return <Pending rows={6} label="Loading the version" />;
     }
 
-    const {definition = {}, report = [], note = "", origin, author, createdAt, digest} = data;
+    const {definition = {}, report = [], note = "", origin, author, createdAt} = data;
     const altered: boolean = report.some(({outcome}) => outcome !== "converted");
 
     return (
@@ -139,7 +137,6 @@ function VersionView({template: {id: templateId, latestVersion}}: ViewProps): Re
                     <Moment at={createdAt} /> by {author.name}
                     {origin !== undefined && `, imported from an Egg (${origin})`}
                 </span>
-                <Digest value={digest} />
                 {version < latestVersion && (
                     <Link
                         to="/$workspace/templates/$templateId/$view"

@@ -6,6 +6,7 @@ import {api, settle, type Schema} from "@/api/client";
 import {restoresQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
+import {explainCode} from "./backup-codes";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Textarea} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
@@ -74,7 +75,7 @@ export function RestoreSection({names, onError}: SectionProps): ReactElement {
                                 <Cell label="State">
                                     <span className="font-medium">{restore.state}</span>
                                     {restore.code !== undefined && (
-                                        <span className="block text-note text-ink-mute">{restore.code}</span>
+                                        <span className="block text-note text-ink-mute">{explainCode(restore.code)}</span>
                                     )}
                                 </Cell>
                                 <Cell label="Replaced data"><KeptData restore={restore} /></Cell>

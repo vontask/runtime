@@ -5,7 +5,6 @@ import type {ReactElement} from "react";
 import type {Schema} from "@/api/client";
 import {backupSummaryQuery, instancesQuery, restoresQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import {formatBytes} from "@/features/configuration/layers";
 import {Button} from "@/ui/button";
 import {Choice} from "@/ui/field";
 import {Failure, Refusal} from "@/ui/notice";
@@ -20,15 +19,15 @@ import {RestoreSection} from "./restore-section";
 
 type View = "backups" | "restores" | "policies" | "batches";
 
-function describeSummary(totals: Schema<"BackupSummary">): readonly string[] {
-    return [
-        `${totals.covered} of ${totals.instances} instances have a backup`,
-        `${totals.available} available`,
-        ...(totals.inProgress > 0 ? [`${totals.inProgress} in progress`] : []),
-        ...(totals.failed > 0 ? [`${totals.failed} failed`] : []),
-        `${totals.protected} protected`,
-        `${formatBytes(totals.storageBytes)} stored`,
-    ];
+function describeSummary({covered, instances, inProgress, failed}: Schema<"BackupSummary">): string {
+    const coverage: string = `${covered} of ${instances} instances have a backup`;
+    const running: string = inProgress > 0 ? `, ${inProgress} in progress` : "";
+
+    if (failed === 0) {
+        return `${coverage}${running}.`;
+    }
+
+    return `${coverage}${running}, and ${failed} ${failed === 1 ? "backup" : "backups"} failed.`;
 }
 
 export function BackupsPage(): ReactElement {
@@ -56,7 +55,7 @@ export function BackupsPage(): ReactElement {
         <Page
             fill={view === "backups"}
             title="Backups"
-            summary={summary.data !== undefined && describeSummary(summary.data).join(" · ")}
+            summary={summary.data !== undefined && describeSummary(summary.data)}
             actions={(
                 <>
                     {view === "backups" && creatable && (

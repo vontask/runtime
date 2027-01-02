@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {Link, useNavigate, useParams} from "@tanstack/react-router";
+import {useNavigate, useParams} from "@tanstack/react-router";
 import type {ReactElement, ReactNode} from "react";
 
 import {ApiError, type Schema} from "@/api/client";
@@ -32,15 +32,9 @@ export function AgentPage(): ReactElement {
         search: previous => ({env: previous.env}),
     }));
 
-    const crumbs: readonly ReactElement[] = [
-        <Link to="/$workspace/agents" params={{workspace: slug}} search={previous => ({env: previous.env})}>
-            Machines
-        </Link>,
-    ];
-
     if (agent === undefined) {
         return (
-            <Page title="Machine" crumbs={crumbs}>
+            <Page title="Machine" crumbs={[]}>
                 {error !== null && <Failure error={error} subject="this machine" retry={refetch} />}
                 {error === null && data === undefined && <Pending />}
                 {data !== undefined && (
@@ -56,7 +50,7 @@ export function AgentPage(): ReactElement {
     return (
         <Page
             title={agent.name}
-            crumbs={crumbs}
+            crumbs={[]}
             summary={(
                 <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <Status tone={tone}>{label}</Status>

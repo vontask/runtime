@@ -9,7 +9,7 @@ import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
 import {Digest} from "@/ui/copy";
 import {DataTable, type Column} from "@/ui/data-table";
-import {Choice} from "@/ui/field";
+import {Select} from "@/ui/field";
 import {More} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
@@ -76,15 +76,28 @@ export function TransfersPage(): ReactElement {
             sort: nameTransfer,
             render: transfer => (
                 <>
-                    <span className="font-medium break-all">{nameTransfer(transfer)}</span>
+                    <span className="block max-w-72 truncate font-medium" title={nameTransfer(transfer)}>
+                        {nameTransfer(transfer)}
+                    </span>
                     {transfer.digest !== undefined && (
                         <span className="block"><Digest value={transfer.digest} /></span>
                     )}
                 </>
             ),
         },
-        {key: "from", label: "From", above: "lg", render: ({source}) => <TransferPlace end={source} names={names} />},
-        {key: "to", label: "To", render: ({target}) => <TransferPlace end={target} names={names} />},
+        {
+            key: "route",
+            label: "From and to",
+            render: ({source, target}) => (
+                <>
+                    <TransferPlace end={source} names={names} />
+                    <span className="block">
+                        <span className="text-ink-mute">to </span>
+                        <TransferPlace end={target} names={names} />
+                    </span>
+                </>
+            ),
+        },
         {key: "state", label: "State", render: transfer => <TransferStatus transfer={transfer} />},
         {key: "progress", label: "Progress", render: transfer => <TransferProgress transfer={transfer} />},
         {
@@ -93,10 +106,9 @@ export function TransfersPage(): ReactElement {
             above: "xl",
             sort: transfer => transfer.createdAt,
             render: transfer => (
-                <>
+                <span className="whitespace-nowrap" title={`Started by ${transfer.author.name}`}>
                     <Moment at={transfer.createdAt} />
-                    <span className="block text-note text-ink-mute">{transfer.author.name}</span>
-                </>
+                </span>
             ),
         },
         {key: "controls", label: "", render: transfer => <TransferControls transfer={transfer} />},
@@ -114,7 +126,14 @@ export function TransfersPage(): ReactElement {
                     value={search}
                     onChange={setSearch}
                 />
-                <Choice label="State" value={filter} options={FILTERS} onChange={setStateFilter} />
+                <Select
+                    aria-label="State"
+                    value={filter}
+                    className="max-w-48"
+                    onChange={event => setStateFilter(event.target.value as Filter)}
+                >
+                    {FILTERS.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
+                </Select>
             </Toolbar>
             {error !== null && items === undefined && <Failure error={error} subject="transfers" retry={refetch} />}
             {items === undefined && error === null && <Pending />}
@@ -175,7 +194,8 @@ function TransferPlace({end, names}: PlaceProps): ReactElement {
                             ...(previous.env === undefined ? {} : {env: previous.env}),
                             ...(volume === undefined ? {} : {volume}),
                         })}
-                        className="break-all underline decoration-edge underline-offset-3 hover:decoration-ink"
+                        title={name}
+                        className="break-words underline decoration-edge underline-offset-3 hover:decoration-ink"
                     >
                         {name}
                     </Link>

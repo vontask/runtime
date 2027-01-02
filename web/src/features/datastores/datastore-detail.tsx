@@ -15,6 +15,7 @@ import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
 import {bindingsQuery, operationsQuery, outputsQuery, type Datastore, type DatastoreOutput} from "./datastore-queries";
+import {nameEngine} from "./engine-name";
 import {BindDialog, OperateDialog, OutputDialog, RotateDialog} from "./output-dialogs";
 
 type DetailIntent =
@@ -59,7 +60,11 @@ export function DatastoreDetail(
     });
 
     return (
-        <DetailPane title={datastore.name} summary={`${datastore.engine} · ${datastore.driver}`} onClose={onClose}>
+        <DetailPane
+            title={datastore.name}
+            summary={`${nameEngine(datastore.engine)} · ${datastore.driver}`}
+            onClose={onClose}
+        >
             <p className="text-ink-soft">
                 Owned by {datastore.ownerName}. Endpoint{" "}
                 <span className="font-mono text-code">

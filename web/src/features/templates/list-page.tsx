@@ -9,7 +9,7 @@ import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {Button, buttonClass} from "@/ui/button";
 import {DataTable} from "@/ui/data-table";
-import {Checkbox} from "@/ui/field";
+import {Choice} from "@/ui/field";
 import {Icon} from "@/ui/icon";
 import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
@@ -21,6 +21,8 @@ import {useParents} from "./scope-field";
 
 type Template = Schema<"Template">;
 
+const SHOWN = [{value: "active", label: "Active"}, {value: "archived", label: "With archived"}] as const;
+
 export function ListPage(): ReactElement {
     const {id, slug, holds} = useWorkspace();
     const [archived, setArchivedShown] = useState(false);
@@ -29,6 +31,13 @@ export function ListPage(): ReactElement {
     const [search, setSearch] = useState("");
     const navigate = useNavigate();
     const needle: string = search.trim().toLowerCase();
+
+    function open(
+        to: "/$workspace/templates/$templateId" | "/$workspace/templates/$templateId/apply",
+        templateId: string,
+    ): void {
+        void navigate({to, params: {workspace: slug, templateId}, search: previous => ({env: previous.env})});
+    }
 
     const shown: readonly Template[] = templates.filter(({name, description}) => [name, description]
         .some(text => text.toLowerCase().includes(needle)));
@@ -39,7 +48,7 @@ export function ListPage(): ReactElement {
                 to="/$workspace/templates/new"
                 params={{workspace: slug}}
                 search={previous => ({env: previous.env})}
-                className={buttonClass()}
+                className={buttonClass("primary")}
             >
                 New template
             </Link>
@@ -47,7 +56,7 @@ export function ListPage(): ReactElement {
                 to="/$workspace/templates/import"
                 params={{workspace: slug}}
                 search={previous => ({env: previous.env})}
-                className={buttonClass("primary")}
+                className={buttonClass()}
             >
                 <Icon name="download" />
                 Import an Egg
@@ -62,16 +71,22 @@ export function ListPage(): ReactElement {
         >
             {error !== null && data === undefined && <Failure error={error} subject="templates" retry={refetch} />}
             {data === undefined && error === null && <Pending />}
-            {data !== undefined && templates.length === 0 && (
+            {data !== undefined && templates.length === 0 && !archived && (
                 <Empty title="No templates" action={actions}>
                     Bring an Egg from Pterodactyl or Pelican, or write a template yourself. You can then create any
                     number of applications from it.
                 </Empty>
             )}
-            {templates.length > 0 && (
+            {data !== undefined && (templates.length > 0 || archived) && (
                 <>
                     <Toolbar label="Find templates">
                         <SearchField label="Search templates" placeholder="Name" value={search} onChange={setSearch} />
+                        <Choice
+                            label="Show"
+                            value={archived ? "archived" : "active"}
+                            options={SHOWN}
+                            onChange={value => setArchivedShown(value === "archived")}
+                        />
                     </Toolbar>
                     {shown.length === 0
                         ? (
@@ -110,35 +125,30 @@ export function ListPage(): ReactElement {
                                         sort: template => template.updatedAt,
                                         render: template => <Moment at={template.updatedAt} />,
                                     },
-                                    {
-                                        key: "create",
-                                        label: "",
-                                        render: template => <CreateLink template={template} />,
-                                    },
                                 ]}
                                 identify={template => template.id}
                                 describe={template => template.name}
                                 order="name"
                                 menu={template => (
-                                    <Item
-                                        icon="right"
-                                        onSelect={() => void navigate({
-                                            to: "/$workspace/templates/$templateId",
-                                            params: {workspace: slug, templateId: template.id},
-                                            search: previous => ({env: previous.env}),
-                                        })}
-                                    >
-                                        Open
-                                    </Item>
+                                    <>
+                                        <Item
+                                            icon="right"
+                                            onSelect={() => open("/$workspace/templates/$templateId", template.id)}
+                                        >
+                                            Open
+                                        </Item>
+                                        <CreateItem
+                                            template={template}
+                                            onSelect={() => open(
+                                                "/$workspace/templates/$templateId/apply",
+                                                template.id,
+                                            )}
+                                        />
+                                    </>
                                 )}
                             />
                         )}
                 </>
-            )}
-            {data !== undefined && (
-                <div className="mt-4">
-                    <Checkbox label="Show archived templates" checked={archived} onChange={setArchivedShown} />
-                </div>
             )}
         </Page>
     );
@@ -167,20 +177,13 @@ function TemplateName({template}: {readonly template: Template}): ReactElement {
     );
 }
 
-function CreateLink({template}: {readonly template: Template}): ReactElement | false {
-    const {slug} = useWorkspace();
-    const {id: templateId, name, scopeId, archivedAt} = template;
+interface CreateProps {
+    readonly template: Template;
+    readonly onSelect: () => void;
+}
+
+function CreateItem({template: {scopeId, archivedAt}, onSelect}: CreateProps): ReactElement | false {
     const usable: boolean = useParents(scopeId).length > 0 && archivedAt === undefined;
 
-    return usable && (
-        <Link
-            to="/$workspace/templates/$templateId/apply"
-            params={{workspace: slug, templateId}}
-            search={previous => ({env: previous.env})}
-            aria-label={`Create application from ${name}`}
-            className={buttonClass("quiet", true)}
-        >
-            Create application
-        </Link>
-    );
+    return usable && <Item icon="add" onSelect={onSelect}>Create application</Item>;
 }

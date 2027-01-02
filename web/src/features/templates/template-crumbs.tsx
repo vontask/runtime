@@ -8,23 +8,11 @@ import {useWorkspace} from "@/app/workspace";
 export function useCrumbs(template: Schema<"Template"> | undefined): readonly ReactElement[] {
     const {slug} = useWorkspace();
 
-    const list: ReactElement = (
-        <Link
-            to="/$workspace/templates"
-            params={{workspace: slug}}
-            search={previous => ({env: previous.env})}
-            className="hover:text-ink hover:underline"
-        >
-            Templates
-        </Link>
-    );
-
     if (template === undefined) {
-        return [list];
+        return [];
     }
 
     return [
-        list,
         <Link
             to="/$workspace/templates/$templateId"
             params={{workspace: slug, templateId: template.id}}

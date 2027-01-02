@@ -18,6 +18,7 @@ import {Status, type StatusTone} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 import {SearchField, Toolbar} from "@/ui/toolbar";
 
+import {explainCode} from "./backup-codes";
 import {DeleteDialog, HandoverDialog, RestoreDialog, type Backup} from "./backup-dialogs";
 
 const STATE_FILTERS = [
@@ -91,7 +92,7 @@ function describeColumns(
                 <>
                     <Status tone={toneOf(backup.state)}>{capitalise(backup.state)}</Status>
                     {backup.code !== undefined && (
-                        <span className="block text-note text-ink-mute">{backup.code}</span>
+                        <span className="block text-note text-ink-mute">{explainCode(backup.code)}</span>
                     )}
                 </>
             ),
@@ -170,7 +171,7 @@ function BackupDetail({backup, instance, menu, onRestore, onClose}: DetailProps)
                     <dt>State</dt>
                     <dd>
                         <Status tone={toneOf(state)}>{capitalise(state)}</Status>
-                        {code !== undefined && <span className="block text-note text-ink-mute">{code}</span>}
+                        {code !== undefined && <span className="block text-note text-ink-mute">{explainCode(code)}</span>}
                     </dd>
                 </div>
                 <div>

@@ -17,10 +17,12 @@ interface BarProps {
     readonly label: string;
     readonly done: number;
     readonly size: number | undefined;
+    /** Blue marks the person's own work. */
+    readonly own?: boolean;
 }
 
 /** Without a size only the amount is announced, because a share would be a guess. */
-export function ProgressBar({label, done, size}: BarProps): ReactElement | null {
+export function ProgressBar({label, done, size, own = true}: BarProps): ReactElement | null {
     if (size === undefined) {
         return null;
     }
@@ -36,7 +38,7 @@ export function ProgressBar({label, done, size}: BarProps): ReactElement | null 
             aria-valuemax={100}
             className="mt-1.5 h-1.5 bg-rule"
         >
-            <div className="h-full bg-action" style={{width: `${share}%`}} />
+            <div className={`h-full ${own ? "bg-action" : "bg-ink-soft"}`} style={{width: `${share}%`}} />
         </div>
     );
 }
@@ -58,13 +60,21 @@ export function TransferStatus({transfer}: TransferProps): ReactElement {
 }
 
 export function TransferProgress({transfer}: TransferProps): ReactElement {
+    const {principal} = useWorkspace();
     const {received, size, rate} = transfer;
     const finished: boolean = isFinished(transfer);
 
     return (
         <>
             <span>{describeProgress({done: received, size, rate: finished ? 0 : rate})}</span>
-            {!finished && <ProgressBar label={`Progress of ${nameTransfer(transfer)}`} done={received} size={size} />}
+            {!finished && (
+                <ProgressBar
+                    label={`Progress of ${nameTransfer(transfer)}`}
+                    done={received}
+                    size={size}
+                    own={transfer.author.id === principal.id}
+                />
+            )}
         </>
     );
 }

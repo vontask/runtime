@@ -16,6 +16,7 @@ import {SearchField, Toolbar} from "@/ui/toolbar";
 import {DatastoreDetail} from "./datastore-detail";
 import {CreateDialog, DeleteDialog} from "./datastore-dialogs";
 import {datastoresQuery, type Datastore} from "./datastore-queries";
+import {nameEngine} from "./engine-name";
 
 type Intent =
     | {readonly kind: "create"}
@@ -50,7 +51,7 @@ function describeColumns(onOpen: (datastore: Datastore) => void): readonly Colum
             sort: datastore => datastore.engine,
             render: datastore => (
                 <>
-                    {datastore.engine}
+                    {nameEngine(datastore.engine)}
                     {datastore.driver !== "external" && (
                         <span className="ml-2 text-note text-ink-mute">{datastore.driver}</span>
                     )}
@@ -152,7 +153,7 @@ export function DatastoresPage(): ReactElement {
                                 onChange={event => setEngine(event.target.value)}
                             >
                                 <option value="">Every engine</option>
-                                {engines.map(name => <option key={name} value={name}>{name}</option>)}
+                                {engines.map(name => <option key={name} value={name}>{nameEngine(name)}</option>)}
                             </Select>
                         </Toolbar>
                         {shown.length === 0

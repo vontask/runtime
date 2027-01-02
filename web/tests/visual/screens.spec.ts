@@ -514,7 +514,7 @@ const SCREENS: readonly Screen[] = [
         name: "templates-archived",
         path: `${base}/templates`,
         act: async page => {
-            await page.getByRole("checkbox").check();
+            await page.getByText("With archived", {exact: true}).click();
             await expect(page.getByText(archivedTemplate.name)).toBeVisible();
         },
     },
@@ -935,7 +935,7 @@ const SCREENS: readonly Screen[] = [
         name: "transfers-failed",
         path: `${base}/transfers`,
         act: async page => {
-            await page.getByRole("radio", {name: "Failed"}).check({force: true});
+            await page.getByLabel("State").selectOption("failed");
             await expect(page.getByText("The file changed while it was read")).toBeVisible();
         },
     },
