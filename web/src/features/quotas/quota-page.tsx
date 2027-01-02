@@ -89,7 +89,9 @@ export function QuotaPage(): ReactElement {
                                     key: "where",
                                     label: "Where",
                                     sort: quota => quotaScope(quota.scopePath),
-                                    render: quota => quotaScope(quota.scopePath) === "/" ? "Whole workspace" : quota.scopePath,
+                                    render: quota => quotaScope(quota.scopePath) === "/"
+                                        ? "Whole workspace"
+                                        : quota.scopePath,
                                 },
                                 {key: "holder", label: "For", sort: describeHolder, render: describeHolder},
                                 {

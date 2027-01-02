@@ -37,6 +37,10 @@ function previewQuery(workspaceId: string, target: PreviewTarget) {
     });
 }
 
+function describeScope(path: string): string {
+    return quotaScope(path) === "/" ? "Whole workspace" : path;
+}
+
 /** What is left at one place for one user or token, and which limit decides it. */
 export function QuotaUsage({scopes}: {readonly scopes: readonly Schema<"Scope">[]}): ReactElement {
     const workspace: Workspace = useWorkspace();
@@ -63,7 +67,7 @@ export function QuotaUsage({scopes}: {readonly scopes: readonly Schema<"Scope">[
                         >
                             {scopes.map(scope => (
                                 <option key={scope.id} value={scope.id}>
-                                    {scope.path === "" ? "Workspace root" : scope.path}
+                                    {describeScope(scope.path)}
                                 </option>
                             ))}
                         </Select>
@@ -117,7 +121,7 @@ function PreviewTable({preview}: {readonly preview: QuotaPreview}): ReactElement
                     return [
                         <tr key={usage.resource}>
                             <Cell>{quotaResourceLabel(usage.resource)}</Cell>
-                            <Cell label="Where">{quotaScope(preview.scopePath)}</Cell>
+                            <Cell label="Where">{describeScope(preview.scopePath)}</Cell>
                             <Cell label="For">
                                 {quotaPrincipal(preview.principalKind, preview.principalId, preview.principalName)}
                             </Cell>
@@ -132,7 +136,7 @@ function PreviewTable({preview}: {readonly preview: QuotaPreview}): ReactElement
                     <tr key={`${usage.resource}:${limit.quotaId}`}>
                         <Cell>{quotaResourceLabel(usage.resource)}</Cell>
                         <Cell label="Where">
-                            <code className="font-mono text-code">{quotaScope(limit.scopePath)}</code>
+                            {describeScope(limit.scopePath)}
                         </Cell>
                         <Cell label="For">
                             {quotaPrincipal(limit.principalKind, limit.principalId, limit.principalName)}

@@ -55,9 +55,9 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
                             {grant.warnings?.map(({permission, message}) => (
                                 <p key={permission} className="text-note text-ink-soft">{message}</p>
                             ))}
-                            <div className="flex min-h-7 flex-wrap items-center gap-x-2">
-                                <span className="font-medium">{label}</span>
-                                <span className="text-ink-soft">
+                            <div className="flex min-h-7 items-center gap-x-2">
+                                <span className="min-w-0 text-ink-soft">
+                                    <span className="mr-2 font-medium text-ink">{label}</span>
                                     {node === undefined
                                         ? "on something you cannot see"
                                         : `on ${describePath(node, name).replace(/^All/, "all")}`}
