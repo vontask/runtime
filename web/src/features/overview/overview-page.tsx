@@ -1,5 +1,6 @@
 import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
+import {useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 
 import {listApplications} from "@/api/access";
@@ -15,20 +16,20 @@ import {
     targetsQuery,
     workspaceQuery,
 } from "@/api/queries";
-import {useWorkspace, type Workspace} from "@/app/workspace";
-import {assessDeployment, assessInstance, needsAttention} from "@/features/fleet/condition";
+import {useWorkspace} from "@/app/workspace";
+import {assessDeployment, matchHealth, type HealthFilter} from "@/features/fleet/condition";
 import {describeProgress} from "@/features/fleet/deployment-table";
 import {FleetTable} from "@/features/fleet/fleet-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {WorkspacePluginWidgets} from "@/features/extensions/placement/plugin-slot";
 import {useConcerned} from "@/features/loop/loop-use";
 import {ReleaseName} from "@/features/releases/release-name";
-import {buttonClass} from "@/ui/button";
+import {Button, buttonClass} from "@/ui/button";
 import {Icon} from "@/ui/icon";
 import {Moment} from "@/ui/moment";
-import {Failure, Pending} from "@/ui/notice";
+import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
-import {Glyph, Status} from "@/ui/status";
+import {Glyph, Status, type StatusTone} from "@/ui/status";
 
 import {collectConcerns, type Concern} from "./concerns";
 
@@ -76,7 +77,7 @@ function GettingStarted({agents, revision}: StartProps): ReactElement {
 
     return (
         <Section title="Set up this workspace">
-            <ol className="border-t border-edge">
+            <ol className="border-t border-rule">
                 <SetupStep
                     done={environments.length > 0}
                     title="Create an environment"
@@ -94,16 +95,16 @@ function GettingStarted({agents, revision}: StartProps): ReactElement {
                 />
                 <SetupStep
                     done={agents > 0}
-                    title="Enrol an agent"
-                    detail="An agent is a background service on a managed machine. It connects out to Runtime and
-                        starts the applications you deploy."
+                    title="Add a machine"
+                    detail="A small service on each machine connects out to Runtime and starts the applications that you
+                        deploy there."
                     link={(
                         <Link
                             to="/$workspace/agents"
                             params={{workspace: slug}}
                             className={buttonClass(next === "agent" ? "primary" : "plain")}
                         >
-                            Enrol
+                            Add
                         </Link>
                     )}
                 />
@@ -140,9 +141,57 @@ function GettingStarted({agents, revision}: StartProps): ReactElement {
     );
 }
 
+const CONCERN_LINK = "underline decoration-edge underline-offset-3 hover:decoration-ink";
+
+/** The title leads to what it is about: a deployment, one instance, or the list of the instances concerned. */
+function ConcernTitle({concern: {title, subject}}: {readonly concern: Concern}): ReactElement {
+    const {slug} = useWorkspace();
+
+    if (subject.kind === "deployment") {
+        return (
+            <Link
+                to="/$workspace/deployments/$deploymentId"
+                params={{workspace: slug, deploymentId: subject.deploymentId}}
+                search={previous => ({env: previous.env})}
+                className={CONCERN_LINK}
+            >
+                {title}
+            </Link>
+        );
+    }
+
+    const [instanceId, ...others] = subject.kind === "application" ? subject.instanceIds ?? [] : [];
+
+    if (instanceId === undefined || subject.kind !== "application") {
+        return <>{title}</>;
+    }
+
+    return others.length === 0
+        ? (
+            <Link
+                to="/$workspace/instances/$instanceId"
+                params={{workspace: slug, instanceId}}
+                search={previous => ({env: previous.env})}
+                className={CONCERN_LINK}
+            >
+                {title}
+            </Link>
+        )
+        : (
+            <Link
+                to="/$workspace/instances"
+                params={{workspace: slug}}
+                search={previous => ({env: previous.env, state: "attention", scope: subject.applicationId})}
+                className={CONCERN_LINK}
+            >
+                {title}
+            </Link>
+        );
+}
+
 function ConcernRow({concern}: {readonly concern: Concern}): ReactElement {
     const {slug, findEnvironment} = useWorkspace();
-    const {tone, title, detail, subject} = concern;
+    const {tone, detail, subject} = concern;
 
     return (
         <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-b border-rule py-2.5 md:grid-cols-[auto_minmax(0,18rem)_minmax(0,1fr)]">
@@ -168,18 +217,7 @@ function ConcernRow({concern}: {readonly concern: Concern}): ReactElement {
             </p>
             <div className="min-w-0 max-md:col-start-2">
                 <p>
-                    {subject.kind === "deployment"
-                        ? (
-                            <Link
-                                to="/$workspace/deployments/$deploymentId"
-                                params={{workspace: slug, deploymentId: subject.deploymentId}}
-                                search={previous => ({env: previous.env})}
-                                className="underline decoration-edge underline-offset-3 hover:decoration-ink"
-                            >
-                                {title}
-                            </Link>
-                        )
-                        : title}
+                    <ConcernTitle concern={concern} />
                 </p>
                 {detail !== undefined && <p className="max-w-3xl break-words text-ink-soft">{detail}</p>}
             </div>
@@ -196,7 +234,7 @@ function Rollouts({items}: {readonly items: readonly Schema<"Deployment">[]}): R
 
     return (
         <Section title="In progress">
-            <ul className="border-t border-edge">
+            <ul className="border-t border-rule">
                 {items.map(deployment => {
                     const {tone, label} = assessDeployment(deployment);
 
@@ -237,8 +275,8 @@ function DraftList(): ReactElement | null {
     }
 
     return (
-        <Section title="Waiting to be published">
-            <ul className="border-t border-edge">
+        <Section title="Unpublished changes">
+            <ul className="border-t border-rule">
                 {drafts.slice(0, 5).map(draft => (
                     <li key={draft.id} className="flex flex-wrap items-center gap-x-3 border-b border-rule py-2.5">
                         <Icon name="draft" className="text-ink-mute" />
@@ -278,8 +316,8 @@ function ProposalQueue(): ReactElement | null {
     }
 
     return (
-        <Section title="Proposals to decide">
-            <ul className="border-t border-edge">
+        <Section title="Change requests to decide">
+            <ul className="border-t border-rule">
                 {proposals.slice(0, 5).map(({id: proposalId, reason, submitter, createdAt, readiness}) => (
                     <li key={proposalId} className="flex flex-wrap items-center gap-x-3 border-b border-rule py-2.5">
                         <Glyph tone="waiting" />
@@ -301,33 +339,123 @@ function ProposalQueue(): ReactElement | null {
     );
 }
 
-function describeHealth(workspace: Workspace, instances: readonly Schema<"Instance">[]): string {
-    const wanted: readonly Schema<"Instance">[] = instances
-        .filter(({desired}) => desired.running && !desired.removed);
+const COUNTS: readonly (readonly [HealthFilter, string, StatusTone | undefined])[] = [
+    ["any", "All instances", undefined],
+    ["attention", "Need attention", "warning"],
+    ["running", "Running", "settled"],
+    ["stopped", "Stopped", "idle"],
+];
 
-    const healthy: number = wanted.filter(item => !needsAttention(assessInstance(item).tone)).length;
-    const place: string = workspace.environment === undefined ? "" : ` in ${workspace.environment.name}`;
+const COUNT_LINK = "flex h-full flex-col gap-0.5 bg-sheet px-4 py-3 hover:bg-hover";
 
-    if (wanted.length === 0) {
-        return `Nothing is meant to be running${place}.`;
+interface CountProps {
+    readonly instances: readonly Schema<"Instance">[];
+    readonly agents: readonly Schema<"Agent">[] | undefined;
+}
+
+/** How the workspace is, where every number opens the list that it counts. */
+function HealthCounts({instances, agents}: CountProps): ReactElement {
+    const {slug} = useWorkspace();
+    const machines: readonly Schema<"Agent">[] = (agents ?? []).filter(({state}) => state !== "revoked");
+    const reporting: number = machines.filter(({state}) => state === "online").length;
+
+    return (
+        <ul
+            aria-label="Instances and machines"
+            className="mb-7 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule md:flex
+                md:*:flex-1"
+        >
+            {COUNTS.map(([filter, label, tone]) => {
+                const count: number = instances.filter(instance => matchHealth(instance, filter)).length;
+
+                return (
+                    <li key={filter} className="max-md:first:col-span-2">
+                        <Link
+                            to="/$workspace/instances"
+                            params={{workspace: slug}}
+                            search={previous => ({env: previous.env, ...(filter === "any" ? {} : {state: filter})})}
+                            className={COUNT_LINK}
+                        >
+                            <span className="text-name font-semibold tabular-nums">{count}</span>
+                            <span className="inline-flex items-center gap-1.5 text-ink-soft">
+                                {tone !== undefined && <Glyph tone={count === 0 ? "idle" : tone} />}
+                                {label}
+                            </span>
+                        </Link>
+                    </li>
+                );
+            })}
+            {agents !== undefined && (
+                <li>
+                    <Link
+                        to="/$workspace/agents"
+                        params={{workspace: slug}}
+                        search={previous => ({env: previous.env})}
+                        className={COUNT_LINK}
+                    >
+                        <span className="text-name font-semibold tabular-nums">
+                            {reporting}
+                            {reporting < machines.length && (
+                                <span className="text-ink-mute"> of {machines.length}</span>
+                            )}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-ink-soft">
+                            <Glyph tone={reporting < machines.length ? "warning" : "settled"} />
+                            Machines online
+                        </span>
+                    </Link>
+                </li>
+            )}
+        </ul>
+    );
+}
+
+interface ConcernProps {
+    readonly concerns: readonly Concern[];
+    /** Whether everything that could raise a concern has been read. */
+    readonly complete: boolean;
+    readonly failed: boolean;
+}
+
+const SHOWN = 8;
+
+function ConcernSection({concerns, complete, failed}: ConcernProps): ReactElement {
+    const {holds} = useWorkspace();
+    const [expanded, setExpanded] = useState(false);
+
+    if (concerns.length === 0 && !complete) {
+        return <Section title="Needs attention">{!failed && <Pending rows={3} />}</Section>;
     }
 
-    if (wanted.length === 1) {
-        return healthy === 1
-            ? `The instance${place} matches its desired state.`
-            : `The instance${place} does not match its desired state.`;
+    if (concerns.length === 0) {
+        return (
+            <Section title="Nothing needs attention">
+                <p className="text-ink-soft">
+                    Every instance runs as configured{holds("agent.read") && ", and every machine is reporting"}.
+                </p>
+            </Section>
+        );
     }
 
-    return healthy === wanted.length
-        ? `All ${wanted.length} instances${place} match their desired state.`
-        : `${healthy} of ${wanted.length} instances${place} match their desired state.`;
+    return (
+        <Section title="Needs attention">
+            <ul className="border-t border-rule">
+                {concerns.slice(0, expanded ? undefined : SHOWN)
+                    .map(concern => <ConcernRow key={concern.key} concern={concern} />)}
+            </ul>
+            {!expanded && concerns.length > SHOWN && (
+                <div className="mt-3">
+                    <Button onClick={() => setExpanded(true)}>Show all {concerns.length}</Button>
+                </div>
+            )}
+        </Section>
+    );
 }
 
 const LIVE_STATES: ReadonlySet<Schema<"DeploymentState">> = new Set(["awaiting_approval", "pending", "running"]);
 
 export function OverviewPage(): ReactElement {
-    const workspace: Workspace = useWorkspace();
-    const {id, name, tree, environment, environments, holds} = workspace;
+    const {id, name, tree, environment, environments, holds} = useWorkspace();
     const environmentId: string | undefined = environment?.id;
     const readable: boolean = holds("instance.read");
     const instances = useQuery({...instancesQuery(id, {environmentId}), enabled: readable});
@@ -340,33 +468,17 @@ export function OverviewPage(): ReactElement {
     const suspended = useInfiniteQuery({...loopTargetsQuery(id, {environmentId, suspended: true}), enabled: watched});
     const recent: readonly Schema<"Deployment">[] = deployments.data?.pages.flatMap(page => page.items) ?? [];
 
-    const failure: Error | null = instances.error
-        ?? targets.error
-        ?? agents.error
-        ?? capacity.error
-        ?? deployments.error;
+    // Each part shows as soon as it is known, and a part that cannot be read does not hide the others.
+    const sources = [
+        [instances, "the instances"],
+        [targets, "the applications"],
+        [agents, "the machines"],
+        [capacity, "the free capacity"],
+        [deployments, "the deployments"],
+        [suspended, "the live changes"],
+    ] as const;
 
-    if (failure !== null) {
-        return (
-            <Page title={name}>
-                <Failure
-                    error={failure}
-                    subject="the state of this workspace"
-                    retry={() => Promise.all([
-                        instances.refetch(),
-                        targets.refetch(),
-                        agents.refetch(),
-                        capacity.refetch(),
-                        deployments.refetch(),
-                    ])}
-                />
-            </Page>
-        );
-    }
-
-    if ([instances, targets, agents, capacity, deployments, details].some(query => query.isLoading)) {
-        return <Page title={name}><Pending rows={6} /></Page>;
-    }
+    const failures = sources.filter(([query]) => query.error !== null && query.data === undefined);
 
     const concerns: readonly Concern[] = collectConcerns({
         instances: instances.data ?? [],
@@ -378,46 +490,61 @@ export function OverviewPage(): ReactElement {
         suspended: suspended.data?.pages[0]?.items ?? [],
     });
 
+    // Setup steps appear only once their state is known, so they do not flash on every visit.
+    const known: boolean = details.data !== undefined && !agents.isLoading;
     const revision: number = details.data?.revision ?? 0;
-    const applications: number = listApplications(tree.root).length;
 
-    const complete: boolean = environments.length > 0
-        && applications > 0
+    const ready: boolean = environments.length > 0
+        && listApplications(tree.root).length > 0
         && revision > 0
         && (agents.data?.length ?? 1) > 0;
 
     const branches = tree.root?.children ?? [];
 
     return (
-        <Page title={name} summary={complete ? describeHealth(workspace, instances.data ?? []) : undefined}>
-            {!complete && <GettingStarted agents={agents.data?.length ?? 0} revision={revision} />}
-            {(complete || concerns.length > 0) && (
-                <Section title={concerns.length === 0 ? "Nothing needs attention" : "Needs attention"}>
-                    {concerns.length === 0
-                        ? (
-                            <p className="text-ink-soft">
-                                Every instance matches its desired state, and every agent is reporting.
-                            </p>
-                        )
-                        : (
-                            <ul className="border-t border-edge">
-                                {concerns.map(concern => <ConcernRow key={concern.key} concern={concern} />)}
-                            </ul>
-                        )}
-                </Section>
+        <Page title={name}>
+            {known && !ready && <GettingStarted agents={agents.data?.length ?? 0} revision={revision} />}
+            {failures.map(([{error, refetch}, subject]) => error !== null && (
+                <div key={subject} className="mb-4"><Failure error={error} subject={subject} retry={refetch} /></div>
+            ))}
+            {!readable && (
+                <Empty title="You cannot see the instances of this workspace">
+                    Somebody who manages access here can give you a role that includes them.
+                </Empty>
             )}
-            <Rollouts items={recent.filter(({state}) => LIVE_STATES.has(state))} />
-            <ProposalQueue />
-            {environments.length > 0 && branches.length > 0 && readable && (
-                <Section title="Everything">
-                    <FleetTable
-                        nodes={branches}
-                        targets={targets.data ?? []}
-                        renderName={({scope}) => <ScopeLink scopeId={scope.id} />}
-                    />
-                </Section>
+            {instances.data !== undefined && (instances.data.length > 0 || ready) && (
+                <HealthCounts instances={instances.data} agents={agents.data} />
             )}
-            <DraftList />
+            <div
+                className="grid gap-x-10 gap-y-7 lg:has-[>aside:not(:empty)]:grid-cols-[minmax(0,1fr)_20rem]
+                    [&>aside:empty]:hidden"
+            >
+                <div className="min-w-0">
+                    {readable && ((known && ready) || concerns.length > 0) && (
+                        <ConcernSection
+                            concerns={concerns}
+                            complete={sources.every(([query]) => !query.isLoading && query.error === null)}
+                            failed={failures.length > 0}
+                        />
+                    )}
+                    <Rollouts items={recent.filter(({state}) => LIVE_STATES.has(state))} />
+                </div>
+                <aside aria-label="Waiting for a decision" className="min-w-0">
+                    <ProposalQueue />
+                    <DraftList />
+                </aside>
+            </div>
+            {environments.length > 0 && branches.length > 0 && targets.data !== undefined && (
+                <div className="mt-7">
+                    <Section title="Applications">
+                        <FleetTable
+                            nodes={branches}
+                            targets={targets.data}
+                            renderName={({scope}) => <ScopeLink scopeId={scope.id} />}
+                        />
+                    </Section>
+                </div>
+            )}
             {tree.root !== undefined && (
                 <WorkspacePluginWidgets scopeId={tree.root.scope.id} scopeName={name} />
             )}
