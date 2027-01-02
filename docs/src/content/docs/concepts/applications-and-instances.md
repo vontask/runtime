@@ -40,6 +40,9 @@ These settings take effect at once and need no revision, so that you can react t
 runtime target scale storefront/web 3 --env production
 ```
 
+In the dashboard, **New instance** on the list of instances does the same, and can also create the application from a
+template first.
+
 A new instance starts with the release that is active in its environment. Fewer instances mean that the ones with the
 highest numbers are removed. **An instance that is removed takes its data with it.** Its files are kept on the machine
 for 30 days and its volumes until somebody deletes them, but a later instance starts empty.

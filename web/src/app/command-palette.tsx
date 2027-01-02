@@ -7,6 +7,7 @@ import type {ReactElement, ReactNode} from "react";
 
 import type {Schema} from "@/api/client";
 import {instancesQuery} from "@/api/queries";
+import {mayCreate} from "@/features/fleet/create-page";
 import {useReturnFocus} from "@/ui/dialog";
 import {Icon, type IconName} from "@/ui/icon";
 
@@ -131,6 +132,21 @@ function PaletteBody({close}: {readonly close: () => void}): ReactElement {
             </div>
             <Command.List className="max-h-[min(26rem,60dvh)] overflow-y-auto p-1.5">
                 <Command.Empty className="px-2.5 py-6 text-ink-mute">Nothing matches.</Command.Empty>
+                {mayCreate({holds}) && (
+                    <Command.Group heading="Actions" className={GROUP}>
+                        <Entry
+                            value="new instance add create server"
+                            icon="add"
+                            onSelect={run(() => navigate({
+                                to: "/$workspace/instances/new",
+                                params: {workspace: slug},
+                                search: previous => ({env: previous.env}),
+                            }))}
+                        >
+                            New instance
+                        </Entry>
+                    </Command.Group>
+                )}
                 {(instances.data?.length ?? 0) > 0 && (
                     <Command.Group heading="Instances" className={GROUP}>
                         {(searching ? instances.data : instances.data?.slice(0, SAMPLE))?.flatMap(instance =>

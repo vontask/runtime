@@ -53,7 +53,7 @@ defines this structure, and the sidebar, breadcrumbs, and command palette all re
 | Area | Sections | Addresses after `/<workspace>` |
 | --- | --- | --- |
 | Overview | | `/` |
-| Instances | All instances, Monitoring, Bulk actions, Retained data | `instances`, `monitoring`, `bulk-operations`, `retained-data` |
+| Instances | All instances, Monitoring, Bulk actions, Retained data | `instances`, `instances/new`, `monitoring`, `bulk-operations`, `retained-data` |
 | Applications | Configuration, Templates, Secrets, Assets | `applications`, `scopes/…`, `templates`, `secrets`, `assets` |
 | Changes | Drafts and history, Live changes | `changes`, `drafts/…`, `proposals/…`, `revisions/…`, `loop` |
 | Deployments | Deployments, Workflows | `deployments`, `operations/…`, `releases/…`, `workflows`, `workflow-runs/…` |
@@ -70,6 +70,11 @@ nowhere else. It can be resized and hidden, and remembers both.
 Settings. **A group** has Instances in place of Releases. The workspace at the top of the tree has only Overview and
 Configuration, and its old addresses for instances, monitoring, live changes, and activity lead to those areas. An
 overview answers, in this order, what needs attention or is pending, what is there, and what happened last.
+
+**New instance** at `instances/new` leads from an application, or a template for a new one, to its environment, number,
+and machines. Raising the number takes effect at once. The configuration of a new application goes through a draft as
+everywhere else, so the last step lists what still has to be published and deployed. The address holds the application
+(`scope`), the draft (`item`), and the step (`show`), so the flow survives a visit to the draft.
 
 **An instance** has the sections Overview, Console, Files, Live changes, Activity, and Settings as tabs, in that order.
 Its settings are at `instances/<id>/settings/<page>` and use the same layout as the settings of a workspace. They hold

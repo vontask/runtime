@@ -1,5 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link, useNavigate, useParams} from "@tanstack/react-router";
+import {Link, useNavigate, useParams, useSearch} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -50,6 +50,8 @@ function ApplyForm({template}: {readonly template: Template}): ReactElement {
     /** Remembered, so that trying again after a failure does not create a second application. */
     const [created, setCreatedScope] = useState<Schema<"Scope">>();
     const {draft} = useDraft();
+    /** Somebody who came to add an instance goes on with where it runs. */
+    const onward: boolean = useSearch({strict: false}).show === "instance";
     const pin = usePin();
     const client = useQueryClient();
     const navigate = useNavigate();
@@ -65,7 +67,7 @@ function ApplyForm({template}: {readonly template: Template}): ReactElement {
         || (created === undefined && (name.trim() === "" || address === "" || parentId === ""));
 
     const mutation = useMutation({
-        mutationFn: async (): Promise<string> => {
+        mutationFn: async () => {
             const scope: Schema<"Scope"> = created ?? await unwrap(api.POST("/workspaces/{workspaceId}/scopes", {
                 params: {path: {workspaceId: id}},
                 body: {parentId, kind: "application", name: name.trim(), slug: address},
@@ -75,16 +77,24 @@ function ApplyForm({template}: {readonly template: Template}): ReactElement {
 
             await client.invalidateQueries({queryKey: [id, "scope"]});
 
-            return pin.mutateAsync({
+            const draftId: string = await pin.mutateAsync({
                 title: `Create ${scope.name}`,
                 body: {scopeId: scope.id, templateId, version, variables: [...written.values]},
             });
+
+            return {draftId, applicationId: scope.id};
         },
-        onSuccess: draftId => navigate({
-            to: "/$workspace/drafts/$draftId",
-            params: {workspace, draftId},
-            search: previous => ({env: previous.env}),
-        }),
+        onSuccess: ({draftId, applicationId}) => onward
+            ? navigate({
+                to: "/$workspace/instances/new",
+                params: {workspace},
+                search: previous => ({env: previous.env, scope: applicationId, item: draftId}),
+            })
+            : navigate({
+                to: "/$workspace/drafts/$draftId",
+                params: {workspace, draftId},
+                search: previous => ({env: previous.env}),
+            }),
     });
 
     if (archivedAt !== undefined || parents.length === 0) {
@@ -205,7 +215,7 @@ function ApplyForm({template}: {readonly template: Template}): ReactElement {
                 <Refusal error={mutation.error} />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <Button type="submit" tone="primary" busy={mutation.isPending} disabled={blocked}>
-                        {created === undefined ? "Create and review" : "Continue"}
+                        {created === undefined && !onward ? "Create and review" : "Continue"}
                     </Button>
                     <Link
                         to="/$workspace/templates/$templateId"

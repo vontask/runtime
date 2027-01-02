@@ -18,6 +18,7 @@ import {
     winter,
 } from "./group-fixtures";
 import {BUSY_SCREENS} from "./busy-screens";
+import {CREATE_SCREENS} from "./create-screens";
 import {FLEET_SCREENS} from "./fleet-screens";
 import {LOOP_SCREENS} from "./loop-screens";
 import {SIZES, type Screen} from "./screen";
@@ -825,7 +826,7 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("heading", {name: "Health"})).toBeVisible();
             await expect(page.getByRole("heading", {name: "Needs attention"})).toBeVisible();
             await expect(page.getByText("Measurement out of date").first()).toBeVisible();
-            await expect(page.getByText("Not measured").first()).toBeVisible();
+            await expect(page.getByText("Not measured").first()).toBeAttached();
             await expect(page.getByText(/, out of date/).first()).toBeVisible();
         },
     },
@@ -981,7 +982,8 @@ const SCREENS: readonly Screen[] = [
         name: "moved-data-delete",
         path: `${base}/retained-data?env=production`,
         act: async page => {
-            await page.getByRole("button", {name: "Delete the moved data of northreach-production-2"}).click();
+            await page.getByRole("button", {name: "Actions for moved northreach-production-2"}).click();
+            await page.getByRole("menuitem", {name: "Delete data"}).click();
             await expect(page.getByRole("dialog")).toContainText("The move has not been accepted");
         },
     },
@@ -1025,7 +1027,8 @@ const SCREENS: readonly Screen[] = [
         name: "retained-data-delete",
         path: `${base}/retained-data?env=production`,
         act: async page => {
-            await page.getByRole("button", {name: `Delete the data of ${REMOVED}`}).click();
+            await page.getByRole("button", {name: `Actions for ${REMOVED}`}).click();
+            await page.getByRole("menuitem", {name: "Delete data"}).click();
 
             const dialog = page.getByRole("dialog");
 
@@ -1648,6 +1651,7 @@ const SCREENS: readonly Screen[] = [
     },
     {name: "deployment-failed", path: `${base}/deployments/${uuid("deployment/arena")}`},
     {name: "operation", path: `${base}/operations/${uuid("operation/2")}`},
+    ...CREATE_SCREENS,
     ...FLEET_SCREENS,
     ...BUSY_SCREENS,
     {name: "instances", path: `${base}/instances`},

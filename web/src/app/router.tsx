@@ -16,6 +16,7 @@ import {RevisionPage} from "@/features/drafts/revision-page";
 import {AgentPage} from "@/features/fleet/agent-page";
 import {AgentsPage} from "@/features/fleet/agents-page";
 import {DeploymentPage, DeploymentsPage, OperationPage} from "@/features/fleet/deployment-pages";
+import {CreatePage} from "@/features/fleet/create-page";
 import {InstancesPage} from "@/features/fleet/instances-page";
 import {RetainedPage} from "@/features/fleet/retained-page";
 import {EditorPage} from "@/features/governance/editor-page";
@@ -265,6 +266,7 @@ const pages = [
     createRoute({getParentRoute, path: "/releases/$releaseId", component: ReleasePage}),
     createRoute({getParentRoute, path: "/instances", component: InstancesPage, staticData}),
     createRoute({getParentRoute, path: "/monitoring", component: MonitoringPage, staticData}),
+    createRoute({getParentRoute, path: "/instances/new", component: CreatePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId", component: InstancePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId/$view", component: InstancePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId/$view/$section", component: InstancePage}),
