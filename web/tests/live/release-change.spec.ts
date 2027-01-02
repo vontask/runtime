@@ -24,13 +24,14 @@ test("changes, publishes, and deploys a running application", async ({page}) => 
 
     await page.getByRole("link", {name: "storefront", exact: true}).first().click();
     await page.getByRole("navigation", {name: "storefront pages"}).getByRole("link", {name: "Configuration"}).click();
-    await page.getByRole("button", {name: /greeting/}).click();
+    await page.getByRole("searchbox", {name: "Find a file"}).fill("greeting");
+    await page.getByRole("treeitem", {name: /greeting/}).click();
     await page.getByRole("button", {name: "Edit"}).click();
     await page.getByRole("textbox", {name: "Value"}).fill("changed in the browser");
 
     await capture(page, "edit-variable");
 
-    await page.getByRole("button", {name: "Add to draft"}).click();
+    await page.getByRole("button", {name: "Save to draft"}).click();
     await page.getByRole("complementary", {name: "Working draft"}).getByRole("link", {name: "Review"}).click();
     await page.getByRole("button", {name: "Publish"}).click();
 

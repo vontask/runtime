@@ -123,7 +123,8 @@ test("imports an Egg, creates an application from it, and deploys it", async ({a
     // BusyBox does not read STARTUP, and the report says that such an image needs a command.
     await openApplication(ada);
     await ada.getByRole("navigation", {name: "Dinghy pages"}).getByRole("link", {name: "Configuration"}).click();
-    await ada.getByRole("button", {name: /How it runs/}).click();
+    await ada.getByRole("searchbox", {name: "Find a file"}).fill("how it runs");
+    await ada.getByRole("treeitem", {name: /How it runs/}).click();
 
     await ada.getByRole("region", {name: "Layers"}).getByRole("listitem").filter({hasText: /^Dinghy(?! in)/})
         .getByRole("button", {name: "Edit"}).click();
@@ -144,7 +145,7 @@ test("imports an Egg, creates an application from it, and deploys it", async ({a
         volumes: [{name: "hold", mount: "/hold"}],
     }));
 
-    await ada.getByRole("button", {name: "Add to draft"}).click();
+    await ada.getByRole("button", {name: "Save to draft"}).click();
     await expect(ada.getByText("sh /home/container/server.sh", {exact: true})).toBeVisible();
     await capture(ada, "template-workload");
 

@@ -19,7 +19,8 @@ function findInstances(page: Page): Locator {
 test("shows where each value comes from, and overrides one", async ({ada}) => {
     await ada.goto("/tidewater");
     await openConfiguration(ada);
-    await ada.getByRole("button", {name: /settings\.yaml/}).click();
+    await ada.getByRole("searchbox", {name: "Find a file"}).fill("settings.yaml");
+    await ada.getByRole("treeitem", {name: /settings\.yaml/}).click();
 
     await expect(findLayer(ada, /^storefront/)).toContainText("Provides the file");
     await expect(findLayer(ada, /^web in Harbour trial/)).toContainText("Patches values");
@@ -33,13 +34,14 @@ test("shows where each value comes from, and overrides one", async ({ada}) => {
     await capture(ada, "origin");
 
     // An override is visible in the result before anything is published, and can be dropped again.
-    await ada.getByRole("button", {name: /greeting/}).click();
+    await ada.getByRole("searchbox", {name: "Find a file"}).fill("greeting");
+    await ada.getByRole("treeitem", {name: /greeting/}).click();
 
     await expect(findLayer(ada, /^storefront/)).toContainText("Sets the value");
 
     await findLayer(ada, /^web in Harbour trial/).getByRole("button", {name: "Set here"}).click();
     await ada.getByRole("textbox", {name: "Value"}).fill("only this berth");
-    await ada.getByRole("button", {name: "Add to draft"}).click();
+    await ada.getByRole("button", {name: "Save to draft"}).click();
 
     await expect(findLayer(ada, /^web in Harbour trial/)).toContainText("Drafted");
     await expect(ada.getByRole("article").getByText("only this berth")).toBeVisible();
@@ -51,7 +53,7 @@ test("shows where each value comes from, and overrides one", async ({ada}) => {
 
     await findLayer(ada, /^web in Harbour trial/).getByRole("button", {name: "Set here"}).click();
     await ada.getByRole("textbox", {name: "Value"}).fill("only this berth");
-    await ada.getByRole("button", {name: "Add to draft"}).click();
+    await ada.getByRole("button", {name: "Save to draft"}).click();
     await ada.getByRole("complementary", {name: "Working draft"}).getByRole("link", {name: "Review"}).click();
     await ada.getByRole("button", {name: "Publish"}).click();
     await ada.getByRole("dialog").getByLabel("What changed and why").fill("Greet one berth differently");
@@ -71,7 +73,8 @@ test("shows where each value comes from, and overrides one", async ({ada}) => {
 
     await capture(ada, "history");
     await openConfiguration(ada);
-    await ada.getByRole("button", {name: /greeting/}).click();
+    await ada.getByRole("searchbox", {name: "Find a file"}).fill("greeting");
+    await ada.getByRole("treeitem", {name: /greeting/}).click();
 
     await expect(findLayer(ada, /^web in Harbour trial/)).toContainText("Sets the value");
     await expect(findLayer(ada, /^web in Harbour trial/)).toContainText("r3");
@@ -126,12 +129,13 @@ test("limits an application, gives it a volume, and shows both on its instance",
 
     await ada.goto("/tidewater");
     await openConfiguration(ada);
-    await ada.getByRole("button", {name: /How it runs/}).click();
+    await ada.getByRole("searchbox", {name: "Find a file"}).fill("how it runs");
+    await ada.getByRole("treeitem", {name: /How it runs/}).click();
     await findLayer(ada, /^web(?! in)/).getByRole("button", {name: "Edit"}).click();
 
     await limits.getByLabel("Memory", {exact: true}).fill("64");
     await expect(limits.getByText("Enter a number followed by a unit")).toBeVisible();
-    await expect(ada.getByRole("button", {name: "Add to draft"})).toBeDisabled();
+    await expect(ada.getByRole("button", {name: "Save to draft"})).toBeDisabled();
 
     await limits.getByLabel("Memory", {exact: true}).fill("64 MiB");
     await ada.getByRole("button", {name: "Add volume"}).click();
@@ -139,7 +143,7 @@ test("limits an application, gives it a volume, and shows both on its instance",
     await volume.getByLabel("Path").fill("/cargo");
     await volume.getByLabel("Size limit").fill("16 MiB");
     await capture(ada, "edit-workload");
-    await ada.getByRole("button", {name: "Add to draft"}).click();
+    await ada.getByRole("button", {name: "Save to draft"}).click();
 
     await expect(ada.getByText("64 MiB memory")).toContainText("from web");
 

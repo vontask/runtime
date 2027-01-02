@@ -8,10 +8,11 @@ const OWN_CHANGE = "This is your own change, so somebody else has to approve it.
 async function draftGreeting(page: Page, value: string): Promise<void> {
     await page.getByRole("link", {name: "storefront", exact: true}).first().click();
     await page.getByRole("navigation", {name: "storefront pages"}).getByRole("link", {name: "Configuration"}).click();
-    await page.getByRole("button", {name: /greeting/}).click();
+    await page.getByRole("searchbox", {name: "Find a file"}).fill("greeting");
+    await page.getByRole("treeitem", {name: /greeting/}).click();
     await page.getByRole("button", {name: "Edit", exact: true}).click();
     await page.getByRole("textbox", {name: "Value"}).fill(value);
-    await page.getByRole("button", {name: "Add to draft"}).click();
+    await page.getByRole("button", {name: "Save to draft"}).click();
     await page.getByRole("complementary", {name: "Working draft"}).getByRole("link", {name: "Review"}).click();
 }
 
