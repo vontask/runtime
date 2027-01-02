@@ -97,6 +97,9 @@ you are changing.
   not count.
 - Design every management capability for a workspace, a group, and an instance, as `+docs/fleet-management.md`
   requires.
+- Before you add or change any screen, read `+docs/interface-design.md` and the shared `interface-design.md`, follow
+  [Adding or changing a page](+docs/interface-design.md#adding-or-changing-a-page), and attach the screenshots to the
+  handback.
 - Change `api/openapi.yaml` before changing a public endpoint, then regenerate. Never edit generated files. Acknowledge a
   breaking change as `+docs/api-compatibility.md` requires.
 - Never edit an applied migration. Add a new one.

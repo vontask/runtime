@@ -6,6 +6,8 @@ documentation use its terms and its colours too. General rules for any product l
 
 ## Annotated Contents
 
+- [Adding or changing a page](#adding-or-changing-a-page) - **Mandatory:** The steps from the task of a page to its
+  finished screenshots.
 - [Direction](#direction) - **Mandatory:** What the product should feel like, and what to avoid.
 - [Navigation map](#navigation-map) - **Mandatory:** Areas, sections, and the parts of the shell.
 - [Terminology](#terminology) - **Mandatory:** The words that the interface, website, and documentation use.
@@ -16,6 +18,55 @@ documentation use its terms and its colours too. General rules for any product l
 - [Interaction](#interaction) - **Mandatory:** Selection, dragging, context menus, keyboard, and motion.
 - [Page states](#page-states) - **Mandatory:** Loading, empty, failed, denied, and disconnected.
 - [Feature rules](#feature-rules) - **Mandatory:** Behaviour that protects people's work and running instances.
+
+## Adding or changing a page
+
+Follow these steps in order. A smaller change skips only the steps that it can't affect.
+
+1. **Name the task.** Write one sentence that says who opens the page and what they come to do. Then choose the smallest
+   place that serves it: a part of an existing page, a side panel beside a list, a settings page, or a page of its own.
+   A new feature doesn't get an entry in the navigation by default. It needs one only if people start there, and if no
+   existing subject covers it.
+2. **Place it.** Find its area in the [navigation map](#navigation-map), and give its subject only one entry. If the
+   structure changes, update the map together with `web/src/app/areas.ts`, or with `web/src/app/settings-map.ts` for a
+   settings page.
+3. **Start from the most similar page.** Read it in full, and keep its structure unless the task requires another one.
+   These are in `web/src/features`:
+
+   | Kind | Example |
+   | --- | --- |
+   | List | `fleet/instances-page.tsx`, with its rows in `fleet/instance-table.tsx` |
+   | List with details in a side panel | `secrets/secrets-page.tsx` |
+   | Detail page | `DeploymentPage` in `fleet/deployment-pages.tsx` |
+   | Settings page | `settings/registry-panel.tsx` |
+   | Files and editor | `sessions/live-browser.tsx` |
+   | Form with several steps | `fleet/create-page.tsx` |
+
+4. **Use what exists.** Take [components](#components) from `web/src/ui`, colours from the [tokens](#colour), and words
+   from the [terminology](#terminology) table. If one is missing, add it to the shared set and this guide together.
+5. **Design every state.** Cover all [page states](#page-states), both themes, and the width of a phone. Try the longest
+   realistic names, and dozens of instances instead of three.
+6. **Add it to the visual suite.** Put the data in the fixtures in `web/tests/visual`, and an entry for the page and each
+   important state to `screens.spec.ts` or one of the `*-screens.ts` files. Put the label `visual` on the pull request,
+   as [development-workflow.md](development-workflow.md#targeted-verification) describes. Open the images of the changed
+   screens in all four combinations of desktop, phone, light, and dark. A passing suite doesn't show that a page looks
+   right, because nothing compares the images.
+7. **Review it as a first-time operator.** Use only what is on the screen to answer these questions. Correct the page if
+   an answer is missing:
+
+   - Where am I?
+   - What needs attention?
+   - What can I do next?
+   - What will this button change, and on which instances?
+
+   Then look for the faults that an operator found in the finished redesign:
+
+   - Tabs or buttons are cut off, especially on a phone.
+   - A value is clipped in a narrow panel, so that its important part is missing.
+   - A label is an internal word, or an error shows only its code.
+   - After a failure, the page suggests nothing. It has to show the reason and the next action, such as “Deploy again” or “Open
+     console”.
+   - An action silently leaves something out, such as a deployment that omits the changes in a draft.
 
 ## Direction
 
