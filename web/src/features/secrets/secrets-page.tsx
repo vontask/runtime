@@ -9,14 +9,15 @@ import {ScopeLink} from "@/features/fleet/scope-link";
 import {PlaceField, type PlaceValue} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
+import {DataTable, type Column} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Textarea} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
-import {Item, Menu} from "@/ui/menu";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending, Refusal} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {EXPOSURE_PERMISSION} from "./conversion-access";
 import {ExposureDialog} from "./conversion-dialog";
@@ -29,11 +30,56 @@ export function SecretsPage(): ReactElement {
     const [creating, setCreatorOpen] = useState(false);
     const [opened, setOpenedId] = useState<string>();
     const [exposed, setExposedSecret] = useState<Secret>();
+    const [search, setSearch] = useState("");
 
     // A secret for every environment also applies in the one being viewed.
     const secrets: readonly Secret[] = (data ?? []).filter(({environmentId}) => environment === undefined
         || environmentId === undefined
         || environmentId === environment.id);
+
+    const needle: string = search.trim().toLowerCase();
+    const shown: readonly Secret[] = secrets.filter(secret => secret.name.toLowerCase().includes(needle));
+
+    const columns: readonly Column<Secret>[] = [
+        {
+            key: "name",
+            label: "Name",
+            sort: secret => secret.name,
+            render: secret => (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => setOpenedId(secret.id)}
+                        className="text-left font-medium break-all decoration-edge underline-offset-3 hover:underline"
+                    >
+                        {secret.name}
+                    </button>
+                    {secret.unused === true && <span className="ml-2 text-note text-ink-mute">Unused</span>}
+                </>
+            ),
+        },
+        {key: "place", label: "Lives in", render: secret => <ScopeLink scopeId={secret.scopeId} />},
+        {
+            key: "environment",
+            label: "Environment",
+            above: "lg",
+            sort: secret => findEnvironment(secret.environmentId)?.name,
+            render: secret => findEnvironment(secret.environmentId)?.name ?? "All environments",
+        },
+        {
+            key: "version",
+            label: "Version",
+            numeric: true,
+            sort: secret => secret.latestVersion,
+            render: secret => `v${secret.latestVersion}`,
+        },
+        {
+            key: "changed",
+            label: "Changed",
+            sort: secret => secret.updatedAt,
+            render: secret => <Moment at={secret.updatedAt} />,
+        },
+    ];
 
     const selected: Secret | undefined = data?.find(secret => secret.id === opened);
 
@@ -44,7 +90,6 @@ export function SecretsPage(): ReactElement {
     return (
         <Page
             title="Secrets"
-            summary="Encrypted values that variables refer to by name. A release keeps the version it was created with."
             actions={secrets.length > 0 && create}
         >
             {error !== null && <Failure error={error} subject="secrets" retry={refetch} />}
@@ -58,53 +103,42 @@ export function SecretsPage(): ReactElement {
                 </Empty>
             )}
             {secrets.length > 0 && (
-                <Ledger label="Secrets" columns={["Name", "On", "Environment", "Version", "Changed", ""]}>
-                    {secrets.map(secret => (
-                        <tr key={secret.id}>
-                            <Cell>
-                                <button
-                                    type="button"
-                                    onClick={() => setOpenedId(secret.id)}
-                                    className="text-left font-mono text-code font-semibold break-all decoration-edge underline-offset-3 hover:underline"
-                                >
-                                    {secret.name}
-                                </button>
-                                {secret.unused === true && (
-                                    <span className="ml-2 text-note text-ink-mute">Unused</span>
+                <>
+                    <Toolbar label="Find secrets">
+                        <SearchField label="Search secrets" placeholder="Name" value={search} onChange={setSearch} />
+                    </Toolbar>
+                    {shown.length === 0
+                        ? (
+                            <Empty
+                                title="No secrets match"
+                                action={<Button onClick={() => setSearch("")}>Clear filters</Button>}
+                            />
+                        )
+                        : (
+                            <DataTable
+                                label="Secrets"
+                                rows={shown}
+                                columns={columns}
+                                identify={secret => secret.id}
+                                describe={secret => secret.name}
+                                order="name"
+                                menu={secret => (
+                                    <>
+                                        <Item icon="secret" onSelect={() => setOpenedId(secret.id)}>Show versions</Item>
+                                        {can(EXPOSURE_PERMISSION, secret) && (
+                                            <Item
+                                                icon="reveal"
+                                                note="In every variable that refers to it"
+                                                onSelect={() => setExposedSecret(secret)}
+                                            >
+                                                Turn into plaintext
+                                            </Item>
+                                        )}
+                                    </>
                                 )}
-                            </Cell>
-                            <Cell label="On"><ScopeLink scopeId={secret.scopeId} /></Cell>
-                            <Cell label="Environment">
-                                {findEnvironment(secret.environmentId)?.name ?? "All environments"}
-                            </Cell>
-                            <Cell label="Version"><span className="font-mono text-code">v{secret.latestVersion}</span></Cell>
-                            <Cell label="Changed"><Moment at={secret.updatedAt} /></Cell>
-                            <Cell>
-                                <Menu
-                                    trigger={(
-                                        <Button
-                                            small
-                                            tone="quiet"
-                                            icon="more"
-                                            aria-label={`Actions for ${secret.name}`}
-                                        />
-                                    )}
-                                >
-                                    <Item icon="secret" onSelect={() => setOpenedId(secret.id)}>Show versions</Item>
-                                    {can(EXPOSURE_PERMISSION, secret) && (
-                                        <Item
-                                            icon="reveal"
-                                            note="In every variable that refers to it"
-                                            onSelect={() => setExposedSecret(secret)}
-                                        >
-                                            Turn into plaintext
-                                        </Item>
-                                    )}
-                                </Menu>
-                            </Cell>
-                        </tr>
-                    ))}
-                </Ledger>
+                            />
+                        )}
+                </>
             )}
             {creating && <CreateDialog onClose={() => setCreatorOpen(false)} />}
             {selected !== undefined && <SecretDialog secret={selected} onClose={() => setOpenedId(undefined)} />}
@@ -286,7 +320,7 @@ function SecretDialog({secret, onClose}: SecretProps): ReactElement {
         <Dialog
             open
             title={name}
-            summary={<>On <ScopeLink scopeId={scopeId} /></>}
+            summary={<>Lives in <ScopeLink scopeId={scopeId} /></>}
             onClose={onClose}
         >
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">

@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -7,13 +7,15 @@ import type {Schema} from "@/api/client";
 import {templatesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
-import {buttonClass} from "@/ui/button";
+import {Button, buttonClass} from "@/ui/button";
+import {DataTable} from "@/ui/data-table";
 import {Checkbox} from "@/ui/field";
 import {Icon} from "@/ui/icon";
-import {Cell, Ledger} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {useParents} from "./scope-field";
 
@@ -24,6 +26,12 @@ export function ListPage(): ReactElement {
     const [archived, setArchivedShown] = useState(false);
     const {data, error, refetch} = useQuery(templatesQuery(id, archived));
     const templates: readonly Template[] = data ?? [];
+    const [search, setSearch] = useState("");
+    const navigate = useNavigate();
+    const needle: string = search.trim().toLowerCase();
+
+    const shown: readonly Template[] = templates.filter(({name, description}) => [name, description]
+        .some(text => text.toLowerCase().includes(needle)));
 
     const actions: ReactElement | false = holds("config.write") && (
         <>
@@ -50,8 +58,6 @@ export function ListPage(): ReactElement {
     return (
         <Page
             title="Templates"
-            summary={"A template describes a kind of application once, with variables for whatever differs. "
-                + "Each application uses one exact version of it."}
             actions={templates.length > 0 && actions}
         >
             {error !== null && data === undefined && <Failure error={error} subject="templates" retry={refetch} />}
@@ -63,9 +69,71 @@ export function ListPage(): ReactElement {
                 </Empty>
             )}
             {templates.length > 0 && (
-                <Ledger label="Templates" columns={["Name", "Belongs to", "Newest version", "Changed", ""]}>
-                    {templates.map(template => <TemplateRow key={template.id} template={template} />)}
-                </Ledger>
+                <>
+                    <Toolbar label="Find templates">
+                        <SearchField label="Search templates" placeholder="Name" value={search} onChange={setSearch} />
+                    </Toolbar>
+                    {shown.length === 0
+                        ? (
+                            <Empty
+                                title="No templates match"
+                                action={<Button onClick={() => setSearch("")}>Clear filters</Button>}
+                            />
+                        )
+                        : (
+                            <DataTable
+                                label="Templates"
+                                rows={shown}
+                                columns={[
+                                    {
+                                        key: "name",
+                                        label: "Name",
+                                        sort: template => template.name,
+                                        render: template => <TemplateName template={template} />,
+                                    },
+                                    {
+                                        key: "place",
+                                        label: "Lives in",
+                                        render: template => <ScopeLink scopeId={template.scopeId} />,
+                                    },
+                                    {
+                                        key: "version",
+                                        label: "Newest version",
+                                        numeric: true,
+                                        sort: template => template.latestVersion,
+                                        render: template => `v${template.latestVersion}`,
+                                    },
+                                    {
+                                        key: "changed",
+                                        label: "Changed",
+                                        above: "lg",
+                                        sort: template => template.updatedAt,
+                                        render: template => <Moment at={template.updatedAt} />,
+                                    },
+                                    {
+                                        key: "create",
+                                        label: "Create",
+                                        render: template => <CreateLink template={template} />,
+                                    },
+                                ]}
+                                identify={template => template.id}
+                                describe={template => template.name}
+                                order="name"
+                                menu={template => (
+                                    <Item
+                                        icon="right"
+                                        onSelect={() => void navigate({
+                                            to: "/$workspace/templates/$templateId",
+                                            params: {workspace: slug, templateId: template.id},
+                                            search: previous => ({env: previous.env}),
+                                        })}
+                                    >
+                                        Open
+                                    </Item>
+                                )}
+                            />
+                        )}
+                </>
             )}
             {data !== undefined && (
                 <div className="mt-4">
@@ -76,43 +144,43 @@ export function ListPage(): ReactElement {
     );
 }
 
-function TemplateRow({template}: {readonly template: Template}): ReactElement {
+function TemplateName({template}: {readonly template: Template}): ReactElement {
     const {slug} = useWorkspace();
-    const {id: templateId, name, description, scopeId, latestVersion, updatedAt, archivedAt} = template;
-    const usable: boolean = useParents(scopeId).length > 0 && archivedAt === undefined;
+    const {id: templateId, name, description, archivedAt} = template;
 
     return (
-        <tr>
-            <Cell>
-                <Link
-                    to="/$workspace/templates/$templateId"
-                    params={{workspace: slug, templateId}}
-                    search={previous => ({env: previous.env})}
-                    className="font-semibold break-words decoration-edge underline-offset-3 hover:underline"
-                >
-                    {name}
-                </Link>
-                {archivedAt !== undefined && <span className="ml-2 text-note text-ink-mute">Archived</span>}
-                {description !== "" && (
-                    <span className="line-clamp-2 max-w-xl text-note break-words text-ink-mute">{description}</span>
-                )}
-            </Cell>
-            <Cell label="Belongs to"><ScopeLink scopeId={scopeId} /></Cell>
-            <Cell label="Newest version"><span className="font-mono text-code">v{latestVersion}</span></Cell>
-            <Cell label="Changed"><Moment at={updatedAt} /></Cell>
-            <Cell>
-                {usable && (
-                    <Link
-                        to="/$workspace/templates/$templateId/apply"
-                        params={{workspace: slug, templateId}}
-                        search={previous => ({env: previous.env})}
-                        aria-label={`Create application from ${name}`}
-                        className={buttonClass("quiet", true)}
-                    >
-                        Create application
-                    </Link>
-                )}
-            </Cell>
-        </tr>
+        <>
+            <Link
+                to="/$workspace/templates/$templateId"
+                params={{workspace: slug, templateId}}
+                search={previous => ({env: previous.env})}
+                data-resource
+                className="font-medium break-words decoration-edge underline-offset-3 hover:underline"
+            >
+                {name}
+            </Link>
+            {archivedAt !== undefined && <span className="ml-2 text-note text-ink-mute">Archived</span>}
+            {description !== "" && (
+                <span className="line-clamp-1 max-w-xl text-note break-words text-ink-mute">{description}</span>
+            )}
+        </>
+    );
+}
+
+function CreateLink({template}: {readonly template: Template}): ReactElement | false {
+    const {slug} = useWorkspace();
+    const {id: templateId, name, scopeId, archivedAt} = template;
+    const usable: boolean = useParents(scopeId).length > 0 && archivedAt === undefined;
+
+    return usable && (
+        <Link
+            to="/$workspace/templates/$templateId/apply"
+            params={{workspace: slug, templateId}}
+            search={previous => ({env: previous.env})}
+            aria-label={`Create application from ${name}`}
+            className={buttonClass("quiet", true)}
+        >
+            Create application
+        </Link>
     );
 }

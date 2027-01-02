@@ -6,12 +6,15 @@ import type {ReactElement} from "react";
 import type {Schema} from "@/api/client";
 import {instancesQuery, transfersQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {Button} from "@/ui/button";
 import {Digest} from "@/ui/copy";
+import {DataTable, type Column} from "@/ui/data-table";
 import {Choice} from "@/ui/field";
-import {Cell, Ledger, More} from "@/ui/ledger";
+import {More} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {TransferControls, TransferProgress, TransferStatus} from "./transfer-parts";
 import {isMoving, nameTransfer} from "./transfer-text";
@@ -43,6 +46,7 @@ const RESTING_PERIOD = 15_000;
 export function TransfersPage(): ReactElement {
     const {id, holds} = useWorkspace();
     const [filter, setStateFilter] = useState<Filter>("unfinished");
+    const [search, setSearch] = useState("");
 
     const query = useInfiniteQuery({
         ...transfersQuery(id, {state: STATES[filter]}),
@@ -56,14 +60,62 @@ export function TransfersPage(): ReactElement {
     const names = new Map((instances.data ?? []).map(instance => [instance.id, instance.name]));
     const items: readonly Transfer[] | undefined = data?.pages.flatMap(page => page.items);
 
+    const needle: string = search.trim().toLowerCase();
+
+    const shown: readonly Transfer[] = (items ?? []).filter(transfer => [
+        nameTransfer(transfer),
+        names.get(transfer.source.instanceId ?? "") ?? "",
+        names.get(transfer.target.instanceId ?? "") ?? "",
+        transfer.author.name,
+    ].some(text => text.toLowerCase().includes(needle)));
+
+    const columns: readonly Column<Transfer>[] = [
+        {
+            key: "file",
+            label: "File",
+            sort: nameTransfer,
+            render: transfer => (
+                <>
+                    <span className="font-medium break-all">{nameTransfer(transfer)}</span>
+                    {transfer.digest !== undefined && (
+                        <span className="block"><Digest value={transfer.digest} /></span>
+                    )}
+                </>
+            ),
+        },
+        {key: "from", label: "From", above: "lg", render: ({source}) => <TransferPlace end={source} names={names} />},
+        {key: "to", label: "To", render: ({target}) => <TransferPlace end={target} names={names} />},
+        {key: "state", label: "State", render: transfer => <TransferStatus transfer={transfer} />},
+        {key: "progress", label: "Progress", render: transfer => <TransferProgress transfer={transfer} />},
+        {
+            key: "started",
+            label: "Started",
+            above: "xl",
+            sort: transfer => transfer.createdAt,
+            render: transfer => (
+                <>
+                    <Moment at={transfer.createdAt} />
+                    <span className="block text-note text-ink-mute">{transfer.author.name}</span>
+                </>
+            ),
+        },
+        {key: "controls", label: "Actions", render: transfer => <TransferControls transfer={transfer} />},
+    ];
+
     return (
         <Page
             title="Transfers"
-            summary="Large files on their way to or from this workspace. Finished transfers stay listed for 30 days."
+            summary="Finished transfers stay listed for 30 days."
         >
-            <div className="mb-3">
+            <Toolbar label="Find transfers">
+                <SearchField
+                    label="Search transfers"
+                    placeholder="File, instance, or person"
+                    value={search}
+                    onChange={setSearch}
+                />
                 <Choice label="State" value={filter} options={FILTERS} onChange={setStateFilter} />
-            </div>
+            </Toolbar>
             {error !== null && items === undefined && <Failure error={error} subject="transfers" retry={refetch} />}
             {items === undefined && error === null && <Pending />}
             {items?.length === 0 && (
@@ -71,30 +123,21 @@ export function TransfersPage(): ReactElement {
                     Uploads and downloads of an instance's files, and uploads of assets, appear here.
                 </Empty>
             )}
-            {items !== undefined && items.length > 0 && (
-                <Ledger label="Transfers" columns={["File", "From", "To", "State", "Progress", "Started", ""]}>
-                    {items.map(transfer => (
-                        <tr key={transfer.id}>
-                            <Cell>
-                                <span className="font-mono text-code font-semibold break-all">
-                                    {nameTransfer(transfer)}
-                                </span>
-                                {transfer.digest !== undefined && (
-                                    <span className="block"><Digest value={transfer.digest} /></span>
-                                )}
-                            </Cell>
-                            <Cell label="From"><TransferPlace end={transfer.source} names={names} /></Cell>
-                            <Cell label="To"><TransferPlace end={transfer.target} names={names} /></Cell>
-                            <Cell label="State"><TransferStatus transfer={transfer} /></Cell>
-                            <Cell label="Progress"><TransferProgress transfer={transfer} /></Cell>
-                            <Cell label="Started">
-                                <Moment at={transfer.createdAt} />
-                                <span className="block text-note text-ink-mute">{transfer.author.name}</span>
-                            </Cell>
-                            <Cell><TransferControls transfer={transfer} /></Cell>
-                        </tr>
-                    ))}
-                </Ledger>
+            {items !== undefined && items.length > 0 && shown.length === 0 && (
+                <Empty
+                    title="No transfers match"
+                    action={<Button onClick={() => setSearch("")}>Clear filters</Button>}
+                />
+            )}
+            {shown.length > 0 && (
+                <DataTable
+                    label="Transfers"
+                    rows={shown}
+                    columns={columns}
+                    identify={transfer => transfer.id}
+                    describe={nameTransfer}
+                    order="-started"
+                />
             )}
             <More query={query} />
         </Page>
