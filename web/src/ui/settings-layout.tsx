@@ -8,6 +8,8 @@ import {Heading, Item, Menu} from "./menu";
 export interface SettingsEntry {
     readonly key: string;
     readonly label: string;
+    /** A few words below the label, where it alone could be mistaken for another page. */
+    readonly note?: string | undefined;
     readonly selected: boolean;
     readonly link: Pick<LinkProps, "to" | "params">;
 }
@@ -55,7 +57,12 @@ export function SettingsLayout({label, groups, children}: LayoutProps): ReactEle
                                     aria-current={item.selected ? "page" : undefined}
                                     className={`relative flex min-h-7 items-center rounded-sm px-2 py-1 -outline-offset-2 transition-colors duration-100 ${item.selected ? "bg-hover font-medium text-ink before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:bg-azure" : "text-ink-soft hover:bg-hover hover:text-ink"}`}
                                 >
-                                    {item.label}
+                                    <span>
+                                        {item.label}
+                                        {item.note !== undefined && (
+                                            <span className="block text-note font-normal text-ink-mute">{item.note}</span>
+                                        )}
+                                    </span>
                                 </Link>
                             ))}
                         </div>
@@ -82,6 +89,7 @@ export function SettingsLayout({label, groups, children}: LayoutProps): ReactEle
                                     <Item
                                         key={item.key}
                                         checked={item.selected}
+                                        note={item.note}
                                         onSelect={() => void navigate({...item.link, search: keepEnvironment})}
                                     >
                                         {item.label}

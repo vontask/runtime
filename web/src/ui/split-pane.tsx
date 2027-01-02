@@ -211,7 +211,7 @@ export function SideDrawer({label, open, side = "left", trigger, children, onCha
                 <Primitive.Overlay className="fixed inset-0 z-40 bg-veil" />
                 <Primitive.Content
                     aria-describedby={undefined}
-                    className={`fixed inset-y-0 z-50 flex w-[min(20rem,88vw)] flex-col bg-ground shadow-float outline-none ${side === "left" ? "left-0 data-[state=open]:animate-slide" : "right-0 data-[state=open]:animate-rise"}`}
+                    className={`fixed inset-y-0 z-50 flex flex-col bg-ground shadow-float outline-none ${side === "left" ? "left-0 w-[min(20rem,88vw)] data-[state=open]:animate-slide" : "right-0 w-full data-[state=open]:animate-rise sm:w-[28rem]"}`}
                 >
                     <Primitive.Title className="sr-only">{label}</Primitive.Title>
                     {children}

@@ -106,19 +106,28 @@ export function Refusal({error}: {readonly error: unknown}): ReactElement | null
 }
 
 interface CalloutProps {
-    readonly tone?: "warning" | "neutral";
+    readonly tone?: "failed" | "warning" | "neutral";
     readonly children: ReactNode;
 }
 
-export function Callout({tone = "neutral", children}: CalloutProps): ReactElement {
-    const colour: string = tone === "warning" ? "bg-warn-wash text-warn" : "bg-sunk text-ink-soft";
+const CALLOUTS = {
+    failed: "bg-fail-wash text-fail",
+    warning: "bg-warn-wash text-warn",
+    neutral: "bg-sunk text-ink-soft",
+} as const;
 
+export function Callout({tone = "neutral", children}: CalloutProps): ReactElement {
     return (
-        <div className={`flex gap-2 rounded-sm px-3 py-2 ${colour}`}>
-            {tone === "warning" && <Icon name="warning" className="mt-0.5" />}
+        <div className={`flex gap-2 rounded-sm px-3 py-2 ${CALLOUTS[tone]}`}>
+            {tone !== "neutral" && <Icon name="warning" className="mt-0.5" />}
             <div className="min-w-0 flex-1">{children}</div>
         </div>
     );
+}
+
+/** The code behind a message, small and below the words. People search for it and quote it in a report. */
+export function CodeNote({code}: {readonly code: string}): ReactElement {
+    return <span className="block text-note">Code: <code className="font-mono">{code}</code></span>;
 }
 
 interface PendingProps {

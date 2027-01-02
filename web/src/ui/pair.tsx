@@ -27,7 +27,7 @@ export function Pair({label, wanted, seen, equal, moving = false}: PairProps): R
     const colour: string = moving ? "bg-sunk text-ink-soft" : "bg-warn-wash text-warn";
 
     return (
-        <span className="inline-flex flex-wrap items-stretch sm:flex-nowrap gap-y-0.5 align-middle text-note whitespace-nowrap">
+        <span className="inline-flex flex-wrap items-stretch gap-y-0.5 align-middle text-note whitespace-nowrap">
             <span className="sr-only">{label} differs. </span>
             <span className="cut-end flex h-6 items-center gap-1 rounded-l-xs bg-hover pr-3 pl-2 text-ink">
                 <span className="text-ink-mute">wants</span>

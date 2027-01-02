@@ -77,12 +77,16 @@ export function Glyph({tone}: {readonly tone: StatusTone}): ReactElement {
 
 interface StatusProps {
     readonly tone: StatusTone;
+    /** Breaks a long state onto further lines where space is short, such as on phones. */
+    readonly wrapping?: boolean;
     readonly children: ReactNode;
 }
 
-export function Status({tone, children}: StatusProps): ReactElement {
+export function Status({tone, wrapping = false, children}: StatusProps): ReactElement {
     return (
-        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${COLOURS[tone]}`}>
+        <span
+            className={`inline-flex items-center gap-1.5 ${wrapping ? "" : "whitespace-nowrap"} ${COLOURS[tone]}`}
+        >
             <Glyph tone={tone} />
             {children}
         </span>
