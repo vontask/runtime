@@ -98,6 +98,13 @@ export function useKept<T>(owner: string, slot: string, initial: () => T): reado
 
     const [value, setKeptValue] = useState<T>(first);
 
+    // Another editor of the same owner that has just closed may have cleared the store.
+    useEffect(() => {
+        if (value !== undefined && keep.read(owner, slot) !== value) {
+            keep.write(owner, slot, value);
+        }
+    }, [keep, owner, slot, value]);
+
     const update: Update<T> = useCallback(next => {
         const stored: unknown = keep.read(owner, slot);
         const current: T = stored === undefined ? first : stored as T;
@@ -136,4 +143,15 @@ export function keepPlace(keep: FileKeep, path: string): PlaceStore {
         read: () => keep.read(PLACES, path) as CodePosition | undefined,
         write: position => keep.write(PLACES, path, position),
     };
+}
+
+/** Forgets an editor that closes without unsaved work, so that what was only read does not stay in memory. */
+export function useCleanup(owner: string): void {
+    const keep: FileKeep = useKeep();
+
+    useEffect(() => () => {
+        if (!keep.unsaved().has(owner)) {
+            keep.forget(owner);
+        }
+    }, [keep, owner]);
 }

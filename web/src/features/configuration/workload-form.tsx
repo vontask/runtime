@@ -6,8 +6,10 @@ import {CodeView} from "@/ui/code";
 import {Choice} from "@/ui/field";
 import {Failure, Pending} from "@/ui/notice";
 
+import {useKept, useUnsaved} from "@/features/files/file-keep";
+
 import {createKey} from "./layers";
-import {SaveBar, type EditorBody} from "./save-bar";
+import {EditorArea, SaveBar, type EditorBody} from "./save-bar";
 import {CrashSection} from "./workload-crash";
 import {readDrafts, writeDrafts, type WorkloadDrafts} from "./workload-drafts";
 import {useInheritance} from "./workload-inheritance";
@@ -72,7 +74,7 @@ type FormView = "settings" | "document";
 /** Says why nothing can be added to the draft. A mistake in the JSON is explained below the text. */
 function explainBlock(result: Fields | undefined, view: FormView): string | undefined {
     if (result !== undefined) {
-        return "This layer changes nothing yet.";
+        return "Nothing is changed yet.";
     }
 
     return view === "settings" ? "Correct or complete the values above first." : undefined;
@@ -84,15 +86,19 @@ interface LayerProps {
 }
 
 function LayerForm({body, inherited}: LayerProps): ReactElement {
-    const {node, held, onSave} = body;
+    const {node, owner, held, onSave} = body;
     const stored: Fields | undefined = held?.change?.workload ?? held?.entry?.workload;
     const base: Fields = resolveWorkload(inherited);
     const first: boolean = stored === undefined && inherited.length === 0;
-    const [layer, setLayerFields] = useState<Fields>(stored ?? (first ? STARTER : {}));
-    const [drafts, setFormDrafts] = useState<WorkloadDrafts>(() => readDrafts(layer, base));
-    const [view, setFormView] = useState<FormView>(first ? "document" : "settings");
-    const [initial, setInitialText] = useState(() => JSON.stringify(layer, null, 2));
-    const [text, setJsonText] = useState(initial);
+    const origin: Fields = stored ?? (first ? STARTER : {});
+    const [layer, setLayerFields] = useKept<Fields>(owner, "fields", () => origin);
+    const [drafts, setFormDrafts] = useKept<WorkloadDrafts>(owner, "drafts", () => readDrafts(layer, base));
+    const [view, setFormView] = useKept<FormView>(owner, "view", () => first ? "document" : "settings");
+    const [text, setJsonText] = useKept(owner, "document", () => JSON.stringify(layer, null, 2));
+    const [initial, setInitialText] = useState(text);
+
+    /** The form writes some values in another way than they were stored, which is not a change. */
+    const [untouched] = useState(() => JSON.stringify(writeDrafts(origin, readDrafts(origin, base), base).layer));
     const [refused, setSwitchRefused] = useState(false);
 
     const written = writeDrafts(layer, drafts, base);
@@ -101,6 +107,11 @@ function LayerForm({body, inherited}: LayerProps): ReactElement {
     const settings: Fields | undefined = written.valid ? written.layer : undefined;
     const result: Fields | undefined = view === "document" ? document : settings;
     const vacant: boolean = stored === undefined && result !== undefined && Object.keys(result).length === 0;
+
+    // Text that cannot be read was written by somebody, because everything that is stored can be.
+    const content: string | undefined = result === undefined ? undefined : JSON.stringify(result);
+
+    useUnsaved(owner, content !== JSON.stringify(origin) && content !== untouched);
 
     function switchView(next: FormView): void {
         // Leaving a view with a mistake in it would lose what was typed there.
@@ -123,8 +134,17 @@ function LayerForm({body, inherited}: LayerProps): ReactElement {
         setFormDrafts(current => ({...current, [name]: draft}));
     }
 
+    const bar: ReactElement = (
+        <SaveBar
+            body={body}
+            blocked={result === undefined || vacant}
+            reason={explainBlock(result, view)}
+            onSave={() => result !== undefined && onSave({workload: result})}
+        />
+    );
+
     return (
-        <>
+        <EditorArea bar={bar}>
             <Choice
                 label="Edit as"
                 value={view}
@@ -239,13 +259,7 @@ function LayerForm({body, inherited}: LayerProps): ReactElement {
                     </p>
                 </>
             )}
-            <SaveBar
-                body={body}
-                blocked={result === undefined || vacant}
-                reason={explainBlock(result, view)}
-                onSave={() => result !== undefined && onSave({workload: result})}
-            />
-        </>
+        </EditorArea>
     );
 }
 

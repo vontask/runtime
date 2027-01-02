@@ -1,0 +1,99 @@
+import {Link} from "@tanstack/react-router";
+import {useEffect, useRef} from "react";
+import type {ReactElement} from "react";
+
+import {listParents} from "./file-nodes";
+
+export interface CrumbStep {
+    readonly name: string;
+    readonly path: string;
+}
+
+function nameEntry(path: string): string {
+    return path.slice(path.lastIndexOf("/") + 1);
+}
+
+/** Lists the folders above a path, beginning with the top. */
+export function listSteps(root: string, path: string): readonly CrumbStep[] {
+    return path === ""
+        ? []
+        : [{name: root, path: ""}, ...listParents(path).map(folder => ({name: nameEntry(folder), path: folder}))];
+}
+
+/** Moves the focus to the name of the open entry, once an editor that had it has closed. */
+export function focusPlace(): void {
+    document.querySelector<HTMLElement>("[data-place]")?.focus();
+}
+
+interface CrumbProps {
+    readonly steps: readonly CrumbStep[];
+    readonly name: string;
+    /** The path of the open folder or file. */
+    readonly place: string;
+    readonly folder?: boolean;
+}
+
+/** The way to an open folder or file. Every folder in it can be opened. */
+export function FileCrumbs({steps, name, place, folder = false}: CrumbProps): ReactElement {
+    const shown = useRef(place);
+
+    // The link that was followed is gone. Going back returns to the entry that was opened, and otherwise the new place
+    // takes over the focus and is read out.
+    useEffect(() => {
+        const previous: string = shown.current;
+
+        shown.current = place;
+
+        // A tree keeps the focus while somebody moves through it with the keyboard.
+        if (previous === place || document.activeElement?.closest("[role=tree]") !== null) {
+            return;
+        }
+
+        const inside: string = place === "" ? "" : `${place}/`;
+        const [child = ""] = previous.startsWith(inside) ? previous.slice(inside.length).split("/") : [];
+
+        const link: HTMLElement | null = child === "" || !folder
+            ? null
+            : document.querySelector(`a[data-entry="${CSS.escape(`${inside}${child}`)}"]`);
+
+        if (link === null) {
+            focusPlace();
+        } else {
+            link.focus();
+        }
+    }, [place, folder]);
+
+    return (
+        <nav aria-label="Folder" className="min-w-0">
+            <ol className="flex flex-wrap items-center gap-x-1.5">
+                {steps.map(({name: label, path}) => (
+                    <li key={path} className="flex items-center gap-1.5">
+                        <Link
+                            to="."
+                            search={previous => ({
+                                ...previous,
+                                path: path === "" ? undefined : path,
+                                file: undefined,
+                                item: undefined,
+                            })}
+                            className="break-all text-ink-soft decoration-edge underline-offset-3 hover:text-ink hover:underline pointer-coarse:py-1"
+                        >
+                            {label}
+                        </Link>
+                        <span aria-hidden="true" className="text-ink-mute">/</span>
+                    </li>
+                ))}
+                <li>
+                    <h2
+                        data-place=""
+                        tabIndex={-1}
+                        aria-current="page"
+                        className="font-medium break-all outline-none"
+                    >
+                        {name}
+                    </h2>
+                </li>
+            </ol>
+        </nav>
+    );
+}
