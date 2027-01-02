@@ -764,20 +764,17 @@ func (handler *Handler) runWaitStep(
 	duration := time.Duration(*step.seconds) * time.Second
 	limit := time.Duration(step.timeoutSeconds) * time.Second
 
-	waitCtx, cancel := context.WithTimeout(runCtx, limit)
-	defer cancel()
-
-	timer := time.NewTimer(duration)
+	// One timer, because two that end together would let chance decide whether a wait as long as its limit succeeds.
+	timer := time.NewTimer(min(duration, limit))
 	defer timer.Stop()
 
 	select {
 	case <-runCtx.Done():
 		return nil
-	case <-waitCtx.Done():
-		if runCtx.Err() != nil {
-			return nil
-		}
+	case <-timer.C:
+	}
 
+	if duration > limit {
 		return handler.withRun(workerCtx, claim, func(tx pgx.Tx) error {
 			_, err := tx.Exec(
 				workerCtx,
@@ -789,19 +786,19 @@ func (handler *Handler) runWaitStep(
 
 			return err
 		})
-	case <-timer.C:
-		return handler.withRun(workerCtx, claim, func(tx pgx.Tx) error {
-			_, err := tx.Exec(
-				workerCtx,
-				`UPDATE workflow_instance_results SET state = 'succeeded', started_at = clock_timestamp(),
-					finished_at = clock_timestamp()
-				 WHERE run_id = $1 AND position = $2 AND state IN ('pending', 'running')`,
-				claim.id, step.position,
-			)
-
-			return err
-		})
 	}
+
+	return handler.withRun(workerCtx, claim, func(tx pgx.Tx) error {
+		_, err := tx.Exec(
+			workerCtx,
+			`UPDATE workflow_instance_results SET state = 'succeeded', started_at = clock_timestamp(),
+				finished_at = clock_timestamp()
+			 WHERE run_id = $1 AND position = $2 AND state IN ('pending', 'running')`,
+			claim.id, step.position,
+		)
+
+		return err
+	})
 }
 
 func (handler *Handler) runStep(
