@@ -100,13 +100,16 @@ export function Shell(): ReactElement {
     const [palette, setPaletteOpen] = useState(false);
     const [slot, setCrumbSlot] = useState<HTMLElement | null>(null);
     const pathname: string = useRouterState({select: state => state.location.pathname});
-    const segment: string = pathname.split("/")[2] ?? "";
+    const [, , segment = "", , view] = pathname.split("/");
     const layered: boolean = useMatches({select: matches => matches.some(match => match.staticData.environments)});
     const settings: boolean = useMatches({select: matches => matches.some(match => match.staticData.settings)});
-    const nested: boolean = useMatches({select: matches => matches.some(match => match.staticData.tree)});
+    const applicable: boolean = useMatches({select: matches => matches.some(match => match.staticData.tree)});
     const sidebar: PanelState = usePanel("sidebar", {initial: 208, minimum: 176, maximum: 320});
     const applications: PanelState = usePanel("applications", {initial: 256, minimum: 192, maximum: 480});
     const sheet = useRef<HTMLElement>(null);
+
+    // The configuration has a tree of files, and reaches the other applications through a switch above it.
+    const nested: boolean = applicable && view !== "configuration";
 
     useShortcuts({onSearch: () => setPaletteOpen(true), onSidebar: sidebar.toggle});
 

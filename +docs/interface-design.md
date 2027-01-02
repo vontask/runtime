@@ -315,6 +315,9 @@ continuously. Reduced motion removes all of it.
 - **Live files and configuration side by side.** An instance's files switch between the two in place. The open path, the
   open folders, and the place in the text are shared. Each side keeps its own unsaved text, and a file that is missing on
   one side is explained there.
+- **One tree at a time.** A page with a tree of files replaces the tree of applications with `ScopeSwitch`. While no file
+  is open, the area beside the tree shows what deserves attention, such as unsaved text, draft changes, overrides, and
+  recent files, instead of repeating the tree.
 - **Unsaved text.** Only the person's own choice discards it. Moving between files keeps it, and leaving the page asks. If a file changed in the meantime, keep the text, show the
   difference, and replace exactly the version that was shown.
 - **Consequences.** Before a deployment, removal, or revocation, say what will stop and what can be undone.

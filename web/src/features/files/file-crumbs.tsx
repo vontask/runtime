@@ -61,7 +61,8 @@ export function FileCrumbs({steps, name, place, folder = false}: CrumbProps): Re
             ? null
             : document.querySelector(`a[data-entry="${CSS.escape(`${inside}${child}`)}"]`);
 
-        if (link === null) {
+        // Beside a tree the list is there but hidden, and cannot take the focus.
+        if (link === null || link.getClientRects().length === 0) {
             focusPlace();
         } else {
             link.focus();

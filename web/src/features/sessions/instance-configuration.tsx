@@ -66,8 +66,8 @@ export function InstanceConfiguration({instance, node, environment, lead, onLive
                         files={files}
                         note={(
                             <>
-                                Changes go to your draft. Once published, they reach every instance of{" "}
-                                {node.scope.name} in {environment.name} at the next deployment.
+                                Edits go to your draft and reach every instance of {node.scope.name} in{" "}
+                                {environment.name} with the next deployment.
                                 {describe(state.effective?.revision)}
                             </>
                         )}

@@ -1,19 +1,34 @@
 import type {ReactElement, ReactNode} from "react";
 
+import {Button} from "@/ui/button";
 import {Choice} from "@/ui/field";
+import type {IconName} from "@/ui/icon";
+import {Divider, Item, Menu} from "@/ui/menu";
 import {PanelToggle, SplitPane, usePanel, type PanelState} from "@/ui/split-pane";
 import {SearchField} from "@/ui/toolbar";
 
 import {useMode, type FileMode} from "./file-mode";
 
+const MODES: readonly {readonly value: FileMode; readonly label: string}[] = [
+    {value: "tree", label: "Tree"},
+    {value: "explorer", label: "Explorer"},
+];
+
 const LIMITS = {initial: 280, minimum: 200, maximum: 560} as const;
+
+interface FrameAction {
+    readonly label: string;
+    readonly icon: IconName;
+    readonly onSelect: () => void;
+}
 
 interface FrameProps {
     /** Chooses what is shown, such as the live files or the configuration. */
     readonly lead?: ReactNode;
     /** Says in one line what a change here does. */
     readonly note: ReactNode;
-    readonly actions?: ReactNode;
+    /** A narrow window moves them into a menu, together with the choice of a view. */
+    readonly actions?: readonly FrameAction[];
     readonly panel: PanelState;
     readonly tree: ReactNode;
     readonly children: ReactNode;
@@ -25,7 +40,7 @@ export function useTreePanel(): PanelState {
 }
 
 /** The bar and the areas that live files and configuration have in common, so switching moves nothing. */
-export function FileFrame({lead, note, actions, panel, tree, children}: FrameProps): ReactElement {
+export function FileFrame({lead, note, actions = [], panel, tree, children}: FrameProps): ReactElement {
     const [mode, selectMode] = useMode();
 
     return (
@@ -33,14 +48,26 @@ export function FileFrame({lead, note, actions, panel, tree, children}: FramePro
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-rule bg-ground px-3 py-1.5">
                 {mode === "tree" && <PanelToggle label="project tree" panel={panel} />}
                 {lead}
-                <div className="min-w-0 flex-1 basis-64 text-note text-ink-soft">{note}</div>
-                {actions}
-                <Choice<FileMode>
-                    label="View"
-                    value={mode}
-                    options={[{value: "tree", label: "Tree"}, {value: "explorer", label: "Explorer"}]}
-                    onChange={selectMode}
-                />
+                <div className="min-w-0 flex-1 basis-64 text-note text-ink-soft max-md:order-2 max-md:basis-48">
+                    {note}
+                </div>
+                <span className="flex items-center gap-3 max-md:hidden">
+                    {actions.map(({label, icon, onSelect}) => (
+                        <Button key={label} small tone="quiet" icon={icon} onClick={onSelect}>{label}</Button>
+                    ))}
+                    <Choice<FileMode> label="View" value={mode} options={MODES} onChange={selectMode} />
+                </span>
+                <span className="ml-auto md:hidden">
+                    <Menu trigger={<Button small tone="quiet" icon="more" aria-label="View and more" />}>
+                        {MODES.map(({value, label}) => (
+                            <Item key={value} checked={mode === value} onSelect={() => selectMode(value)}>{label}</Item>
+                        ))}
+                        {actions.length > 0 && <Divider />}
+                        {actions.map(({label, icon, onSelect}) => (
+                            <Item key={label} icon={icon} onSelect={onSelect}>{label}</Item>
+                        ))}
+                    </Menu>
+                </span>
             </div>
             {mode === "tree"
                 ? <SplitPane label="Project tree" panel={panel} pane={tree}>{children}</SplitPane>

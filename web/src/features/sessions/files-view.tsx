@@ -140,7 +140,7 @@ export function FilesView({instance, access, provider}: ViewProps): ReactElement
             {side === "live" && places.length > 1 && (
                 <Select
                     aria-label="Directory"
-                    className="w-auto! max-w-48 [&>select]:h-7"
+                    className="w-auto! max-w-48 max-md:order-1 [&>select]:h-7"
                     value={volume ?? ""}
                     onChange={event => {
                         const chosen: string = event.target.value;

@@ -177,6 +177,17 @@ async function awaitPreview(page: Page): Promise<void> {
 const SESSION = `instances/${uuid("instance/north/production/1")}`;
 
 const PEER = `${base}/${SESSION}`;
+const PEER_INSTANCE = data.instances.find(item => SESSION.endsWith(item.id))!;
+
+/** Chooses the explorer, which a narrow window offers in a menu. */
+async function explore(page: Page, size: keyof typeof SIZES): Promise<void> {
+    if (size === "phone") {
+        await page.getByRole("button", {name: "View and more"}).click();
+        await page.getByRole("menuitem", {name: "Explorer"}).click();
+    } else {
+        await page.getByText("Explorer", {exact: true}).click();
+    }
+}
 
 const STOPPED = {
     ...data.instances.find(item => SESSION.endsWith(item.id))!,
@@ -1182,7 +1193,16 @@ const SCREENS: readonly Screen[] = [
     {
         name: "files",
         path: `${PEER}/files`,
-        act: page => expect(page.getByRole("link", {name: "notes.txt"})).toBeVisible(),
+        overrides: {
+            [SESSION]: {
+                ...PEER_INSTANCE,
+                observed: {...PEER_INSTANCE.observed, drifted: ["config/server.yaml", "server.properties"]},
+            },
+        },
+        act: async (page, size) => {
+            await expect(page.getByRole("link", {name: size === "phone" ? "notes.txt" : "config/server.yaml"}).first())
+                .toBeVisible();
+        },
     },
     {
         name: "files-protected",
@@ -1193,8 +1213,13 @@ const SCREENS: readonly Screen[] = [
             ]},
             [`${SESSION}/protected-paths`]: data.protectedPaths,
         },
-        act: async page => {
-            await page.getByRole("button", {name: "Protected paths"}).click();
+        act: async (page, size) => {
+            if (size === "phone") {
+                await page.getByRole("button", {name: "View and more"}).click();
+                await page.getByRole("menuitem", {name: "Protected paths"}).click();
+            } else {
+                await page.getByRole("button", {name: "Protected paths"}).click();
+            }
 
             const panel = page.getByRole("dialog", {name: "Protected paths"});
 
@@ -1212,8 +1237,8 @@ const SCREENS: readonly Screen[] = [
     {
         name: "files-explorer",
         path: `${PEER}/files`,
-        act: async page => {
-            await page.getByText("Explorer", {exact: true}).click();
+        act: async (page, size) => {
+            await explore(page, size);
             await expect(page.getByRole("searchbox", {name: "Filter by name"})).toBeVisible();
         },
     },
@@ -1222,7 +1247,7 @@ const SCREENS: readonly Screen[] = [
         path: `${PEER}/files?path=config&file=server.yaml`,
         act: async page => {
             await page.getByText("Configuration", {exact: true}).first().click();
-            await expect(page.getByText(/Changes go to your draft/)).toBeVisible();
+            await expect(page.getByText(/Edits go to your draft/)).toBeVisible();
             await expect(page.getByRole("heading", {level: 2, name: "server.yaml"})).toBeVisible();
         },
     },
@@ -1241,6 +1266,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-selected",
+        explorer: true,
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("checkbox", {name: "Select notes.txt"}).check();
@@ -1250,6 +1276,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-delete-managed",
+        explorer: true,
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("button", {name: "Actions for server.properties"}).click();
@@ -1259,6 +1286,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-upload",
+        explorer: true,
         path: `${PEER}/files`,
         overrides: {
             [`POST ${SESSION}/files/transfers`]: {...data.transfers[0], id: "sent"},
@@ -1315,6 +1343,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-copy",
+        explorer: true,
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("button", {name: "Actions for notes.txt"}).click();
@@ -1342,6 +1371,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-mode",
+        explorer: true,
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("button", {name: "Actions for notes.txt"}).click();
@@ -1549,7 +1579,15 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("The details list every violation")).toHaveCount(0);
         },
     },
-    {name: "configuration-all", path: `${base}/scopes/${north}/configuration`},
+    {name: "configuration-all", path: `${base}/scopes/${north}/configuration`, working: true},
+    {
+        name: "configuration-switch",
+        path: `${base}/scopes/${north}/configuration?env=production`,
+        act: async page => {
+            await page.getByRole("button", {name: /open another application or group/}).click();
+            await expect(page.getByRole("tree", {name: "Applications"})).toBeVisible();
+        },
+    },
     {
         name: "configuration-file",
         path: `${base}/scopes/${north}/configuration?env=production&item=file:config/server.yaml`,
@@ -1573,8 +1611,8 @@ const SCREENS: readonly Screen[] = [
     {
         name: "configuration-explorer",
         path: `${base}/scopes/${north}/configuration?env=production`,
-        act: async page => {
-            await page.getByText("Explorer", {exact: true}).click();
+        act: async (page, size) => {
+            await explore(page, size);
             await page.getByRole("link", {name: "Variables"}).click();
             await expect(page.getByRole("link", {name: "DATABASE_PASSWORD"})).toBeVisible();
         },
@@ -2691,6 +2729,10 @@ async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promi
             ([key, value]) => localStorage.setItem(key, value),
             [`runtime.draft.${uuid("workspace")}`, uuid("draft")] as const,
         );
+    }
+
+    if (screen.explorer === true) {
+        await page.addInitScript(() => localStorage.setItem("runtime.files.mode", "explorer"));
     }
 
     await page.goto(screen.path);

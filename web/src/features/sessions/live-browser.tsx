@@ -12,6 +12,7 @@ import {useKeep, useMarked} from "@/features/files/file-keep";
 import {pickIcon} from "@/features/files/file-icon";
 import {useFolders, useMode} from "@/features/files/file-mode";
 import type {FileNode} from "@/features/files/file-nodes";
+import {FileOverview, useRecent, type OverviewEntry} from "@/features/files/file-overview";
 import {FileTree, type NodeLook} from "@/features/files/file-tree";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
@@ -28,7 +29,7 @@ import {joinPath, splitPath} from "./file-path";
 import {FileSearch} from "./file-search";
 import type {UploadQueue} from "./file-upload";
 import {useLiveTree, type Entry, type LiveTree} from "./live-tree";
-import {ProtectedPaths} from "./protected-paths";
+import {ProtectedPaths, useProtection} from "./protected-paths";
 import type {SessionAccess} from "./session-access";
 import {SessionRefusal} from "./session-notice";
 
@@ -63,15 +64,16 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
     const [searched, setSearchFolder] = useState<string>();
     /** Grows with every change, so that a selection ends with what was done to it. */
     const [round, setChangeRound] = useState(0);
+    const [protecting, setShieldsOpen] = useState(false);
+    const shielded: boolean = useProtection(instance);
     const chooser = useRef<HTMLInputElement>(null);
     const target = useRef(folder);
     const actions = useFileActions(() => setChangeRound(round + 1));
     const open: string | undefined = file === undefined ? undefined : joinPath(folder, file);
 
-    const {opened, toggle, collapse} = useFolders(
-        volume === undefined ? instance.applicationId : `${instance.applicationId}.${volume}`,
-        open,
-    );
+    const memory: string = volume === undefined ? instance.applicationId : `${instance.applicationId}.${volume}`;
+    const {opened, toggle, collapse} = useFolders(memory, open);
+    const recent: readonly string[] = useRecent(memory, open);
 
     const tree: LiveTree = useLiveTree({
         instanceId: instance.id,
@@ -220,6 +222,46 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
         };
     }
 
+    function drawOverview(): ReactElement {
+        const owner: string = nameLive(volume, "");
+
+        function write(path: string): OverviewEntry {
+            const {folder: parent, name} = splitPath(path);
+
+            return {
+                key: path,
+                icon: pickIcon(name, "file"),
+                label: path,
+                search: {path: parent === "" ? undefined : parent, file: name},
+            };
+        }
+
+        return (
+            <FileOverview
+                summary={`These are the files on the machine of ${instance.name}. Choose one in the tree to open it.`}
+                groups={[
+                    {
+                        title: "Not saved",
+                        note: "Kept only while this page is open.",
+                        entries: [...marked]
+                            .filter(name => name.startsWith(owner))
+                            .map(name => write(name.slice(owner.length))),
+                    },
+                    {
+                        title: "Edited on the machine",
+                        note: "These files no longer match the configuration that was deployed.",
+                        entries: volume === undefined ? instance.observed.drifted.map(write) : [],
+                    },
+                    {
+                        title: "Opened recently",
+                        // The configuration shares the list, and what is not a file there begins with a slash.
+                        entries: recent.filter(path => !path.startsWith("/")).map(write),
+                    },
+                ]}
+            />
+        );
+    }
+
     const note: string = volume === undefined
         ? `Changes take effect at once, on ${instance.name} only.`
         : "A volume holds the application’s own data. No deployment changes it, and it outlives the instance.";
@@ -228,7 +270,9 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
         <FileFrame
             lead={lead}
             note={access.write ? note : "You can read these files. Your role does not allow you to change them."}
-            actions={<ProtectedPaths instance={instance} />}
+            actions={shielded
+                ? [{label: "Protected paths", icon: "lock", onSelect: () => setShieldsOpen(true)}]
+                : []}
             panel={panel}
             tree={(
                 <>
@@ -308,6 +352,7 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
                         key={`${volume ?? ""}:${folder}:${round}`}
                         place={locate(folder)}
                         filtered={mode === "explorer"}
+                        overview={mode === "tree" && panel.open && folder === "" ? drawOverview() : undefined}
                         searching={searched !== undefined}
                         additions={access.write && drawAdditions(folder)}
                         unsaved={unsaved}
@@ -319,6 +364,7 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
                 )}
             </div>
             {actions.dialog}
+            {protecting && <ProtectedPaths instance={instance} onClose={() => setShieldsOpen(false)} />}
             {creation?.kind === "fetch" && (
                 <FetchDialog place={locate(creation.folder)} onClose={() => setNextCreation(undefined)} />
             )}
@@ -338,6 +384,8 @@ interface FolderProps {
     readonly place: FilePlace;
     /** Offers a filter here, where no tree has one. */
     readonly filtered: boolean;
+    /** Replaces the list in a wide window, where a tree beside it lists the same entries. */
+    readonly overview: ReactNode;
     readonly searching: boolean;
     readonly additions: ReactNode;
     readonly unsaved: (path: string) => boolean;
@@ -348,7 +396,7 @@ interface FolderProps {
 }
 
 function FolderPage(props: FolderProps): ReactElement {
-    const {place, filtered, searching, additions, unsaved, menu, onAct, onSearch, onUpload} = props;
+    const {place, filtered, overview, searching, additions, unsaved, menu, onAct, onSearch, onUpload} = props;
     const {instance, access, folder, volume, download} = place;
     const {id} = useWorkspace();
     const [filter, setFilterText] = useState("");
@@ -422,16 +470,19 @@ function FolderPage(props: FolderProps): ReactElement {
             </div>
             {query.error !== null && <SessionRefusal error={query.error} retry={query.refetch} />}
             {query.error === null && query.data === undefined && <Pending rows={6} label="Loading the folder" />}
+            {query.error === null && overview !== undefined && <div className="max-md:hidden">{overview}</div>}
             {query.error === null && query.data !== undefined && (
-                <FileList
-                    place={place}
-                    entries={query.data.entries}
-                    truncated={query.data.truncated}
-                    filter={filter}
-                    unsaved={unsaved}
-                    menu={menu}
-                    onAct={onAct}
-                />
+                <div className={overview === undefined ? "" : "md:hidden"}>
+                    <FileList
+                        place={place}
+                        entries={query.data.entries}
+                        truncated={query.data.truncated}
+                        filter={filter}
+                        unsaved={unsaved}
+                        menu={menu}
+                        onAct={onAct}
+                    />
+                </div>
             )}
         </div>
     );

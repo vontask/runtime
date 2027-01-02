@@ -209,7 +209,13 @@ test("publishes a draft from the keyboard", async ({page}) => {
     await expectOutline(page);
 });
 
+/** Lists one folder at a time instead of the tree, so that links lead through the files. */
+async function explore(page: Page): Promise<void> {
+    await page.addInitScript(() => localStorage.setItem("runtime.files.mode", "explorer"));
+}
+
 test("keeps focus in the configuration editor and brings it back", async ({page}) => {
+    await explore(page);
     await visit(page, configuration);
 
     const row = page.getByRole("link", {name: "DATABASE_PASSWORD"});
@@ -409,6 +415,7 @@ test("recalls earlier commands, announces what follows one, and stores none", as
 });
 
 test("warns before unsaved text is lost, and moves focus with the folder", async ({page}) => {
+    await explore(page);
     await visit(page, `${peer}/files`);
 
     const link = page.getByRole("link", {name: "notes.txt"});

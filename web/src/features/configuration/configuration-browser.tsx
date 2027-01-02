@@ -10,7 +10,9 @@ import {FileFrame, TreeFilter, useTreePanel} from "@/features/files/file-frame";
 import {useKeep, useMarked, type FileKeep} from "@/features/files/file-keep";
 import {useFolders, useMode} from "@/features/files/file-mode";
 import type {FileNode} from "@/features/files/file-nodes";
+import {FileOverview, useRecent, type OverviewEntry} from "@/features/files/file-overview";
 import {FileTree, type NodeLook} from "@/features/files/file-tree";
+import {countNoun} from "@/features/groups/group-text";
 import {EXPOSURE_PERMISSION, PROTECTION_PERMISSION, type Conversion} from "@/features/secrets/conversion-access";
 import {ConversionDialog} from "@/features/secrets/conversion-dialog";
 import {Button} from "@/ui/button";
@@ -82,6 +84,7 @@ export function ConfigurationBrowser(props: BrowserProps): ReactElement {
 
     const open: string | undefined = current === undefined ? undefined : identifyNode(current);
     const {opened, toggle, collapse} = useFolders(scopeId, open);
+    const recent: readonly string[] = useRecent(scopeId, open);
     const searching: boolean = filter.trim() !== "";
     const unfolded: ReadonlySet<string> = searching ? new Set(shown.folders.keys()) : opened;
 
@@ -292,6 +295,9 @@ export function ConfigurationBrowser(props: BrowserProps): ReactElement {
 
         const additions: ReactElement | false = drawAdditions(folder);
 
+        // The tree lists the top already. In a narrow window, or while the tree is hidden, only the list does.
+        const beside: boolean = mode === "tree" && panel.open && folder === "" && items.length > 0;
+
         return (
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
                 <div className="sticky top-0 z-10 flex min-h-11 flex-wrap items-center gap-2 bg-sheet py-1.5">
@@ -318,22 +324,109 @@ export function ConfigurationBrowser(props: BrowserProps): ReactElement {
                         )}
                     </span>
                 </div>
+                {beside && <div className="max-md:hidden">{drawOverview()}</div>}
                 {listed.length > 0 && (
-                    <ItemList
-                        key={folder}
-                        nodes={listed}
-                        found={searching && mode === "explorer"}
-                        scopeId={scopeId}
-                        layers={layers}
-                        files={files}
-                        style={style}
-                        unsaved={unsaved}
-                        editable={editable}
-                        menu={drawMenu}
-                    />
+                    <div className={beside ? "md:hidden" : ""}>
+                        <ItemList
+                            key={folder}
+                            nodes={listed}
+                            found={searching && mode === "explorer"}
+                            scopeId={scopeId}
+                            layers={layers}
+                            files={files}
+                            style={style}
+                            unsaved={unsaved}
+                            editable={editable}
+                            menu={drawMenu}
+                        />
+                    </div>
                 )}
                 {listed.length === 0 && drawVacancy()}
             </div>
+        );
+    }
+
+    function drawOverview(): ReactElement {
+        const subject: string = scope.kind === "root" ? root : scope.name;
+        const states = items.map(item => ({item, state: assessItem(item, scopeId, files)}));
+        const owner: string = nameOwned(scopeId, environment?.id, "");
+        const published = states.filter(({state}) => state.draft === undefined);
+
+        function count(kind: Item["kind"]): number {
+            return items.filter(item => item.kind === kind).length;
+        }
+
+        function write(key: string, detail?: string): OverviewEntry {
+            const {kind, path} = parseKey(key) ?? {kind: "file", path: key};
+            const item: Item | undefined = items.find(entry => entry.key === key);
+            const label: string = kind === "workload" ? "How it runs" : path;
+            const entry: FileNode<Item> = {path, name: label, kind: "file", value: item};
+
+            return {
+                key,
+                icon: pickShape(entry, item === undefined ? undefined : assessItem(item, scopeId, files)),
+                label,
+                detail,
+                search: writeItem(key, style),
+            };
+        }
+
+        function trace({key, provenance}: Item): OverviewEntry {
+            return write(key, describeOrigin(provenance, layers, root));
+        }
+
+        return (
+            <FileOverview
+                summary={(
+                    <>
+                        {countNoun(count("file"), "file")} and {countNoun(count("variable"), "variable")} in{" "}
+                        {subject}. Choose one in the tree to open it.
+                    </>
+                )}
+                groups={[
+                    {
+                        title: "Not saved",
+                        note: "Kept only while this page is open.",
+                        entries: [...marked]
+                            .filter(name => name.startsWith(owner))
+                            .map(name => write(name.slice(owner.length))),
+                    },
+                    {
+                        title: "In your draft",
+                        note: "These changes wait until you publish the draft.",
+                        entries: states
+                            .filter(({state}) => state.draft !== undefined)
+                            .map(({item, state}) => write(item.key, nameState(state))),
+                    },
+                    {
+                        title: "Published, but not deployed",
+                        note: "This instance still runs the previous version.",
+                        entries: published
+                            .filter(({state}) => state.deployed === false)
+                            .map(({item}) => trace(item)),
+                    },
+                    {
+                        title: "Overridden here",
+                        note: `${subject} changes what it inherits.`,
+                        entries: published
+                            .filter(({state}) => state.standing === "override")
+                            .map(({item}) => trace(item)),
+                    },
+                    {
+                        title: "Left out",
+                        note: `Inherited, but not used in ${subject}.`,
+                        entries: published
+                            .filter(({state}) => state.standing === "excluded")
+                            .map(({item}) => trace(item)),
+                    },
+                    {
+                        title: "Opened recently",
+                        entries: recent.flatMap(path => items
+                            .filter(item => identifyNode(item) === path)
+                            .map(trace)),
+                    },
+                ]}
+            />
         );
     }
 

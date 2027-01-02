@@ -69,7 +69,7 @@ export function assessItem(item: Item, scopeId: string, files?: DeployedFiles): 
 
 function describeStep(kind: EntryKind, first: boolean): string {
     if (first) {
-        return "Set in";
+        return kind === "exclusion" ? "Left out in" : "Set in";
     }
 
     switch (kind) {
