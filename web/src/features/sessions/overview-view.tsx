@@ -249,8 +249,14 @@ function PendingSection({instance}: {readonly instance: Instance}): ReactElement
 const ACTIONS: Readonly<Record<Schema<"LoopResponse">, string>> = {
     continue: "keep the instance running",
     escalate: "notify people",
-    quarantine: "quarantine the instance",
+    quarantine: "quarantine the instance, which closes its network ports,",
     shutdown: "shut the instance down",
+};
+
+/** What a provider is unable to do, by the capability that it lacks. */
+const LACKS: Readonly<Record<string, string>> = {
+    lifecycle: "stop an application",
+    ports: "close the network ports of an instance",
 };
 
 function Deviations({instance: {deviation, unenforced}}: {readonly instance: Instance}): ReactElement {
@@ -277,9 +283,10 @@ function Deviations({instance: {deviation, unenforced}}: {readonly instance: Ins
             )}
             {unenforced !== undefined && (
                 <Callout tone="warning">
-                    The live change policy asks Runtime to {ACTIONS[unenforced.action]} when files have differed for too
-                    long. Runtime cannot do that here, because {nameProvider(unenforced.provider)} does not
-                    support {unenforced.missing.join(" and ")}.
+                    The live change policy asks Runtime to {ACTIONS[unenforced.action]} if the machine goes too long
+                    without a current policy or room to record changes. Runtime cannot do that here, because{" "}
+                    {nameProvider(unenforced.provider)} on this machine cannot{" "}
+                    {unenforced.missing.map(capability => LACKS[capability] ?? capability).join(" or ")}.
                 </Callout>
             )}
         </>

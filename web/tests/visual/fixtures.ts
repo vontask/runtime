@@ -483,6 +483,8 @@ export const deployments: Schema<"Deployment">[] = [
         progress: {total: 4, succeeded: 3, failed: 1},
         steps: [
             {instanceId: uuid("instance/arena/production/1"), operationId: uuid("operation/4"), state: "succeeded"},
+            {instanceId: uuid("instance/arena/production/3"), operationId: uuid("operation/arena/3"), state: "succeeded"},
+            {instanceId: uuid("instance/arena/production/4"), operationId: uuid("operation/arena/4"), state: "succeeded"},
             {
                 instanceId: uuid("instance/arena/production/2"),
                 operationId: uuid("operation/5"),
