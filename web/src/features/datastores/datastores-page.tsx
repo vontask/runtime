@@ -38,7 +38,7 @@ function describeColumns(onOpen: (datastore: Datastore) => void): readonly Colum
                 <button
                     type="button"
                     onClick={() => onOpen(datastore)}
-                    className="font-medium break-all decoration-edge underline-offset-3 hover:underline"
+                    className="text-left font-medium break-words decoration-edge underline-offset-3 hover:underline"
                 >
                     {datastore.name}
                 </button>

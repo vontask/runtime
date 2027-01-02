@@ -24,7 +24,6 @@ import {AgentFacts} from "./agent-page";
 import {CapacityBar, formatCores, formatMemory} from "./capacity-bar";
 import {assessAgent, needsAttention} from "./condition";
 import {EnrolmentDialog} from "./enrolment-dialog";
-import {InstanceTable} from "./instance-table";
 import {useMachineActions} from "./machine-actions";
 import {ScopeLink} from "./scope-link";
 
@@ -294,7 +293,25 @@ function MachineDetail({agent, menu, onClose}: MachineProps): ReactElement {
         >
             <AgentFacts agent={agent} />
             <Section title="Instances on this machine">
-                <InstanceTable query={instances} hidden={["agent"]} empty="No instance is on this machine." />
+                {instances.error !== null
+                    && <Failure error={instances.error} subject="instances" retry={instances.refetch} />}
+                {instances.isPending && <Pending rows={3} />}
+                {instances.data?.length === 0 && <p className="text-ink-mute">No instance is on this machine.</p>}
+                <ul className="border-t border-edge">
+                    {instances.data?.map(instance => (
+                        <li key={instance.id} className="border-b border-rule py-2">
+                            <Link
+                                to="/$workspace/instances/$instanceId"
+                                params={{workspace: slug, instanceId: instance.id}}
+                                search={previous => ({env: previous.env})}
+                                data-resource
+                                className="font-medium break-words decoration-edge underline-offset-3 hover:underline"
+                            >
+                                {instance.name}
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
             </Section>
         </DetailPane>
     );

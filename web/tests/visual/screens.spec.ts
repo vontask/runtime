@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import {expect, test, type Page} from "@playwright/test";
+import {expect, test, type Locator, type Page} from "@playwright/test";
 
 import type {Schema} from "../../src/api/client";
 
@@ -132,9 +132,16 @@ const EXAMINED: Overrides = {
     ]},
 };
 
+/** The details beside a list, which a narrow window shows as a drawer. */
+function detailsOf(page: Page): Locator {
+    const name: RegExp = / details$/;
+
+    return page.getByRole("region", {name}).or(page.getByRole("dialog", {name}));
+}
+
 async function openHeld(page: Page): Promise<void> {
     await page.getByRole("button", {name: "claims.jar", exact: true}).click();
-    await expect(page.getByRole("dialog").getByText("Holds credentials")).toBeVisible();
+    await expect(detailsOf(page).getByText("Holds credentials")).toBeVisible();
 }
 
 const NEEDS_APPROVAL = new Status(409, {
@@ -1661,18 +1668,34 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {name: "agent", path: `${base}/agents/${uuid("syd-02")}`},
+    {
+        name: "agent-details",
+        path: `${base}/agents`,
+        act: async page => {
+            await page.getByRole("link", {name: "syd-02", exact: true}).click();
+            await expect(page.getByRole("heading", {name: "Instances on this machine"})).toBeVisible();
+        },
+    },
     {name: "secrets", path: `${base}/secrets`},
     {
         name: "secret",
         path: `${base}/secrets`,
         act: async page => {
             await page.getByRole("button", {name: "northreach-database", exact: true}).click();
-            await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
+            await expect(detailsOf(page).getByText("v3")).toBeVisible();
         },
     },
     {name: "assets", path: `${base}/assets`},
     {name: "assets-empty", path: `${base}/assets`, overrides: {assets: EMPTY}},
     {name: "backups", path: `${base}/backups`},
+    {
+        name: "backup-details",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("row", {name: /After plugin change/}).getByRole("button").first().click();
+            await expect(detailsOf(page).getByText("Protected", {exact: true})).toBeVisible();
+        },
+    },
     {
         name: "backups-empty",
         path: `${base}/backups`,
@@ -1767,7 +1790,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/assets`,
         act: async page => {
             await page.getByRole("button", {name: "claims.jar", exact: true}).click();
-            await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
+            await expect(detailsOf(page).getByText("v3")).toBeVisible();
         },
     },
     {
@@ -1784,7 +1807,7 @@ const SCREENS: readonly Screen[] = [
         },
         act: async page => {
             await page.getByRole("button", {name: "claims.jar", exact: true}).click();
-            await expect(page.getByRole("dialog").getByText("Failed verification")).toBeVisible();
+            await expect(detailsOf(page).getByText("Failed verification")).toBeVisible();
         },
     },
     {name: "asset-credentials", path: `${base}/assets`, overrides: EXAMINED, act: openHeld},
@@ -2560,7 +2583,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/datastores`,
         act: async page => {
             await page.getByRole("button", {name: "main-db", exact: true}).click();
-            await expect(page.getByRole("dialog", {name: "main-db"})).toBeVisible();
+            await expect(detailsOf(page).getByRole("heading", {name: "main-db"})).toBeVisible();
             await expect(page.getByText("database.password").first()).toBeVisible();
         },
     },
