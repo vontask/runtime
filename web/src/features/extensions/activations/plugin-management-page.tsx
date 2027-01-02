@@ -64,7 +64,7 @@ function ActivationRow({activation}: {readonly activation: Schema<"ExtensionActi
                         {manifest.name}
                     </Link>
                     <span className="ml-2 text-note text-ink-mute">
-                        {activation.version} · {scopeLabel(name, scope)}
+                        {`${activation.packageId} ${activation.version} · ${scopeLabel(name, scope)}`}
                     </span>
                     <p className={`text-note ${activation.state === "degraded" ? "text-warn" : "text-ink-mute"}`}>
                         {activation.state === "active" ? manifest.description : stateDetail(activation)}
@@ -265,7 +265,7 @@ function AvailableList(): ReactElement | null {
                     >
                         <div className="min-w-0 flex-1 basis-72">
                             <span className="font-medium">{plugin.name}</span>
-                            <span className="ml-2 text-note text-ink-mute">{plugin.version}</span>
+                            <span className="ml-2 text-note text-ink-mute">{`${plugin.packageId} ${plugin.version}`}</span>
                             {!plugin.compatible && (
                                 <span className="ml-3"><Status tone="warning">Incompatible with this server</Status></span>
                             )}

@@ -76,7 +76,6 @@ const COLUMNS: readonly Column<Entry>[] = [
     {
         key: "signature",
         label: "Signature",
-        above: "lg",
         render: ({version}) => <span title={version.signature.keyId}>{trustLabel(version.signature)}</span>,
     },
     {

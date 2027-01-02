@@ -143,9 +143,9 @@ export const EXTENSION_SCREENS: readonly Screen[] = [
         },
         act: async (page: Page): Promise<void> => {
             await expect(page.getByRole("heading", {name: "Theme editor"})).toBeVisible();
-            await expect(page.locator("#light-ground")).toHaveValue("oklch(0.985 0 0)");
-            await expect(page.locator("#dark-ground")).toHaveValue("oklch(0.135 0.003 250)");
-            await expect(page.locator("#dark-sheet")).toHaveValue("oklch(0.157 0.004 250)");
+            await expect(page.locator("#light-ground")).toHaveValue("oklch(0.975 0 0)");
+            await expect(page.locator("#dark-ground")).toHaveValue("oklch(0.115 0.002 250)");
+            await expect(page.locator("#dark-sheet")).toHaveValue("oklch(0.132 0.002 250)");
         },
     },
     {
