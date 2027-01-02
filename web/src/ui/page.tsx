@@ -45,6 +45,15 @@ export function PageActions({children}: {readonly children: ReactNode}): ReactEl
     return slot === null ? null : createPortal(children, slot);
 }
 
+const SummarySlot = createContext<HTMLElement | null>(null);
+
+/** Puts what sums up a panel under the title of its page, for panels that something else wraps in a `Page`. */
+export function PageSummary({children}: {readonly children: ReactNode}): ReactElement | null {
+    const slot: HTMLElement | null = use(SummarySlot);
+
+    return slot === null ? null : createPortal(children, slot);
+}
+
 interface PageProps {
     readonly title: string;
     /** Sits above the title, usually the ancestors of what is being viewed. */
@@ -63,6 +72,7 @@ export function Page(props: PageProps): ReactElement {
     const {title, trail, crumbs, summary, actions, tabs, fill = false, children} = props;
     const {applicationName} = useBranding();
     const [slot, setActionSlot] = useState<HTMLElement | null>(null);
+    const [summarySlot, setSummarySlot] = useState<HTMLElement | null>(null);
 
     return (
         <div className={`px-4 pt-4 sm:px-6 ${fill ? "flex h-full min-h-120 flex-col pb-4" : "pb-16"}`}>
@@ -73,14 +83,18 @@ export function Page(props: PageProps): ReactElement {
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                     <div className="min-w-0">
                         <h1 className="text-name font-semibold tracking-[-0.01em] break-words">{title}</h1>
-                        {summary !== undefined && <div className="mt-0.5 max-w-3xl text-pretty text-ink-soft">{summary}</div>}
+                        <div ref={setSummarySlot} className="mt-0.5 max-w-3xl text-pretty text-ink-soft empty:hidden">
+                            {summary}
+                        </div>
                     </div>
                     <div ref={setActionSlot} className="flex flex-wrap gap-2 empty:hidden">{actions}</div>
                 </div>
                 {tabs}
             </header>
             <div className={`mt-4 ${fill ? "flex min-h-0 flex-1 flex-col" : ""}`}>
-                <ActionSlot value={slot}>{children}</ActionSlot>
+                <SummarySlot value={summarySlot}>
+                    <ActionSlot value={slot}>{children}</ActionSlot>
+                </SummarySlot>
             </div>
         </div>
     );
