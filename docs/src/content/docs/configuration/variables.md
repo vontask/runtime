@@ -95,8 +95,8 @@ Some licences, data paths, and file names contain the UUID that a server had in 
 UUID for them, which is the UUID of the instance itself unless you choose another. A server that is imported from a
 panel keeps its original one.
 
-Change it in the overview of the instance, or with the CLI. This needs permission to change the targets of the
-application. An empty value returns to the UUID of the instance.
+Change it in the dashboard under **Settings**, then **Server UUID**, on the page of the instance, or with the CLI. This
+needs permission to change the targets of the application. An empty value returns to the UUID of the instance.
 
 ```sh
 runtime instance server-uuid INSTANCE 5f0c9f0e-6f8a-4b9e-9c3f-0d1f3c5f7a21

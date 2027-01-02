@@ -8,6 +8,7 @@ import {agentsQuery, movedRetentionQuery, operationsQuery, retainedQuery} from "
 import {useWorkspace} from "@/app/workspace";
 import {formatBytes} from "@/features/configuration/layers";
 import {Button} from "@/ui/button";
+import {DataTable, type Column} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
@@ -86,10 +87,114 @@ export function RetainedPage(): ReactElement {
 
     const [chosenMoved, setChosenMoved] = useState<Moved>();
 
+    const columns: readonly Column<Retained>[] = [
+        {
+            key: "instance",
+            label: "Instance",
+            sort: ({instanceName}) => instanceName,
+            render: ({instanceId, instanceName}) => {
+                const operation: Operation | undefined = erasures.get(instanceId);
+
+                return (
+                    <>
+                        <span className="font-medium break-all">{instanceName}</span>
+                        {operation !== undefined && <ErasureState operation={operation} />}
+                    </>
+                );
+            },
+        },
+        {
+            key: "application",
+            label: "Application",
+            render: ({applicationId, environmentId}) => (
+                <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+            ),
+        },
+        {
+            key: "environment",
+            label: "Environment",
+            sort: ({environmentId}) => findEnvironment(environmentId)?.name,
+            render: ({environmentId}) => findEnvironment(environmentId)?.name ?? "A removed environment",
+        },
+        {
+            key: "machine",
+            label: "Machine",
+            sort: ({agentId}) => names.get(agentId),
+            render: ({agentId}) => holds("agent.read")
+                ? <AgentLink agentId={agentId} name={names.get(agentId)} />
+                : <span className="text-ink-mute">Not visible to you</span>,
+        },
+        {
+            key: "contents",
+            label: "Contents",
+            render: item => (
+                <>
+                    {describeContents(item)}
+                    {item.volumes.length > 0 && (
+                        <span className="block text-note break-all text-ink-mute">
+                            {item.volumes.map(({name}) => name).join(", ")}
+                        </span>
+                    )}
+                </>
+            ),
+        },
+        {
+            key: "size",
+            label: "Size",
+            numeric: true,
+            sort: ({volumes}) => volumes.reduce((total, {bytes}) => total + (bytes ?? 0), 0),
+            render: describeSize,
+        },
+        {
+            key: "removed",
+            label: "Removed",
+            sort: ({removedAt}) => removedAt,
+            render: ({removedAt}) => <Moment at={removedAt} />,
+        },
+        {
+            key: "actions",
+            label: "Actions",
+            render: item => {
+                const {instanceId, instanceName, applicationId, environmentId} = item;
+                const operation: Operation | undefined = erasures.get(instanceId);
+                const place = {scopeId: applicationId, environmentId};
+
+                if ((operation !== undefined && operation.state !== "failed")
+                    || !can("instance.control", place)
+                    || !can("file.write", place)) {
+                    return null;
+                }
+
+                return (
+                    <span className="flex flex-wrap items-center gap-1 sm:flex-nowrap">
+                        {item.volumes.length > 0 && (
+                            <Button
+                                small
+                                aria-label={`Use data of ${instanceName}`}
+                                onClick={() => setTakenItem(item)}
+                            >
+                                Use data
+                            </Button>
+                        )}
+                        <Button
+                            small
+                            tone="quiet"
+                            icon="remove"
+                            aria-label={`Delete the data of ${instanceName}`}
+                            onClick={() => setChosenItem(item)}
+                        >
+                            Delete
+                        </Button>
+                    </span>
+                );
+            },
+        },
+    ];
+
     return (
         <Page
             title="Retained data"
-            summary="Volumes outlive their instance and stay on its machine. Another instance there can take them over."
+            summary="Data of removed and moved instances that is still on its machine, where another instance can use it."
         >
             {error !== null && data === undefined && (
                 <Failure error={error} subject="the data that was kept" retry={refetch} />
@@ -101,71 +206,14 @@ export function RetainedPage(): ReactElement {
                 </Empty>
             )}
             {items !== undefined && items.length > 0 && (
-                <Ledger
-                    label="Data kept after removal"
-                    columns={["Instance", "Application", "Agent", "Contents", "Size", "Removed", ""]}
-                >
-                    {items.map(item => {
-                        const {instanceId, instanceName, applicationId, environmentId, agentId, removedAt} = item;
-                        const operation: Operation | undefined = erasures.get(instanceId);
-                        const running: boolean = operation !== undefined && operation.state !== "failed";
-                        const place = {scopeId: applicationId, environmentId};
-
-                        return (
-                            <tr key={instanceId}>
-                                <Cell>
-                                    <span className="font-mono text-code font-semibold break-all">{instanceName}</span>
-                                    {operation !== undefined && <ErasureState operation={operation} />}
-                                </Cell>
-                                <Cell label="Application">
-                                    <ScopeLink scopeId={applicationId} environmentId={environmentId} />
-                                    <span className="block text-note text-ink-mute">
-                                        {findEnvironment(environmentId)?.name ?? "A removed environment"}
-                                    </span>
-                                </Cell>
-                                <Cell label="Agent">
-                                    {holds("agent.read")
-                                        ? <AgentLink agentId={agentId} name={names.get(agentId)} />
-                                        : <span className="text-ink-mute">Not visible to you</span>}
-                                </Cell>
-                                <Cell label="Contents">
-                                    {describeContents(item)}
-                                    {item.volumes.length > 0 && (
-                                        <span className="block font-mono text-note break-all text-ink-mute">
-                                            {item.volumes.map(({name}) => name).join(", ")}
-                                        </span>
-                                    )}
-                                </Cell>
-                                <Cell label="Size">{describeSize(item)}</Cell>
-                                <Cell label="Removed"><Moment at={removedAt} /></Cell>
-                                <Cell>
-                                    {!running && can("instance.control", place) && can("file.write", place) && (
-                                        <span className="flex flex-wrap items-center gap-1 sm:flex-nowrap sm:justify-end">
-                                            {item.volumes.length > 0 && (
-                                                <Button
-                                                    small
-                                                    aria-label={`Take over a volume of ${instanceName}`}
-                                                    onClick={() => setTakenItem(item)}
-                                                >
-                                                    Take over
-                                                </Button>
-                                            )}
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                icon="remove"
-                                                aria-label={`Delete the data of ${instanceName}`}
-                                                onClick={() => setChosenItem(item)}
-                                            >
-                                                Delete
-                                            </Button>
-                                        </span>
-                                    )}
-                                </Cell>
-                            </tr>
-                        );
-                    })}
-                </Ledger>
+                <DataTable
+                    label="Data of removed instances"
+                    rows={items}
+                    identify={({instanceId}) => instanceId}
+                    describe={({instanceName}) => instanceName}
+                    order="-removed"
+                    columns={columns}
+                />
             )}
             <MovedDataSection items={moved} names={names} onChoose={setChosenMoved} />
             <MovedRetentionSection />
@@ -218,8 +266,8 @@ function MovedDataSection({items, names, onChoose}: MovedSectionProps): ReactEle
         return (
             <Section
                 title="Data left by moves"
-                note="A relocation keeps the files and volumes on the former machine until they are deleted or a
-                    retention rule ends."
+                note="A move keeps the files and volumes on the former machine until somebody or the rule below
+                    deletes them."
             >
                 <p className="py-2 text-ink-mute">
                     {environment === undefined
@@ -233,20 +281,20 @@ function MovedDataSection({items, names, onChoose}: MovedSectionProps): ReactEle
     return (
         <Section
             title="Data left by moves"
-            note="Files and volumes stay on the former machine after a relocation. Retention counts from acceptance."
+            note="Files and volumes stay on the former machine after a move, until they are deleted here or by the rule below."
         >
             <Ledger
                 label="Data left by moves"
-                columns={["Instance", "Application", "Machine", "Placement", "Size", "Accepted", ""]}
+                columns={["Instance", "Application", "Machine", "Size", "Accepted", ""]}
             >
                 {items.map(item => {
-                    const {id, instanceName, applicationId, environmentId, agentId, placement} = item;
+                    const {id, instanceName, applicationId, environmentId, agentId} = item;
                     const place = {scopeId: applicationId, environmentId};
 
                     return (
                         <tr key={id}>
                             <Cell>
-                                <span className="font-mono text-code font-semibold break-all">{instanceName}</span>
+                                <span className="font-medium break-all">{instanceName}</span>
                             </Cell>
                             <Cell label="Application">
                                 <ScopeLink scopeId={applicationId} environmentId={environmentId} />
@@ -254,8 +302,7 @@ function MovedDataSection({items, names, onChoose}: MovedSectionProps): ReactEle
                                     {findEnvironment(environmentId)?.name ?? "A removed environment"}
                                 </span>
                             </Cell>
-                            <Cell label="Machine">{names.get(agentId) ?? agentId}</Cell>
-                            <Cell label="Placement">{placement}</Cell>
+                            <Cell label="Machine">{names.get(agentId) ?? "Not visible to you"}</Cell>
                             <Cell label="Size">{describeMoved(item)}</Cell>
                             <Cell label="Accepted">
                                 {item.acceptedAt === undefined ? "Not yet" : <Moment at={item.acceptedAt} />}
@@ -299,8 +346,8 @@ function MovedRetentionSection(): ReactElement {
         })),
         onSuccess: rule => {
             announce(rule.days === undefined
-                ? "Moved-data retention rule removed"
-                : `Moved data is kept for ${rule.days} days after acceptance`);
+                ? "Moved data is no longer deleted automatically"
+                : `Moved data is deleted ${rule.days} days after a move is accepted`);
 
             setPreview(undefined);
         },
@@ -319,20 +366,20 @@ function MovedRetentionSection(): ReactElement {
 
     return (
         <Section
-            title="Retention of moved data"
-            note="Whole days after acceptance of a relocation. Data of a move that nobody accepted is never deleted by
-                a rule."
+            title="Automatic deletion of moved data"
+            note="Counts whole days from when a move was accepted. Data of a move that nobody accepted is never deleted
+                automatically."
         >
             {error !== null && data === undefined && (
                 <Failure error={error} subject="the retention rule" retry={refetch} />
             )}
-            <div className="flex flex-wrap items-end gap-3 border-t border-edge pt-3 pb-2">
+            <div className="flex flex-wrap items-end gap-3 border-t border-rule pt-3 pb-2">
                 <p className="min-w-48 flex-1 text-ink-soft">
                     {data === undefined
                         ? "Loading…"
                         : data.days === undefined
-                            ? "No rule. Moved data is kept until somebody deletes it."
-                            : `Moved data is deleted ${data.days} days after acceptance.`}
+                            ? "Off. Moved data is kept until somebody deletes it."
+                            : `Moved data is deleted ${data.days} days after a move is accepted.`}
                 </p>
                 {editable && (
                     <span className="flex flex-wrap items-end gap-2">
@@ -352,33 +399,95 @@ function MovedRetentionSection(): ReactElement {
                             disabled={!valid}
                             onClick={() => previewing.mutate(parsed)}
                         >
-                            Preview
-                        </Button>
-                        <Button
-                            tone="primary"
-                            busy={save.isPending}
-                            disabled={!valid}
-                            onClick={() => save.mutate(parsed)}
-                        >
-                            {data?.days === undefined ? "Set rule" : "Change rule"}
+                            {data?.days === undefined ? "Turn on" : "Change"}
                         </Button>
                         {data?.days !== undefined && (
                             <Button tone="quiet" busy={save.isPending} onClick={() => save.mutate(null)}>
-                                Remove
+                                Turn off
                             </Button>
                         )}
                     </span>
                 )}
             </div>
-            {save.error !== null && <Callout tone="warning">{save.error.message}</Callout>}
+            {save.error !== null && preview === undefined && <Callout tone="warning">{save.error.message}</Callout>}
             {previewing.error !== null && <Callout tone="warning">{previewing.error.message}</Callout>}
             {preview !== undefined && (
-                <p className="border-t border-rule py-2 text-ink-soft">
-                    A {preview.days}-day rule would delete {preview.count} {preview.count === 1 ? "entry" : "entries"}
-                    {" "}now, freeing {formatBytes(preview.bytes)}.
-                </p>
+                <Dialog
+                    open
+                    title={`Delete moved data after ${preview.days === 1 ? "1 day" : `${preview.days} days`}?`}
+                    onClose={() => setPreview(undefined)}
+                >
+                    <Form
+                        action={preview.count === 0 ? "Save" : "Save and delete"}
+                        tone={preview.count === 0 ? "primary" : "danger"}
+                        busy={save.isPending}
+                        error={save.error}
+                        onSubmit={() => save.mutate(preview.days)}
+                        onCancel={() => setPreview(undefined)}
+                    >
+                        <p>
+                            {preview.count === 0
+                                ? "No data is old enough to be deleted now."
+                                : `The data of ${preview.count} ${preview.count === 1 ? "move" : "moves"} is old `
+                                    + `enough to be deleted now: ${formatBytes(preview.bytes)}. This cannot be undone.`}
+                        </p>
+                    </Form>
+                </Dialog>
             )}
         </Section>
+    );
+}
+
+interface ListProps extends Pick<Retained, "files" | "volumes"> {
+    readonly filesBytes?: number | undefined;
+}
+
+function DataList({files, filesBytes, volumes}: ListProps): ReactElement {
+    return (
+        <ul aria-label="What will be deleted" className="border-t border-rule">
+            {volumes.map(({name, bytes}) => (
+                <li key={name} className="flex justify-between gap-4 border-b border-rule py-1.5">
+                    <span className="min-w-0 break-all">
+                        Volume <strong className="font-semibold">{name}</strong>
+                    </span>
+                    <span className="shrink-0 text-ink-soft">
+                        {bytes === undefined ? "Size not measured" : formatBytes(bytes)}
+                    </span>
+                </li>
+            ))}
+            {files && (
+                <li className="flex justify-between gap-4 border-b border-rule py-1.5">
+                    <span>The files of the instance</span>
+                    <span className="shrink-0 text-ink-soft">{filesBytes === undefined ? "Size not measured" : formatBytes(filesBytes)}</span>
+                </li>
+            )}
+        </ul>
+    );
+}
+
+interface NameProps {
+    readonly name: string;
+    readonly value: string;
+    readonly onChange: (value: string) => void;
+}
+
+/** Asks for the name before data is deleted for good. */
+function NameField({name, value, onChange}: NameProps): ReactElement {
+    return (
+        <Field
+            label="Name of the instance"
+            hint={<>Type <strong className="font-semibold text-ink">{name}</strong> to confirm.</>}
+        >
+            {links => (
+                <Input
+                    {...links}
+                    autoFocus
+                    autoCapitalize="none"
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                />
+            )}
+        </Field>
     );
 }
 
@@ -391,6 +500,7 @@ interface MovedEraseProps {
 function MovedEraseDialog({item, agent, onClose}: MovedEraseProps): ReactElement {
     const {id} = useWorkspace();
     const {instanceId, instanceName, agentId, placement, acceptedAt} = item;
+    const [typed, setTypedName] = useState("");
     const client = useQueryClient();
     const announce = useToast();
 
@@ -417,20 +527,23 @@ function MovedEraseDialog({item, agent, onClose}: MovedEraseProps): ReactElement
                 action="Delete moved data"
                 tone="danger"
                 busy={mutation.isPending}
+                blocked={typed.trim() !== instanceName}
                 error={mutation.error}
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
             >
                 <p>
-                    This deletes the files and volumes that placement {placement} left on
-                    {" "}{agent ?? "its former machine"}. The instance keeps running where it is now.
+                    The instance keeps running where it is now. This deletes what the move left on
+                    {" "}{agent ?? "its former machine"}:
                 </p>
+                <DataList files={item.files} filesBytes={item.filesBytes} volumes={item.volumes} />
                 {acceptedAt === undefined && (
                     <Callout tone="warning">
                         The move has not been accepted. Deleting this data removes any way to return to it.
                     </Callout>
                 )}
                 <Callout tone="warning">This cannot be undone.</Callout>
+                <NameField name={instanceName} value={typed} onChange={setTypedName} />
             </Form>
         </Dialog>
     );
@@ -497,40 +610,9 @@ function EraseDialog({item, agent, onClose}: EraseProps): ReactElement {
                 <p>
                     The instance was removed <Moment at={removedAt} />. This deletes from {agent ?? "its machine"}:
                 </p>
-                <ul aria-label="What will be deleted" className="border-t border-edge">
-                    {volumes.map(({name, bytes}) => (
-                        <li key={name} className="flex justify-between gap-4 border-b border-rule py-1.5">
-                            <span className="min-w-0 break-all">
-                                Volume <strong className="font-semibold">{name}</strong>
-                            </span>
-                            <span className="shrink-0 text-ink-soft">
-                                {bytes === undefined ? "Size not measured" : formatBytes(bytes)}
-                            </span>
-                        </li>
-                    ))}
-                    {files && (
-                        <li className="flex justify-between gap-4 border-b border-rule py-1.5">
-                            <span>The files of the instance</span>
-                            <span className="shrink-0 text-ink-soft">Size not measured</span>
-                        </li>
-                    )}
-                </ul>
+                <DataList files={files} volumes={volumes} />
                 <Callout tone="warning">This cannot be undone. Runtime keeps no other copy of this data.</Callout>
-                <Field
-                    label="Name of the instance"
-                    hint={<>Type <strong className="font-semibold text-ink">{instanceName}</strong> to confirm.</>}
-                >
-                    {links => (
-                        <Input
-                            {...links}
-                            code
-                            autoFocus
-                            autoCapitalize="none"
-                            value={typed}
-                            onChange={event => setTypedName(event.target.value)}
-                        />
-                    )}
-                </Field>
+                <NameField name={instanceName} value={typed} onChange={setTypedName} />
             </Form>
         </Dialog>
     );

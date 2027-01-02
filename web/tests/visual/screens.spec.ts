@@ -642,7 +642,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/retained-data?env=production`,
         overrides: RESTING,
         act: async page => {
-            await page.getByRole("button", {name: `Take over a volume of ${REMOVED}`}).click();
+            await page.getByRole("button", {name: `Use data of ${REMOVED}`}).click();
             await expect(page.getByText("The two volumes change places")).toBeVisible();
         },
     },
@@ -650,7 +650,7 @@ const SCREENS: readonly Screen[] = [
         name: "volume-takeover-running",
         path: `${base}/retained-data?env=production`,
         act: async page => {
-            await page.getByRole("button", {name: `Take over a volume of ${REMOVED}`}).click();
+            await page.getByRole("button", {name: `Use data of ${REMOVED}`}).click();
             await expect(page.getByText("Stop the instance that should receive")).toBeVisible();
         },
     },
@@ -809,10 +809,10 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/monitoring`,
         act: async page => {
             await expect(page.getByRole("heading", {name: "Health"})).toBeVisible();
-            await expect(page.getByRole("heading", {name: "What needs attention"})).toBeVisible();
-            await expect(page.getByText("Stale measurement").first()).toBeVisible();
+            await expect(page.getByRole("heading", {name: "Needs attention"})).toBeVisible();
+            await expect(page.getByText("Measurement out of date").first()).toBeVisible();
             await expect(page.getByText("Not measured").first()).toBeVisible();
-            await expect(page.getByText("Stale, not current").first()).toBeVisible();
+            await expect(page.getByText(/, out of date/).first()).toBeVisible();
         },
     },
     {
@@ -957,10 +957,10 @@ const SCREENS: readonly Screen[] = [
         name: "moved-data-preview",
         path: `${base}/retained-data?env=production`,
         act: async page => {
-            await page.getByRole("heading", {name: "Retention of moved data"}).scrollIntoViewIfNeeded();
+            await page.getByRole("heading", {name: "Automatic deletion of moved data"}).scrollIntoViewIfNeeded();
             await page.getByLabel("Days").fill("7");
-            await page.getByRole("button", {name: "Preview", exact: true}).click();
-            await expect(page.getByText(/would delete 1 entry now/)).toBeVisible();
+            await page.getByRole("button", {name: /^(Turn on|Change)$/}).click();
+            await expect(page.getByText(/data of 1 move is old enough/)).toBeVisible();
         },
     },
     {
@@ -1715,7 +1715,8 @@ const SCREENS: readonly Screen[] = [
         name: "backups-delete-dialog",
         path: `${base}/backups`,
         act: async page => {
-            await page.getByRole("row", {name: /After plugin change/}).getByRole("button", {name: /^Actions for/}).click();
+            await page.getByRole("row", {name: /After plugin change/})
+                .getByRole("button", {name: /^Actions for/}).click();
             await page.getByRole("menuitem", {name: "Delete"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },

@@ -221,12 +221,12 @@ test("gives the volume of a removed instance to a new one", async ({ada}) => {
     await expect(findInstance(ada).getByText("Stopped", {exact: true})).toBeVisible({timeout: 60_000});
 
     await ada.goto("/tidewater/instances");
-    await ada.getByRole("link", {name: "Data kept after removal"}).click();
-    await ada.getByRole("button", {name: `Take over a volume of ${former}`}).click();
+    await ada.getByRole("link", {name: "Retained data"}).click();
+    await ada.getByRole("button", {name: `Use data of ${former}`}).click();
     await dialog.getByLabel("Instance that receives it").selectOption({label: name});
     await expect(dialog.getByText("The two volumes change places.")).toBeVisible();
     await capture(ada, "takeover");
-    await dialog.getByRole("button", {name: "Take over"}).click();
+    await dialog.getByRole("button", {name: "Use data"}).click();
     await ada.waitForURL("**/operations/**");
     await expect(ada.getByRole("status").getByText("Done", {exact: true})).toBeVisible({timeout: 60_000});
 

@@ -11,19 +11,21 @@ import {formatBytes} from "@/features/configuration/layers";
 import {formatCores} from "@/features/fleet/capacity-bar";
 import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
-import {Field, Input, Select} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Select} from "@/ui/field";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
+import {useSettled} from "@/ui/settled";
 import {Status, type StatusTone} from "@/ui/status";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 const HEALTH: Readonly<Record<Schema<"MonitoringHealth">, readonly [string, StatusTone]>> = {
     running: ["Running", "settled"],
     stopped: ["Stopped", "idle"],
     managed: ["Files maintained", "settled"],
     failed: ["Failed", "failed"],
-    transitional: ["Transitional", "moving"],
+    transitional: ["Changing", "moving"],
     pending: ["Waiting", "waiting"],
     unreachable: ["Unreachable", "failed"],
     unknown: ["Unknown", "unknown"],
@@ -33,9 +35,9 @@ const CONCERNS: Readonly<Record<Schema<"MonitoringConcernCode">, string>> = {
     failed: "Failed",
     unreachable: "Unreachable",
     unknown: "State unknown",
-    stale: "Stale measurement",
+    stale: "Measurement out of date",
     unmeasured: "Not measured",
-    pending: "Waiting for placement",
+    pending: "Waiting for a machine",
     transitioning: "Starting",
 };
 
@@ -43,35 +45,25 @@ function formatRate(bytes: number): string {
     return `${formatBytes(bytes)}/s`;
 }
 
-function formatOptional(value: number | undefined, format: (number: number) => string): string {
-    return value === undefined ? "Not measured" : format(value);
-}
-
-function Measure({
-    label,
-    measure,
-    unit,
-    format,
-}: {
+interface MeasureProps {
     readonly label: string;
     readonly measure: Schema<"MonitoringMeasure">;
-    readonly unit: string;
     readonly format: (value: number) => string;
-}): ReactElement {
+}
+
+/** A sum over the instances with a current measurement. What it leaves out is said, so it never looks complete. */
+function Measure({label, measure: {value, known, unknown}, format}: MeasureProps): ReactElement {
     return (
-        <div className="border-t border-rule py-2.5">
-            <dt className="font-medium">{label}</dt>
-            <dd className="mt-0.5">
-                {measure.value === undefined
+        <div className="border-t border-rule py-2">
+            <dt className="text-ink-mute">{label}</dt>
+            <dd>
+                {value === undefined
                     ? <span className="text-ink-mute">Not measured</span>
-                    : (
-                        <span className="tabular-nums">
-                            {format(measure.value)}{unit === "" ? "" : ` ${unit}`} summed
-                        </span>
-                    )}
-                <span className="block text-note text-ink-soft">
-                    {countNoun(measure.known, "fresh known instance")}, {countNoun(measure.unknown, "instance")} not
-                    included
+                    : <span className="text-lead font-semibold tabular-nums">{format(value)}</span>}
+                <span className="block text-note text-ink-mute">
+                    {unknown === 0
+                        ? `All ${countNoun(known, "instance")}`
+                        : `${known} of ${countNoun(known + unknown, "instance")}`}
                 </span>
             </dd>
         </div>
@@ -84,20 +76,27 @@ function useMonitoring(scopeId: string | undefined) {
     const [environmentId, setEnvironmentId] = useState("");
     const [provider, setProvider] = useState("");
     const [label, setLabel] = useState("");
-    const [applied, setApplied] = useState({applicationId: "", environmentId: "", provider: "", label: ""});
+    const chosenProvider: string = useSettled(provider.trim());
+    const chosenLabel: string = useSettled(label.trim());
 
     const query = useInfiniteQuery(monitoringOverviewQuery(id, {
         ...(scopeId === undefined ? {} : {scopeId}),
-        ...(applied.applicationId === "" ? {} : {applicationId: applied.applicationId}),
-        ...(applied.environmentId === "" ? {} : {environmentId: applied.environmentId}),
-        ...(applied.provider === "" ? {} : {provider: applied.provider}),
-        ...(applied.label === "" ? {} : {label: applied.label}),
+        ...(applicationId === "" ? {} : {applicationId}),
+        ...(environmentId === "" ? {} : {environmentId}),
+        ...(chosenProvider === "" ? {} : {provider: chosenProvider}),
+        ...(chosenLabel === "" ? {} : {label: chosenLabel}),
     }));
 
     const filters = {
         applicationId, environmentId, provider, label,
         setApplicationId, setEnvironmentId, setProvider, setLabel,
-        apply: () => setApplied({applicationId, environmentId, provider, label}),
+        active: [applicationId, environmentId, provider, label].some(value => value !== ""),
+        clear: () => {
+            setApplicationId("");
+            setEnvironmentId("");
+            setProvider("");
+            setLabel("");
+        },
     };
 
     return {query, filters};
@@ -108,99 +107,166 @@ function FilterBar({filters}: {readonly filters: ReturnType<typeof useMonitoring
     const applications = listApplications(tree.root);
 
     return (
-        <form
-            className="grid gap-3 border-t border-edge pt-4 sm:grid-cols-2 lg:grid-cols-5"
-            onSubmit={event => {
-                event.preventDefault();
-                filters.apply();
-            }}
-        >
-            <Field label="Application">
-                {links => (
-                    <Select
-                        {...links}
-                        value={filters.applicationId}
-                        onChange={event => filters.setApplicationId(event.target.value)}
-                    >
-                        <option value="">Every application</option>
-                        {applications.map(({scope}) => (
-                            <option key={scope.id} value={scope.id}>{scope.name}</option>
-                        ))}
-                    </Select>
-                )}
-            </Field>
-            <Field label="Environment">
-                {links => (
-                    <Select
-                        {...links}
-                        value={filters.environmentId}
-                        onChange={event => filters.setEnvironmentId(event.target.value)}
-                    >
-                        <option value="">Every environment</option>
-                        {environments.map(environment => (
-                            <option key={environment.id} value={environment.id}>{environment.name}</option>
-                        ))}
-                    </Select>
-                )}
-            </Field>
-            <Field label="Provider">
-                {links => (
-                    <Input
-                        {...links}
-                        value={filters.provider}
-                        placeholder="Any provider"
-                        onChange={event => filters.setProvider(event.target.value)}
-                    />
-                )}
-            </Field>
-            <Field label="Label" hint="Written as name=value.">
-                {links => (
-                    <Input
-                        {...links}
-                        value={filters.label}
-                        placeholder="region=asia"
-                        onChange={event => filters.setLabel(event.target.value)}
-                    />
-                )}
-            </Field>
-            <div className="flex items-end">
-                <Button type="submit">Apply filters</Button>
-            </div>
-        </form>
+        <Toolbar label="Filters">
+            <Select
+                aria-label="Application"
+                className="w-48!"
+                value={filters.applicationId}
+                onChange={event => filters.setApplicationId(event.target.value)}
+            >
+                <option value="">All applications</option>
+                {applications.map(({scope}) => <option key={scope.id} value={scope.id}>{scope.name}</option>)}
+            </Select>
+            <Select
+                aria-label="Environment"
+                className="w-44!"
+                value={filters.environmentId}
+                onChange={event => filters.setEnvironmentId(event.target.value)}
+            >
+                <option value="">All environments</option>
+                {environments.map(({id, name}) => <option key={id} value={id}>{name}</option>)}
+            </Select>
+            <SearchField
+                label="Provider"
+                placeholder="Provider, such as docker"
+                className="w-52"
+                value={filters.provider}
+                onChange={filters.setProvider}
+            />
+            <SearchField
+                label="Label, written as name=value"
+                placeholder="Label, such as region=asia"
+                className="w-56"
+                value={filters.label}
+                onChange={filters.setLabel}
+            />
+            {filters.active && <Button tone="quiet" onClick={filters.clear}>Clear filters</Button>}
+        </Toolbar>
     );
+}
+
+type Overview = Schema<"MonitoringOverview">;
+type Member = Overview["members"][number];
+
+const INSTANCE_LINK = "font-medium decoration-edge underline-offset-3 hover:underline";
+
+/** Trouble first. */
+const HEALTH_ORDER = [
+    "failed", "unreachable", "unknown", "pending", "transitional", "running", "managed", "stopped",
+] as const satisfies readonly Schema<"MonitoringHealth">[];
+
+function measureColumn(
+    key: string,
+    label: string,
+    read: (usage: Member["usage"]) => number | undefined,
+    format: (value: number) => string,
+): Column<Member> {
+    return {
+        key,
+        label,
+        numeric: true,
+        sort: ({usage}) => read(usage),
+        render: ({usage}) => {
+            const value: number | undefined = read(usage);
+
+            return value === undefined
+                ? <span className="text-ink-mute">Not measured</span>
+                : <span className={usage.fresh ? "" : "text-ink-mute"}>{format(value)}</span>;
+        },
+    };
+}
+
+/** Which instances the sums leave out. */
+function describeCoverage({stale, neverMeasured}: Overview["counts"]): string {
+    const parts: readonly string[] = [
+        ...(stale === 0 ? [] : [`${stale} with a measurement that is out of date`]),
+        ...(neverMeasured === 0 ? [] : [`${neverMeasured} without any`]),
+    ];
+
+    return parts.length === 0
+        ? "Added up over every instance."
+        : `Added up over current measurements only. Left out: ${parts.join(", and ")}.`;
 }
 
 function MonitoringContent({scopeId}: {readonly scopeId?: string}): ReactElement {
     const {slug, holds} = useWorkspace();
     // A reader without instance.read cannot see members; the page says so rather than showing empty zeros.
     const {query, filters} = useMonitoring(scopeId);
-    const {data, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading} = query;
+    const {data, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage} = query;
 
     if (!holds("instance.read")) {
         return (
-            <Empty title="You cannot read instance monitoring">
-                Monitoring needs the instance.read permission on the instances you want to see.
+            <Empty title="You cannot see instances here">
+                Somebody who manages access here can give you a role that includes them.
             </Empty>
         );
     }
 
     if (error !== null && data === undefined) {
-        return <Failure error={error} subject="monitoring" retry={refetch} />;
+        return (
+            <>
+                <FilterBar filters={filters} />
+                <Failure error={error} subject="monitoring" retry={refetch} />
+            </>
+        );
     }
 
-    if (isLoading || data === undefined) {
-        return <Pending rows={5} label="Loading monitoring" />;
+    const overview: Overview | undefined = data?.pages[0];
+
+    // The filters stay while another answer loads, so a field that somebody types in keeps its focus.
+    if (data === undefined || overview === undefined) {
+        return (
+            <>
+                <FilterBar filters={filters} />
+                <Pending rows={5} label="Loading monitoring" />
+            </>
+        );
     }
 
-    const overview = data.pages[0];
-
-    if (overview === undefined) {
-        return <Pending rows={5} label="Loading monitoring" />;
-    }
-
-    const members = data.pages.flatMap(page => page.members);
+    const members: readonly Member[] = data.pages.flatMap(page => page.members);
     const {counts, usage, attention} = overview;
     const scopeName = overview.scope.name;
+
+    const columns: readonly Column<Member>[] = [
+        {
+            key: "instance",
+            label: "Instance",
+            sort: ({name}) => name,
+            render: ({instanceId, name}) => (
+                <Link
+                    to="/$workspace/instances/$instanceId"
+                    params={{workspace: slug, instanceId}}
+                    search={previous => ({env: previous.env})}
+                    className={INSTANCE_LINK}
+                >
+                    {name}
+                </Link>
+            ),
+        },
+        {
+            key: "health",
+            label: "Health",
+            sort: ({health, concern}) => (concern === undefined ? 10 : 0) + HEALTH_ORDER.indexOf(health),
+            render: ({health}) => <Status tone={HEALTH[health][1]}>{HEALTH[health][0]}</Status>,
+        },
+        measureColumn("cpu", "CPU", ({cpuMillis}) => cpuMillis, formatCores),
+        measureColumn("memory", "Memory", ({memoryBytes}) => memoryBytes, formatBytes),
+        measureColumn("disk", "Disk", ({diskBytes}) => diskBytes, formatBytes),
+        measureColumn("received", "Received", ({receivedBytesPerSecond}) => receivedBytesPerSecond, formatRate),
+        measureColumn("sent", "Sent", ({sentBytesPerSecond}) => sentBytesPerSecond, formatRate),
+        {
+            key: "measured",
+            label: "Measured",
+            sort: ({usage: {measuredAt}}) => measuredAt,
+            render: ({usage: {measuredAt, fresh}}) => measuredAt === undefined
+                ? <span className="text-ink-mute">Never</span>
+                : (
+                    <span className={fresh ? "" : "text-warn"}>
+                        <Moment at={measuredAt} />{!fresh && ", out of date"}
+                    </span>
+                ),
+        },
+    ];
 
     return (
         <>
@@ -208,162 +274,81 @@ function MonitoringContent({scopeId}: {readonly scopeId?: string}): ReactElement
             {overview.incomplete && (
                 <div className="mt-4">
                     <Callout tone="warning">
-                        Some instances that match {scopeName} are not visible to you. The counts, sums, and members
-                        below cover only what you can read.
+                        Some instances that match {scopeName} are not visible to you. Everything below covers only
+                        those that you can see.
                     </Callout>
                 </div>
             )}
-            <Section title="Health" note={`Visible members of ${scopeName}. Each instance is counted once.`}>
-                <dl className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
-                    <div className="border-t border-rule py-2">
-                        <dt className="text-ink-soft">All instances</dt>
-                        <dd className="text-lead font-semibold tabular-nums">{counts.total}</dd>
-                    </div>
-                    {(["running", "stopped", "managed", "failed", "transitional", "pending", "unreachable",
-                        "unknown"] as const).map(key => (
-                        <div key={key} className="border-t border-rule py-2">
-                            <dt className="text-ink-soft">{HEALTH[key][0]}</dt>
-                            <dd className="text-lead font-semibold tabular-nums">{counts[key]}</dd>
-                        </div>
-                    ))}
-                </dl>
-            </Section>
-            <Section
-                title="Use now"
-                note="Sums include fresh, known measurements only. Stale and unknown values are excluded and counted
-                    separately."
-            >
-                <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
-                    <dl className="grid content-start">
-                        <Measure label="CPU" measure={usage.cpu} unit="cores" format={formatCores} />
-                        <Measure label="Memory" measure={usage.memory} unit="" format={formatBytes} />
-                        <Measure label="Disk" measure={usage.disk} unit="" format={formatBytes} />
-                        <Measure label="Network received" measure={usage.received} unit="" format={formatRate} />
-                        <Measure label="Network sent" measure={usage.sent} unit="" format={formatRate} />
+            <div className="mt-5">
+                <Section title="Health">
+                    <p className="flex flex-wrap gap-x-5 gap-y-1.5 border-y border-rule py-2.5">
+                        <span className="font-medium">{countNoun(counts.total, "instance")}</span>
+                        {HEALTH_ORDER.filter(key => counts[key] > 0).map(key => (
+                            <Status key={key} tone={HEALTH[key][1]}>
+                                {counts[key]} {HEALTH[key][0].toLowerCase()}
+                            </Status>
+                        ))}
+                    </p>
+                </Section>
+            </div>
+            <div className="mt-7">
+                <Section title="Use now" note={describeCoverage(counts)}>
+                    <dl className="grid grid-cols-2 gap-x-6 md:grid-cols-5">
+                        <Measure label="CPU" measure={usage.cpu} format={formatCores} />
+                        <Measure label="Memory" measure={usage.memory} format={formatBytes} />
+                        <Measure label="Disk" measure={usage.disk} format={formatBytes} />
+                        <Measure label="Network received" measure={usage.received} format={formatRate} />
+                        <Measure label="Network sent" measure={usage.sent} format={formatRate} />
                     </dl>
-                    <dl className="grid content-start">
-                        <div className="border-t border-rule py-2.5">
-                            <dt className="font-medium">Fresh measurements</dt>
-                            <dd className="tabular-nums">{counts.fresh}</dd>
-                        </div>
-                        <div className="border-t border-rule py-2.5">
-                            <dt className="font-medium">Stale measurements</dt>
-                            <dd className="tabular-nums">{counts.stale}</dd>
-                        </div>
-                        <div className="border-t border-rule py-2.5">
-                            <dt className="font-medium">Never measured</dt>
-                            <dd className="tabular-nums">{counts.neverMeasured}</dd>
-                        </div>
-                    </dl>
-                </div>
-            </Section>
-            <Section
-                title="What needs attention"
-                note="Failures, unreachable and unknown instances come before stale use and waiting members."
-            >
-                {attention.length === 0
-                    ? (
-                        <p className="border-t border-edge py-3 text-ink-soft">
-                            Nothing needs attention among the members you can see.
-                        </p>
-                    )
-                    : (
-                        <ul className="border-t border-edge">
-                            {attention.map(item => (
-                                <li
-                                    key={item.instanceId}
-                                    className="flex flex-wrap items-start gap-x-3 gap-y-1 border-b border-rule py-2.5"
+                </Section>
+            </div>
+            {attention.length > 0 && (
+                <Section title="Needs attention">
+                    <ul className="border-t border-rule">
+                        {attention.map(item => (
+                            <li
+                                key={item.instanceId}
+                                className="grid gap-x-4 gap-y-0.5 border-b border-rule py-2
+                                    md:grid-cols-[13rem_14rem_minmax(0,1fr)]"
+                            >
+                                <Status tone={item.severity === "critical" ? "failed" : "warning"}>
+                                    {CONCERNS[item.code]}
+                                </Status>
+                                <Link
+                                    to="/$workspace/instances/$instanceId"
+                                    params={{workspace: slug, instanceId: item.instanceId}}
+                                    search={previous => ({env: previous.env})}
+                                    className={INSTANCE_LINK}
                                 >
-                                    <Status tone={item.severity === "critical" ? "failed" : "warning"}>
-                                        {CONCERNS[item.code]}
-                                    </Status>
-                                    <Link
-                                        to="/$workspace/instances/$instanceId"
-                                        params={{workspace: slug, instanceId: item.instanceId}}
-                                        className="font-medium decoration-edge underline-offset-3 hover:underline"
-                                    >
-                                        {item.name}
-                                    </Link>
-                                    <span className="min-w-0 basis-full text-ink-soft sm:basis-auto">{item.message}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-            </Section>
-            <Section
-                title="Members"
-                note={"Compared by current use, with what needs attention first. Every value keeps its time " +
-                    "and freshness."}
-            >
+                                    {item.name}
+                                </Link>
+                                <span className="min-w-0 text-ink-soft">{item.message}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </Section>
+            )}
+            <Section title="Instances">
                 {members.length === 0
                     ? (
-                        <p className="border-t border-edge py-3 text-ink-soft">
-                            No instances match this target and these filters.
-                        </p>
+                        <Empty
+                            title={filters.active ? "No instance matches" : "No instances yet"}
+                            action={filters.active && <Button onClick={filters.clear}>Clear filters</Button>}
+                        >
+                            {filters.active
+                                ? "Nothing here matches these filters."
+                                : "Instances appear here once an application has been deployed."}
+                        </Empty>
                     )
                     : (
-                        <Ledger
-                            label="Monitoring members"
-                            columns={[
-                                "Instance", "Health", "Concern", "CPU", "Memory", "Disk", "Network", "Latest use",
-                            ]}
-                        >
-                            {members.map(member => (
-                                <tr key={member.instanceId}>
-                                    <Cell>
-                                        <Link
-                                            to="/$workspace/instances/$instanceId"
-                                            params={{workspace: slug, instanceId: member.instanceId}}
-                                            className="font-medium decoration-edge underline-offset-3 hover:underline"
-                                        >
-                                            {member.name}
-                                        </Link>
-                                        {member.provider !== undefined && (
-                                            <span className="block text-note text-ink-mute">{member.provider}</span>
-                                        )}
-                                    </Cell>
-                                    <Cell label="Health">
-                                        <Status tone={HEALTH[member.health][1]}>{HEALTH[member.health][0]}</Status>
-                                    </Cell>
-                                    <Cell label="Concern">
-                                        {member.concern === undefined
-                                            ? <span className="text-ink-mute">None</span>
-                                            : (
-                                                <span>
-                                                    <span className="block font-medium">{CONCERNS[member.concern.code]}</span>
-                                                    <span className="block text-note text-ink-mute">{member.concern.message}</span>
-                                                </span>
-                                            )}
-                                    </Cell>
-                                    <Cell label="CPU">{formatOptional(member.usage.cpuMillis, formatCores)}</Cell>
-                                    <Cell label="Memory">{formatOptional(member.usage.memoryBytes, formatBytes)}</Cell>
-                                    <Cell label="Disk">{formatOptional(member.usage.diskBytes, formatBytes)}</Cell>
-                                    <Cell label="Network">
-                                        {member.usage.receivedBytesPerSecond === undefined
-                                            || member.usage.sentBytesPerSecond === undefined
-                                            ? <span className="text-ink-mute">Not measured</span>
-                                            : (
-                                                <span className="text-note">
-                                                    {formatRate(member.usage.receivedBytesPerSecond)} in,{" "}
-                                                    {formatRate(member.usage.sentBytesPerSecond)} out
-                                                </span>
-                                            )}
-                                    </Cell>
-                                    <Cell label="Latest use">
-                                        {member.usage.measuredAt === undefined
-                                            ? <span className="text-ink-mute">Never measured</span>
-                                            : (
-                                                <span>
-                                                    <Moment at={member.usage.measuredAt} />
-                                                    <span className="block text-note text-ink-mute">
-                                                        {member.usage.fresh ? "Fresh" : "Stale, not current"}
-                                                    </span>
-                                                </span>
-                                            )}
-                                    </Cell>
-                                </tr>
-                            ))}
-                        </Ledger>
+                        <DataTable
+                            label="Use of each instance"
+                            rows={members}
+                            identify={({instanceId}) => instanceId}
+                            describe={({name}) => name}
+                            order="health"
+                            columns={columns}
+                        />
                     )}
                 {hasNextPage && (
                     <Button
@@ -371,7 +356,7 @@ function MonitoringContent({scopeId}: {readonly scopeId?: string}): ReactElement
                         busy={isFetchingNextPage}
                         onClick={() => void fetchNextPage()}
                     >
-                        Load more members
+                        Load more
                     </Button>
                 )}
             </Section>
@@ -381,10 +366,7 @@ function MonitoringContent({scopeId}: {readonly scopeId?: string}): ReactElement
 
 export function MonitoringPage(): ReactElement {
     return (
-        <Page
-            title="Monitoring"
-            summary="Health and resource use of the whole workspace, with the members that need attention first."
-        >
+        <Page title="Monitoring">
             <MonitoringContent />
         </Page>
     );

@@ -25,7 +25,6 @@ import {WorkspacePluginWidgets} from "@/features/extensions/placement/plugin-slo
 import {useConcerned} from "@/features/loop/loop-use";
 import {ReleaseName} from "@/features/releases/release-name";
 import {Button, buttonClass} from "@/ui/button";
-import {Icon} from "@/ui/icon";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
@@ -279,7 +278,6 @@ function DraftList(): ReactElement | null {
             <ul className="border-t border-rule">
                 {drafts.slice(0, 5).map(draft => (
                     <li key={draft.id} className="flex flex-wrap items-center gap-x-3 border-b border-rule py-2.5">
-                        <Icon name="draft" className="text-ink-mute" />
                         <Link
                             to="/$workspace/drafts/$draftId"
                             params={{workspace: slug, draftId: draft.id}}
@@ -320,7 +318,6 @@ function ProposalQueue(): ReactElement | null {
             <ul className="border-t border-rule">
                 {proposals.slice(0, 5).map(({id: proposalId, reason, submitter, createdAt, readiness}) => (
                     <li key={proposalId} className="flex flex-wrap items-center gap-x-3 border-b border-rule py-2.5">
-                        <Glyph tone="waiting" />
                         <Link
                             to="/$workspace/proposals/$proposalId"
                             params={{workspace: slug, proposalId}}

@@ -68,6 +68,8 @@ runtime instance start store-production-0 --app storefront/store --env productio
 `--replace` allows this even if the instance has already written something of its own. Nothing is lost in the process.
 The two volumes change places, so that you can undo it in the same way.
 
+In the dashboard, open **Instances**, then **Retained data**, and choose **Use data** beside the removed instance.
+
 ### Deleting it for good
 
 ```sh
