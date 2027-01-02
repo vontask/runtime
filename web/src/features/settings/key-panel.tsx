@@ -3,7 +3,7 @@ import type {ReactElement} from "react";
 
 import type {Schema} from "@/api/client";
 import {keysQuery} from "@/api/queries";
-import {Cell, Ledger} from "@/ui/ledger";
+import {DataTable} from "@/ui/data-table";
 import {formatExact} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
@@ -59,43 +59,58 @@ export function KeyPanel(): ReactElement {
     const legacy: string = describeUsage(unassigned);
 
     return (
-        <Section
-            title="Encryption keys"
-            note="The master key encrypts stored secrets and signs the audit log. Runtime reports each key by its ID
-                and never returns the key."
-        >
+        <Section title="Master keys" note="They encrypt secrets and sign the audit log. Only their IDs are shown.">
             {legacy !== "" && <Callout tone="warning">Not yet recorded against any key: {legacy}.</Callout>}
-            <Ledger label="Master keys" columns={["Key", "State", "Servers holding it", "Still needed by"]}>
-                {items.map(key => (
-                    <tr key={key.keyId}>
-                        <Cell>
-                            <code className="font-mono text-code break-all">{key.keyId}</code>
-                            {key.activatedAt !== undefined && (
-                                <p className="text-note text-ink-mute">Activated {formatExact(key.activatedAt)}</p>
-                            )}
-                            {key.retiredAt !== undefined && (
-                                <p className="text-note text-ink-mute">Retired {formatExact(key.retiredAt)}</p>
-                            )}
-                        </Cell>
-                        <Cell label="State">
-                            <Status tone={STATES[key.state].tone}>{STATES[key.state].label}</Status>
-                        </Cell>
-                        <Cell label="Servers">
-                            <span className={key.state === "active" && key.replicas < replicas ? "text-warn" : ""}>
-                                {key.replicas} of {replicas}
-                            </span>
-                            {!key.held && <p className="text-note text-ink-mute">Not held by the server answering</p>}
-                        </Cell>
-                        <Cell label="Needed by">{describeUsage(key.usage) || "Nothing"}</Cell>
-                    </tr>
-                ))}
-            </Ledger>
+            <DataTable
+                label="Master keys"
+                rows={items}
+                identify={key => key.keyId}
+                describe={key => key.keyId}
+                columns={[
+                    {
+                        key: "key",
+                        label: "Key",
+                        sort: key => key.keyId,
+                        render: key => (
+                            <>
+                                <code className="font-mono text-code break-all">{key.keyId}</code>
+                                {key.activatedAt !== undefined && (
+                                    <p className="text-note text-ink-mute">Activated {formatExact(key.activatedAt)}</p>
+                                )}
+                                {key.retiredAt !== undefined && (
+                                    <p className="text-note text-ink-mute">Retired {formatExact(key.retiredAt)}</p>
+                                )}
+                            </>
+                        ),
+                    },
+                    {
+                        key: "state",
+                        label: "State",
+                        sort: key => STATES[key.state].label,
+                        render: key => <Status tone={STATES[key.state].tone}>{STATES[key.state].label}</Status>,
+                    },
+                    {
+                        key: "servers",
+                        label: "Servers holding it",
+                        render: key => (
+                            <>
+                                <span className={key.state === "active" && key.replicas < replicas ? "text-warn" : ""}>
+                                    {key.replicas} of {replicas}
+                                </span>
+                                {!key.held && (
+                                    <p className="text-note text-ink-mute">Not held by the server answering</p>
+                                )}
+                            </>
+                        ),
+                    },
+                    {key: "needed", label: "Still needed by", render: key => describeUsage(key.usage) || "Nothing"},
+                ]}
+            />
             <p className="mt-3 max-w-2xl text-ink-soft">
                 To change the key, add the new one to every server's key file, then run
                 {" "}
-                <code className="font-mono text-code">runtime master-key activate</code> with its ID and a reason. The old
-                key shows as Retiring while stored data moves to the new one, and as Retired once it can be removed from
-                the files. Keep it for as long as you keep a database backup made before then.
+                <code className="font-mono text-code">runtime master-key activate</code> with its ID and a reason. Remove
+                the old key once it shows as Retired, and keep a copy while you keep database backups made before then.
             </p>
         </Section>
     );

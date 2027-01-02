@@ -1812,6 +1812,12 @@ const SCREENS: readonly Screen[] = [
         overrides: {audit: refuse(403, "forbidden", "Not allowed.")},
     },
     {name: "environments", path: `${base}/settings/environments`},
+    {name: "settings-missing", path: `${base}/settings/nowhere`},
+    {
+        name: "settings-denied",
+        path: `${base}/settings/users`,
+        overrides: {me: {...principal(), user: {...principal().user, administrator: false}}},
+    },
     {
         name: "archive",
         path: `${base}/settings/archive`,
@@ -1843,7 +1849,8 @@ const SCREENS: readonly Screen[] = [
             },
         },
         act: async page => {
-            await page.getByRole("button", {name: "Restore Seasonal"}).click();
+            await page.getByRole("button", {name: "Actions for Seasonal"}).click();
+            await page.getByRole("menuitem", {name: "Restore"}).click();
             await page.getByLabel("Restore it anyway").check();
         },
     },
@@ -1852,7 +1859,8 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/archive`,
         overrides: ARCHIVED,
         act: async page => {
-            await page.getByRole("button", {name: "Delete Seasonal"}).click();
+            await page.getByRole("button", {name: "Actions for Seasonal"}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
             await page.getByLabel("Confirm the path").fill("/games/seasonal");
         },
     },

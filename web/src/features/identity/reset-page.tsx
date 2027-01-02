@@ -23,7 +23,7 @@ export function ResetPage(): ReactElement {
     if (mutation.isSuccess) {
         return (
             <Frame title="Password changed" summary="Every earlier session of your account has ended.">
-                <Link to="/sign-in" className={buttonClass("primary")}>Sign in</Link>
+                <Link to="/sign-in" className={`${buttonClass("primary")} h-10! w-full`}>Sign in</Link>
             </Frame>
         );
     }

@@ -7,13 +7,14 @@ import {instancesQuery} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
-import {Cell, Ledger} from "@/ui/ledger";
-import {Item, Menu} from "@/ui/menu";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {createSlug} from "@/ui/slug";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {IdentityFields} from "./identity-fields";
 
@@ -21,9 +22,25 @@ type Intent =
     | {readonly kind: "create"}
     | {readonly kind: "edit" | "archive"; readonly environment: Environment};
 
+const NAMING: readonly Column<Environment>[] = [
+    {
+        key: "name",
+        label: "Name",
+        sort: environment => environment.name,
+        render: environment => <span className="font-medium break-words">{environment.name}</span>,
+    },
+    {
+        key: "slug",
+        label: "Slug",
+        sort: environment => environment.slug,
+        render: environment => <code className="font-mono text-code">{environment.slug}</code>,
+    },
+];
+
 export function EnvironmentPanel(): ReactElement {
     const {id, environments, archived, can} = useWorkspace();
     const [intent, setDialogIntent] = useState<Intent>();
+    const [search, setSearchText] = useState("");
     const client = useQueryClient();
     const announce = useToast();
     const manageable: boolean = can("environment.manage");
@@ -46,6 +63,10 @@ export function EnvironmentPanel(): ReactElement {
         setDialogIntent(undefined);
     }
 
+    function matches({name, slug}: Environment): boolean {
+        return `${name} ${slug}`.toLowerCase().includes(search.trim().toLowerCase());
+    }
+
     return (
         <>
             {environments.length === 0
@@ -56,67 +77,62 @@ export function EnvironmentPanel(): ReactElement {
                     </Empty>
                 )
                 : (
-                    <Section title="In use" actions={create} note="Every deployment goes to exactly one environment.">
-                        <Ledger label="Environments" columns={["Name", "Slug", "Created", ""]}>
-                            {environments.map(environment => (
-                                <tr key={environment.id}>
-                                    <Cell><span className="font-medium">{environment.name}</span></Cell>
-                                    <Cell label="Slug"><code className="font-mono text-code">{environment.slug}</code></Cell>
-                                    <Cell label="Created"><Moment at={environment.createdAt} /></Cell>
-                                    <Cell>
-                                        {manageable && (
-                                            <Menu
-                                                trigger={(
-                                                    <Button
-                                                        small
-                                                        tone="quiet"
-                                                        icon="more"
-                                                        aria-label={`Actions for ${environment.name}`}
-                                                    />
-                                                )}
-                                            >
-                                                <Item onSelect={() => setDialogIntent({kind: "edit", environment})}>
-                                                    Rename
-                                                </Item>
-                                                <Item
-                                                    danger
-                                                    onSelect={() => setDialogIntent({kind: "archive", environment})}
-                                                >
-                                                    Archive
-                                                </Item>
-                                            </Menu>
-                                        )}
-                                    </Cell>
-                                </tr>
-                            ))}
-                        </Ledger>
+                    <Section title="In use" note="Every deployment goes to exactly one environment.">
+                        <Toolbar label="Environments" actions={create}>
+                            <SearchField
+                                label="Find an environment"
+                                placeholder="Name or slug"
+                                value={search}
+                                onChange={setSearchText}
+                            />
+                        </Toolbar>
+                        <DataTable
+                            label="Environments"
+                            rows={environments.filter(matches)}
+                            identify={environment => environment.id}
+                            describe={environment => environment.name}
+                            order="name"
+                            columns={[...NAMING, {
+                                key: "created",
+                                label: "Created",
+                                sort: environment => environment.createdAt,
+                                render: environment => <Moment at={environment.createdAt} />,
+                            }]}
+                            menu={manageable ? environment => (
+                                <>
+                                    <Item onSelect={() => setDialogIntent({kind: "edit", environment})}>Rename</Item>
+                                    <Item danger onSelect={() => setDialogIntent({kind: "archive", environment})}>
+                                        Archive
+                                    </Item>
+                                </>
+                            ) : undefined}
+                        />
                     </Section>
                 )}
             {archived.length > 0 && (
                 <Section title="Archived">
-                    <Ledger label="Archived environments" columns={["Name", "Slug", "Archived", ""]}>
-                        {archived.map(environment => (
-                            <tr key={environment.id}>
-                                <Cell>{environment.name}</Cell>
-                                <Cell label="Slug"><code className="font-mono text-code">{environment.slug}</code></Cell>
-                                <Cell label="Archived">
-                                    {environment.archivedAt !== undefined && <Moment at={environment.archivedAt} />}
-                                </Cell>
-                                <Cell>
-                                    {manageable && (
-                                        <Button
-                                            small
-                                            tone="quiet"
-                                            disabled={restoration.isPending}
-                                            onClick={() => restoration.mutate(environment.id)}
-                                        >
-                                            Restore
-                                        </Button>
-                                    )}
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
+                    <DataTable
+                        label="Archived environments"
+                        rows={archived.filter(matches)}
+                        identify={environment => environment.id}
+                        describe={environment => environment.name}
+                        order="name"
+                        columns={[...NAMING, {
+                            key: "archived",
+                            label: "Archived",
+                            sort: environment => environment.archivedAt,
+                            render: environment => environment.archivedAt !== undefined
+                                && <Moment at={environment.archivedAt} />,
+                        }]}
+                        menu={manageable ? environment => (
+                            <Item
+                                disabled={restoration.isPending}
+                                onSelect={() => restoration.mutate(environment.id)}
+                            >
+                                Restore
+                            </Item>
+                        ) : undefined}
+                    />
                 </Section>
             )}
             {intent?.kind === "create" && <EditDialog environment={undefined} onClose={close} />}

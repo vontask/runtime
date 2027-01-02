@@ -7,11 +7,12 @@ import {formerScopesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {DeleteDialog, RestoreDialog} from "@/features/scopes/archive-dialogs";
 import {findBlocker, findUsed, listArchives, useFormer} from "@/features/scopes/former";
-import {Button} from "@/ui/button";
-import {Cell, Ledger} from "@/ui/ledger";
+import {DataTable} from "@/ui/data-table";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 interface Intent {
     readonly kind: "restore" | "delete";
@@ -22,6 +23,7 @@ interface Intent {
 export function ArchivePanel(): ReactElement {
     const {id, can, findScope} = useWorkspace();
     const [intent, setDialogIntent] = useState<Intent>();
+    const [search, setSearchText] = useState("");
     const query = useQuery(formerScopesQuery(id));
     const former = useFormer();
     const archives: readonly Scope[] = listArchives(former);
@@ -60,51 +62,68 @@ export function ArchivePanel(): ReactElement {
     return (
         <>
             <Section title="Applications and groups" note="Restoring a group restores what was archived with it.">
-                <Ledger label="Archived applications and groups" columns={["Name", "Path", "Archived", ""]}>
-                    {archives.map(scope => {
-                        const blocker: Scope | undefined = findBlocker(former, scope);
+                <Toolbar label="Archive">
+                    <SearchField
+                        label="Find in the archive"
+                        placeholder="Name or path"
+                        value={search}
+                        onChange={setSearchText}
+                    />
+                </Toolbar>
+                <DataTable
+                    label="Archived applications and groups"
+                    rows={archives.filter(({name, path}) =>
+                        `${name} ${path}`.toLowerCase().includes(search.trim().toLowerCase()))}
+                    identify={scope => scope.id}
+                    describe={scope => scope.name}
+                    order="-archived"
+                    columns={[
+                        {
+                            key: "name",
+                            label: "Name",
+                            sort: scope => scope.name,
+                            render: scope => {
+                                const blocker: Scope | undefined = findBlocker(former, scope);
 
-                        return (
-                            <tr key={scope.id}>
-                                <Cell>
-                                    <span className="font-medium">{scope.name}</span>
-                                    {blocker !== undefined && (
-                                        <span className="block text-note text-ink-mute">
-                                            Restore {blocker.name} first
-                                        </span>
-                                    )}
-                                </Cell>
-                                <Cell label="Path"><code className="font-mono text-code">{scope.path}</code></Cell>
-                                <Cell label="Archived">
-                                    {scope.archivedAt !== undefined && <Moment at={scope.archivedAt} />}
-                                </Cell>
-                                <Cell>
-                                    {manages(scope) && (
-                                        <span className="flex justify-end gap-1">
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                aria-label={`Restore ${scope.name}`}
-                                                disabled={blocker !== undefined}
-                                                onClick={() => setDialogIntent({kind: "restore", scope})}
-                                            >
-                                                Restore
-                                            </Button>
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                aria-label={`Delete ${scope.name}`}
-                                                onClick={() => setDialogIntent({kind: "delete", scope})}
-                                            >
-                                                Delete
-                                            </Button>
-                                        </span>
-                                    )}
-                                </Cell>
-                            </tr>
-                        );
-                    })}
-                </Ledger>
+                                return (
+                                    <>
+                                        <span className="font-medium break-words">{scope.name}</span>
+                                        {blocker !== undefined && (
+                                            <span className="block text-note text-ink-mute">
+                                                Restore {blocker.name} first
+                                            </span>
+                                        )}
+                                    </>
+                                );
+                            },
+                        },
+                        {
+                            key: "path",
+                            label: "Path",
+                            sort: scope => scope.path,
+                            render: scope => <code className="font-mono text-code break-all">{scope.path}</code>,
+                        },
+                        {
+                            key: "archived",
+                            label: "Archived",
+                            sort: scope => scope.archivedAt,
+                            render: scope => scope.archivedAt !== undefined && <Moment at={scope.archivedAt} />,
+                        },
+                    ]}
+                    menu={scope => manages(scope) && (
+                        <>
+                            <Item
+                                disabled={findBlocker(former, scope) !== undefined}
+                                onSelect={() => setDialogIntent({kind: "restore", scope})}
+                            >
+                                Restore
+                            </Item>
+                            <Item danger icon="remove" onSelect={() => setDialogIntent({kind: "delete", scope})}>
+                                Delete
+                            </Item>
+                        </>
+                    )}
+                />
             </Section>
             {intent?.kind === "restore" && <RestoreDialog scope={intent.scope} onClose={close} />}
             {intent?.kind === "delete" && <DeleteDialog scope={intent.scope} onClose={close} />}
