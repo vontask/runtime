@@ -18,6 +18,7 @@ import {
     templateVersion,
     volumeListings,
 } from "./template-fixtures";
+import {RECOVERY_ENDPOINTS} from "./recovery-screens";
 import {UPDATE_ENDPOINTS} from "./update-fixtures";
 import {failedRun, nextRuns, run, runs, schedules, workflows} from "./workflow-fixtures";
 
@@ -84,6 +85,7 @@ const INSTALLATION: Readonly<Record<string, unknown>> = {
     "extensions/themes": page([]),
     "extensions/publisher-keys": page([]),
     "extensions/state": ext.EXTENSION_STATE,
+    ...RECOVERY_ENDPOINTS,
     ...UPDATE_ENDPOINTS,
 };
 

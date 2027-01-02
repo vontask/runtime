@@ -22,6 +22,7 @@ import {SIZES, type Screen} from "./screen";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
 import {divergedMirror, failingMirror, mirror, recovery, redirectedMirror} from "./mirror-fixtures";
 import {panelImport} from "./panel-fixtures";
+import {RECOVERY_SCREENS} from "./recovery-screens";
 import {savedSearch, searchResult} from "./search-fixtures";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
 import {UPDATE_SCREENS} from "./update-screens";
@@ -301,6 +302,7 @@ const NO_MIRROR = refuse(404, "not_found", "No mirror.");
 const NIGHTLY = `${base}/workflows/${uuid("workflow/nightly")}`;
 
 const SCREENS: readonly Screen[] = [
+    ...RECOVERY_SCREENS,
     ...UPDATE_SCREENS,
     ...BRANDING_SCREENS,
     ...EXTENSION_SCREENS,

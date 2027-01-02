@@ -7,6 +7,7 @@ import {ExtensionsPanel} from "@/features/extensions/extensions-panel";
 import {PolicyPanel} from "@/features/governance/policy-panel";
 import {MirrorPanel} from "@/features/mirror/mirror-panel";
 import {QuotaPage} from "@/features/quotas/quota-page";
+import {RecoveryPanel} from "@/features/recovery/recovery-panel";
 import {UpdatesPanel} from "@/features/updates/updates-panel";
 import {ViewTabs} from "@/ui/view-tabs";
 import {Page} from "@/ui/page";
@@ -55,6 +56,7 @@ const PANELS: readonly Panel[] = [
     {key: "providers", label: "Identity providers", view: ProviderPanel, allowed: administers},
     {key: "users", label: "User accounts", view: UserPanel, allowed: administers},
     {key: "keys", label: "Encryption keys", view: KeyPanel, allowed: administers},
+    {key: "recovery", label: "Runtime backups", view: RecoveryPanel, allowed: administers},
     {key: "updates", label: "Updates", view: UpdatesPanel, allowed: administers},
     {key: "account", label: "Account", view: AccountPanel, allowed: ({principal}) => principal.kind === "user"},
 ];
