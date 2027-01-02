@@ -19,13 +19,13 @@ import {locateScope} from "./loop-place";
 import {TargetList} from "./target-list";
 
 const TABS = [
-    {view: "changes", label: "Changes"},
+    {view: "changes", label: "Edits"},
     {view: "applications", label: "Applications"},
-    {view: "files", label: "Unmanaged files"},
+    {view: "files", label: "Other files"},
     {view: "searches", label: "Searches"},
 ] as const;
 
-/** Everything that Loop and discovery found in the workspace, what needs a decision first. */
+/** Everything that change detection and discovery found in the workspace, what needs a decision first. */
 export function LoopPage(): ReactElement {
     const {id, slug, holds} = useWorkspace();
     const {view: segment = "changes"} = useParams({strict: false});
@@ -39,8 +39,8 @@ export function LoopPage(): ReactElement {
 
     return (
         <Page
-            title="Loop"
-            summary="What changed on running instances, and files there that the configuration does not know."
+            title="Live changes"
+            summary="Someone edited files on running instances. Decide whether each edit becomes part of the configuration, is undone, or stays on that instance only."
             actions={manageable && (
                 <Link
                     to="/$workspace/policies/$policyId"
@@ -49,12 +49,12 @@ export function LoopPage(): ReactElement {
                     className={buttonClass(unused ? "primary" : "plain")}
                 >
                     <Icon name="add" />
-                    Add Loop policy
+                    Add live change policy
                 </Link>
             )}
             tabs={(
                 <ViewTabs
-                    label="Loop"
+                    label="Live changes"
                     tabs={TABS.map(tab => ({
                         key: tab.view,
                         label: tab.label,
@@ -79,10 +79,10 @@ export function LoopPage(): ReactElement {
 
 function Introduction(): ReactElement {
     return (
-        <Empty title="No policy uses Loop yet">
-            Loop compares managed files on running instances with the published configuration. A Loop policy decides
-            what happens when they differ: whether the change is only recorded, proposed, published, or replaced. It can
-            also list files that Runtime does not manage.
+        <Empty title="Edits on running instances are not watched yet">
+            Add a live change policy, and Runtime compares the files on running instances with the published
+            configuration. The policy decides what happens when someone edits one: Runtime can record it, ask for
+            approval, publish it, or undo it. It can also list files that are not in the configuration.
         </Empty>
     );
 }
@@ -109,9 +109,9 @@ export function SuspensionNote({place}: {readonly place: LoopPlace}): ReactEleme
     return (
         <div className="mb-4">
             <Callout tone="warning">
-                Loop is suspended for {count === 1 ? "an application" : countNoun(count, "application")}
-                {first?.nextCursor !== undefined && " or more"}, because managed files went missing. Nothing is
-                published or restored there.{" "}
+                Live changes are paused for {count === 1 ? "an application" : countNoun(count, "application")}
+                {first?.nextCursor !== undefined && " or more"}, because configured files went
+                missing. No edit is published or undone there until someone resumes them.{" "}
                 <Link
                     to="/$workspace/loop/$view"
                     params={{workspace: slug, view: "applications"}}

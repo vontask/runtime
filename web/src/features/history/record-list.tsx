@@ -9,8 +9,10 @@ import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {describePath} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
+import {DataTable, type Column} from "@/ui/data-table";
 import {Choice, Field, Input, Select, type ChoiceOption} from "@/ui/field";
-import {Cell, Ledger, More} from "@/ui/ledger";
+import {More} from "@/ui/ledger";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
 
@@ -64,6 +66,42 @@ export function RecordList({chain, place}: ListProps): ReactElement {
     const query = chain === undefined ? general : local;
     const records: readonly AuditRecord[] = query.data?.pages.flatMap(page => page.items) ?? [];
     const actions: readonly string[] = [...new Set(records.map(record => record.action))].sort();
+    const {findEnvironment} = useWorkspace();
+
+    const columns: readonly Column<AuditRecord>[] = [
+        {
+            key: "who",
+            label: "Who",
+            render: ({actor, owner}) => (
+                <>
+                    <span className="font-medium">{actor.name}</span>
+                    <span className="ml-2 text-note text-ink-mute">
+                        {ACTOR_NOTES[actor.kind]}
+                        {owner !== undefined
+                            && (actor.kind === "plugin" ? ` called by ${owner.name}` : ` of ${owner.name}`)}
+                    </span>
+                </>
+            ),
+        },
+        {
+            key: "action",
+            label: "What happened",
+            render: record => <ActionCell record={record} onOpen={() => setRecordShown(record)} />,
+        },
+        ...(chain === undefined ? [] : [{
+            key: "place",
+            label: "Where",
+            render: ({scopeId, environmentId}: AuditRecord) => scopeId !== undefined && (
+                <>
+                    <ScopeLink scopeId={scopeId} environmentId={environmentId} />
+                    {environmentId !== undefined && (
+                        <span className="text-ink-mute"> in {findEnvironment(environmentId)?.name}</span>
+                    )}
+                </>
+            ),
+        }]),
+        {key: "time", label: "When", render: ({at}) => <Moment at={at} />},
+    ];
 
     return (
         <>
@@ -79,19 +117,30 @@ export function RecordList({chain, place}: ListProps): ReactElement {
             {query.isPending && <Pending rows={8} />}
             {query.isSuccess && records.length === 0 && (
                 <p className="py-2 text-ink-mute">
-                    {countCriteria(criteria) > 0 ? "No records match." : "Nothing has been recorded."}
+                    {countCriteria(criteria) > 0 ? "Nothing matches these filters." : "Nothing has been recorded yet."}
                 </p>
             )}
             {records.length > 0 && (
-                <Ledger label="Activity" columns={["Who", "Action", ...(chain === undefined ? [] : ["Where"]), "When"]}>
-                    {records.map(record => (
-                        <RecordRow
-                            key={record.id}
-                            record={record}
-                            onOpen={() => setRecordShown(record)}
-                        />
-                    ))}
-                </Ledger>
+                <DataTable
+                    label="Activity"
+                    rows={records}
+                    columns={columns}
+                    identify={record => record.id}
+                    describe={record => `${describeAudit(record).title}, by ${record.actor.name}`}
+                    menu={record => (
+                        <>
+                            <Item onSelect={() => setRecordShown(record)}>Show details</Item>
+                            {record.resourceId !== undefined && (
+                                <Item
+                                    icon="search"
+                                    onSelect={() => setFilterCriteria({...NO_CRITERIA, resource: record.resourceId ?? ""})}
+                                >
+                                    Show only what happened to this
+                                </Item>
+                            )}
+                        </>
+                    )}
+                />
             )}
             <More query={query} />
             {shown !== undefined && (
@@ -109,52 +158,29 @@ export function RecordList({chain, place}: ListProps): ReactElement {
     );
 }
 
-interface RowProps {
-    readonly record: AuditRecord;
-    readonly onOpen: () => void;
-}
-
-function RecordRow({record, onOpen}: RowProps): ReactElement {
-    const {findEnvironment} = useWorkspace();
-    const {actor, owner, outcome, scopeId, environmentId} = record;
+function ActionCell({record, onOpen}: {readonly record: AuditRecord; readonly onOpen: () => void}): ReactElement {
     const {title, subject} = describeAudit(record);
     const result: string | undefined = describeOutcome(record);
 
     return (
-        <tr>
-            <Cell>
-                <span className="font-medium">{actor.name}</span>
-                <span className="ml-2 text-note text-ink-mute">
-                    {ACTOR_NOTES[actor.kind]}
-                    {owner !== undefined &&
-                        (actor.kind === "plugin" ? ` called by ${owner.name}` : ` of ${owner.name}`)}
-                </span>
-            </Cell>
-            <Cell label="Action">
-                {result !== undefined && (
-                    <span className={`block text-note ${outcome === "succeeded" ? "text-ink-mute" : "font-medium text-warn"}`}>
-                        {result}
-                    </span>
-                )}
-                <button
-                    type="button"
-                    onClick={onOpen}
-                    className="text-left decoration-edge underline-offset-3 hover:underline pointer-coarse:min-h-6"
+        <>
+            <button
+                type="button"
+                data-resource
+                onClick={onOpen}
+                className="text-left decoration-edge underline-offset-3 hover:underline pointer-coarse:min-h-6"
+            >
+                {title}
+                {subject !== undefined && <span className="text-ink-soft"> {subject}</span>}
+            </button>
+            {result !== undefined && (
+                <span
+                    className={`block text-note ${record.outcome === "succeeded" ? "text-ink-mute" : "font-medium text-warn"}`}
                 >
-                    {title}
-                    {subject !== undefined && <span className="text-ink-soft"> {subject}</span>}
-                </button>
-            </Cell>
-            {scopeId !== undefined && (
-                <Cell label="Where">
-                    <ScopeLink scopeId={scopeId} environmentId={environmentId} />
-                    {environmentId !== undefined && (
-                        <span className="text-ink-mute"> in {findEnvironment(environmentId)?.name}</span>
-                    )}
-                </Cell>
+                    {result}
+                </span>
             )}
-            <Cell label="When"><Moment at={record.at} /></Cell>
-        </tr>
+        </>
     );
 }
 
@@ -173,7 +199,7 @@ function FilterBar({chain, place, criteria, actions, onChange, onExport}: BarPro
     const hidden: number = count - [outcome, resource, request].filter(value => value !== "").length;
 
     return (
-        <div className="mb-4 grid gap-3">
+        <div className="mb-2 grid gap-3">
             <div className="flex flex-wrap items-center gap-2">
                 <Choice
                     label="Outcome"
