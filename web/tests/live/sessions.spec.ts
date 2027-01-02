@@ -197,7 +197,7 @@ test("continues an upload after the page was closed, and downloads a folder", as
     expect(content.length).toBeGreaterThan(cargo.buffer.length);
 
     await ada.goto("/tidewater/transfers");
-    await ada.getByText("Completed", {exact: true}).click();
+    await ada.getByRole("combobox", {name: "State"}).selectOption("Completed");
     await expect(ada.getByText("cargo.bin")).toBeVisible();
     await capture(ada, "transfers");
 });

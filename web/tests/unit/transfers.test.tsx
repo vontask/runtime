@@ -155,12 +155,12 @@ describe("the transfers page", () => {
 
         expect(await screen.findByText("Nothing is being transferred")).toBeVisible();
 
-        await user.click(screen.getByRole("radio", {name: "Failed"}));
+        await user.selectOptions(screen.getByRole("combobox", {name: "State"}), "Failed");
 
         expect(await screen.findByText(/The file changed while it was read/)).toBeVisible();
         expect(screen.queryByRole("button", {name: /^Cancel/})).toBeNull();
 
-        await user.click(screen.getByRole("radio", {name: "Completed"}));
+        await user.selectOptions(screen.getByRole("combobox", {name: "State"}), "Completed");
 
         expect(await screen.findByText("abababababab")).toBeVisible();
     });

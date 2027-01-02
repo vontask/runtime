@@ -22,6 +22,7 @@ async function carry(ada: Page, ben: Page, reason: string): Promise<void> {
     await expect(ben.getByRole("dialog")).toBeHidden();
 
     await ada.getByRole("button", {name: "Apply"}).click();
+    await ada.getByRole("dialog", {name: "Apply this change?"}).getByRole("button", {name: "Apply"}).click();
 
     await expect(ada.getByRole("status").getByText("Applied", {exact: true}).first()).toBeVisible();
 }
