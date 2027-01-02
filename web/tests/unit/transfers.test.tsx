@@ -27,7 +27,14 @@ const network = vi.hoisted(() => {
 });
 
 vi.mock("@/app/workspace", () => ({
-    useWorkspace: () => ({id: "w", slug: "tidewater", holds: () => true, can: () => true, environment: undefined}),
+    useWorkspace: () => ({
+        id: "w",
+        slug: "tidewater",
+        principal: {kind: "user", id: "a", name: "Wren"},
+        holds: () => true,
+        can: () => true,
+        environment: undefined,
+    }),
 }));
 
 vi.mock("@tanstack/react-router", async original => ({
