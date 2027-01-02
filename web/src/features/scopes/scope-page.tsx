@@ -1,16 +1,15 @@
 import {useQuery} from "@tanstack/react-query";
-import {Link, useNavigate, useParams} from "@tanstack/react-router";
+import {Link, useParams} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {listApplications, reachesIncluded, traceLineage, type ScopeNode} from "@/api/access";
 import {ApiError} from "@/api/client";
-import {groupQuery, policiesQuery} from "@/api/queries";
+import {groupQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {useBranding} from "@/features/branding/branding";
 import {ScopePluginPanels} from "@/features/extensions/placement/plugin-slot";
 import {ConfigurationView} from "@/features/configuration/configuration-view";
-import {PolicyView} from "@/features/governance/policy-view";
 import {AlsoLine} from "@/features/groups/also-line";
 import {countNoun} from "@/features/groups/group-text";
 import {ScopeHoldButton} from "@/features/fleet/holds";
@@ -22,7 +21,7 @@ import {MonitoringPanel} from "@/features/monitoring/monitoring-page";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
 import {Button, buttonClass} from "@/ui/button";
-import {Item, Menu} from "@/ui/menu";
+import {Menu} from "@/ui/menu";
 import {Empty, Failure} from "@/ui/notice";
 import {Crumbs, Page} from "@/ui/page";
 import {Status} from "@/ui/status";
@@ -32,6 +31,7 @@ import {ApplicationState} from "./application-state";
 import {useFormer} from "./former";
 import {GroupState} from "./group-state";
 import {ScopeActivity} from "./scope-activity";
+import {ScopeSettings} from "./scope-settings";
 import {ScopeDialogs, ScopeItems, type ScopeAction} from "./scope-actions";
 import {pickView, type ScopeView} from "./scope-view";
 
@@ -42,8 +42,8 @@ const TABS: readonly {readonly view: ScopeView; readonly label: string}[] = [
     {view: "configuration", label: "Configuration"},
     {view: "releases", label: "Releases"},
     {view: "loop", label: "Live changes"},
-    {view: "policies", label: "Policies"},
     {view: "activity", label: "Activity"},
+    {view: "settings", label: "Settings"},
 ];
 
 /** The ancestors of a scope, for the breadcrumbs in the top bar. */
@@ -107,8 +107,6 @@ export function ScopePage(): ReactElement {
     const {applicationName} = useBranding();
     const [deploying, setDeployOpen] = useState(false);
     const [intent, setScopeIntent] = useState<ScopeAction>();
-    const navigate = useNavigate();
-    const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
     const node: ScopeNode | undefined = findScope(scopeId);
     const watched: boolean = useConcerned({node, environmentId: environment?.id});
     const former = useFormer(node === undefined).get(scopeId);
@@ -152,18 +150,16 @@ export function ScopePage(): ReactElement {
     const view: ScopeView = pickView(segment, scope.kind);
     const title: string = scope.kind === "root" ? name : scope.name;
 
-    // A policy above also decides here, but only a scope that holds one needs a page for it.
-    const governed: boolean = view === "policies"
-        || (policies.data?.some(policy => policy.scopeId === scopeId) ?? false);
+    // Policies are a page of the settings, at the address they always had.
+    const configuring: boolean = view === "settings" || view === "policies";
 
     const listed: boolean = view === "instances" || (scope.kind === "group" && reachesIncluded(node));
 
-    // Few scopes hold a policy, so its page is reached from the menu and has a tab only while it is open.
     const tabs = TABS.filter(tab => (tab.view !== "releases" || application)
         && (tab.view !== "instances" || listed)
         && (tab.view !== "loop" || watched || view === "loop")
-        && (tab.view !== "policies" || view === "policies")
-        && (tab.view !== "activity" || (scope.kind !== "root" && can("audit.read", {scopeId}))));
+        && (tab.view !== "activity" || (scope.kind !== "root" && can("audit.read", {scopeId})))
+        && (tab.view !== "settings" || scope.kind !== "root" || holds("config.read")));
 
     const manageable: boolean = scope.kind !== "root" && (can("scope.manage", {scopeId}) || holds("group.manage"));
 
@@ -185,20 +181,9 @@ export function ScopePage(): ReactElement {
                         {!application && <GroupSummary node={node} />}
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
-                        {(governed || manageable) && (
+                        {manageable && (
                             <Menu trigger={<Button icon="more" aria-label={`More for ${title}`} />}>
-                                {manageable && <ScopeItems node={node} onIntend={setScopeIntent} />}
-                                {governed && (
-                                    <Item
-                                        onSelect={() => void navigate({
-                                            to: "/$workspace/scopes/$scopeId/$view",
-                                            params: {workspace: slug, scopeId, view: "policies"},
-                                            search: previous => ({env: previous.env}),
-                                        })}
-                                    >
-                                        Policies
-                                    </Item>
-                                )}
+                                <ScopeItems node={node} onIntend={setScopeIntent} />
                             </Menu>
                         )}
                         {!application && can("scope.manage", {scopeId}) && (
@@ -226,7 +211,7 @@ export function ScopePage(): ReactElement {
                     tabs={tabs.map(tab => ({
                         key: tab.view,
                         label: tab.label,
-                        selected: tab.view === view,
+                        selected: tab.view === view || (tab.view === "settings" && configuring),
                         link: {
                             to: "/$workspace/scopes/$scopeId/$view",
                             params: {workspace: slug, scopeId, view: tab.view},
@@ -254,7 +239,9 @@ export function ScopePage(): ReactElement {
                     />
                 </div>
             )}
-            {view === "policies" && <div className="px-4 pt-4 sm:px-6"><PolicyView key={scopeId} node={node} /></div>}
+            {(view === "settings" || view === "policies") && (
+                <ScopeSettings node={node} page={view} onIntend={setScopeIntent} />
+            )}
             {view === "activity" && (
                 <div className="px-4 pt-4 sm:px-6">
                     <ScopeActivity key={scopeId} node={node} />

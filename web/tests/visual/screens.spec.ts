@@ -442,7 +442,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: /^Actions for /}).nth(1).click();
             await page.getByRole("menuitem", {name: "Give access"}).click();
-            await page.getByLabel("Scope").selectOption("Winter event");
+            await page.getByLabel("Application or group").selectOption("Winter event");
             await expect(page.getByText("Lives in Winter event")).toBeVisible();
         },
     },
