@@ -14,7 +14,7 @@ interface EmptyProps {
 /** Names what is missing and offers the way to start. */
 export function Empty({title, children, action}: EmptyProps): ReactElement {
     return (
-        <div className="max-w-xl py-8">
+        <div className="max-w-xl py-6">
             <p className="text-lead font-semibold">{title}</p>
             {children !== undefined && <div className="mt-1 text-ink-soft">{children}</div>}
             {action !== undefined && <div className="mt-4 flex flex-wrap gap-2">{action}</div>}
@@ -33,7 +33,7 @@ function explainFailure(error: unknown, subject: string): Explanation {
         return {
             icon: "lock",
             title: `You don't have access to ${subject}`,
-            detail: "Ask a workspace administrator for a grant that covers it.",
+            detail: "Ask a workspace administrator to give you access.",
         };
     }
 
@@ -41,7 +41,7 @@ function explainFailure(error: unknown, subject: string): Explanation {
         return {
             icon: "search",
             title: `Could not find ${subject}`,
-            detail: "It may have been removed, or your grants may not cover it.",
+            detail: "It may have been removed, or you may not have access to it.",
         };
     }
 
@@ -71,7 +71,7 @@ export function Failure({error, subject, retry}: FailureProps): ReactElement {
     const {icon, title, detail} = explainFailure(error, subject);
 
     return (
-        <div role="alert" className="flex max-w-xl gap-3 py-8">
+        <div role="alert" className="flex max-w-xl gap-3 py-6">
             <Icon name={icon} size={20} className="mt-0.5 text-warn" />
             <div>
                 <p className="text-lead font-semibold">{title}</p>
@@ -97,7 +97,7 @@ export function Refusal({error}: {readonly error: unknown}): ReactElement | null
 
     return (
         <p role="alert" className="flex gap-2 rounded-sm bg-fail-wash px-3 py-2 text-fail">
-            <Icon name="warning" className="mt-[3px]" />
+            <Icon name="warning" className="mt-0.5" />
             <span className="min-w-0 break-words">
                 {error instanceof Error ? error.message : "The request failed."}
             </span>
@@ -115,7 +115,7 @@ export function Callout({tone = "neutral", children}: CalloutProps): ReactElemen
 
     return (
         <div className={`flex gap-2 rounded-sm px-3 py-2 ${colour}`}>
-            {tone === "warning" && <Icon name="warning" className="mt-[3px]" />}
+            {tone === "warning" && <Icon name="warning" className="mt-0.5" />}
             <div className="min-w-0 flex-1">{children}</div>
         </div>
     );
@@ -131,7 +131,7 @@ export function Pending({rows = 4, label = "Loading"}: PendingProps): ReactEleme
     return (
         <div role="status" aria-label={label} className="animate-breathe">
             {Array.from({length: rows}, (_, index) => (
-                <div key={index} className="flex h-11 items-center gap-4 border-b border-rule">
+                <div key={index} className="flex h-9 items-center gap-4 border-b border-rule">
                     <span className="h-2.5 rounded-xs bg-rule" style={{width: `${28 + ((index * 17) % 24)}%`}} />
                     <span className="h-2.5 w-[12%] rounded-xs bg-rule" />
                 </div>

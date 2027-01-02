@@ -1,17 +1,18 @@
 import type {ButtonHTMLAttributes, ReactElement, Ref} from "react";
 
 import {Icon, type IconName} from "./icon";
+import {Tooltip, TooltipProvider} from "./tooltip";
 
 export type ButtonTone = "primary" | "plain" | "quiet" | "danger";
 
 const BASE = "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm font-medium whitespace-nowrap "
-    + "transition-colors disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50";
+    + "transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50";
 
 const TONES: Readonly<Record<ButtonTone, string>> = {
     primary: "bg-action text-on-action hover:bg-action-hover",
-    plain: "bg-raised text-ink inset-ring inset-ring-edge/70 hover:bg-hover",
-    quiet: "text-ink-soft hover:bg-hover hover:text-ink",
-    danger: "bg-fail-wash text-fail inset-ring inset-ring-fail/45 hover:bg-fail hover:text-sheet",
+    plain: "bg-raised text-ink inset-ring inset-ring-line hover:bg-hover hover:inset-ring-edge",
+    quiet: "text-ink-soft hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink",
+    danger: "bg-fail-wash text-fail inset-ring inset-ring-fail/40 hover:bg-fail hover:text-sheet",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -23,7 +24,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function buttonClass(tone: ButtonTone = "plain", small = false): string {
-    const size: string = small ? "h-7 px-2 text-note pointer-coarse:h-9" : "h-8 px-3 pointer-coarse:h-10";
+    const size: string = small ? "h-7 px-2 pointer-coarse:h-9" : "h-8 px-3 pointer-coarse:h-10";
 
     return `${BASE} ${TONES[tone]} ${size}`;
 }
@@ -31,7 +32,9 @@ export function buttonClass(tone: ButtonTone = "plain", small = false): string {
 export function Button(props: ButtonProps): ReactElement {
     const {tone = "plain", icon, busy = false, small = false, className, children, disabled, ...rest} = props;
 
-    return (
+    const label: string | undefined = rest["aria-label"];
+
+    const button: ReactElement = (
         <button
             type="button"
             aria-busy={busy || undefined}
@@ -43,6 +46,11 @@ export function Button(props: ButtonProps): ReactElement {
             {children}
         </button>
     );
+
+    // An icon alone has to be explained. Its own provider keeps the button usable outside the shell, as in tests.
+    return children === undefined && label !== undefined
+        ? <TooltipProvider delayDuration={500}><Tooltip content={label}>{button}</Tooltip></TooltipProvider>
+        : button;
 }
 
 export function Spinner(): ReactElement {

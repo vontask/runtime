@@ -39,7 +39,7 @@ export function ViewTabs({label, tabs}: TabsProps): ReactElement {
         <nav
             ref={navigation}
             aria-label={label}
-            className="mt-4 flex gap-6 overflow-x-auto border-b border-rule [scrollbar-width:none]"
+            className="mt-3 flex gap-5 overflow-x-auto border-b border-rule [scrollbar-width:none]"
         >
             {tabs.map(({key, label: text, selected, link}) => (
                 <Link
@@ -47,7 +47,7 @@ export function ViewTabs({label, tabs}: TabsProps): ReactElement {
                     {...link}
                     search={(previous: {readonly env?: string}) => ({env: previous.env})}
                     aria-current={selected ? "page" : undefined}
-                    className={`relative -mb-px flex h-9 items-center whitespace-nowrap -outline-offset-2 pointer-coarse:h-11 ${selected ? "font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-here" : "text-ink-soft hover:text-ink"}`}
+                    className={`relative -mb-px flex h-8 items-center whitespace-nowrap -outline-offset-2 pointer-coarse:h-11 ${selected ? "font-medium after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-azure" : "text-ink-soft hover:text-ink"}`}
                 >
                     {text}
                 </Link>

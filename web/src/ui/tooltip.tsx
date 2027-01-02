@@ -16,7 +16,7 @@ export function Tooltip({content, children}: TooltipProps): ReactElement {
                 <Primitive.Content
                     sideOffset={6}
                     collisionPadding={8}
-                    className="z-60 max-w-80 rounded-sm bg-ink px-2.5 py-1.5 text-note text-on-ink shadow-float"
+                    className="pointer-events-none z-60 max-w-80 rounded-sm bg-ink px-2 py-1 text-note text-on-ink select-none"
                 >
                     {content}
                 </Primitive.Content>

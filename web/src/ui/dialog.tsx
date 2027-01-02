@@ -61,15 +61,15 @@ export function Dialog({open, title, summary, wide = false, children, onClose}: 
                 <Primitive.Content
                     aria-describedby={undefined}
                     onCloseAutoFocus={returnFocus}
-                    className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col bg-raised shadow-float data-[state=open]:animate-rise sm:inset-x-auto sm:top-[12dvh] sm:bottom-auto sm:left-1/2 sm:max-h-[78dvh] sm:-translate-x-1/2 sm:rounded-md ${wide ? "sm:w-[min(56rem,94vw)]" : "sm:w-[min(30rem,94vw)]"}`}
+                    className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col bg-raised shadow-float outline-none data-[state=open]:animate-rise sm:inset-x-auto sm:top-[12dvh] sm:bottom-auto sm:left-1/2 sm:max-h-[78dvh] sm:-translate-x-1/2 sm:rounded-md ${wide ? "sm:w-[min(56rem,94vw)]" : "sm:w-[min(30rem,94vw)]"}`}
                 >
-                    <header className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
+                    <header className="flex items-start justify-between gap-4 px-4 pt-3.5 pb-2.5">
                         <div>
                             <Primitive.Title className="text-lead font-semibold">{title}</Primitive.Title>
                             {summary !== undefined && <div className="mt-0.5 text-ink-soft">{summary}</div>}
                         </div>
                         <Primitive.Close asChild>
-                            <Button tone="quiet" icon="close" aria-label="Close" className="-mr-2" />
+                            <Button tone="quiet" icon="close" aria-label="Close" className="-mt-1 -mr-2" />
                         </Primitive.Close>
                     </header>
                     {children}
@@ -108,11 +108,11 @@ export function Form(props: FormProps): ReactElement {
 
     return (
         <form onSubmit={submit} className="flex min-h-0 flex-col">
-            <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">
+            <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-3.5 overflow-y-auto px-4 pt-1 pb-4">
                 {children}
                 <Refusal error={error} />
             </div>
-            <footer className="flex justify-end gap-2 border-t border-rule px-5 py-3">
+            <footer className="flex justify-end gap-2 border-t border-rule px-4 py-2.5">
                 {onCancel !== undefined && <Button tone="quiet" onClick={onCancel}>{dismissal}</Button>}
                 <Button type="submit" tone={tone} busy={busy} disabled={blocked}>{action}</Button>
             </footer>

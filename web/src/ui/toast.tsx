@@ -50,9 +50,9 @@ export function ToastProvider({children}: {readonly children: ReactNode}): React
                         key={message.key}
                         duration={message.failed ? 12_000 : 5000}
                         onOpenChange={open => !open && dismiss(message.key)}
-                        className="flex items-start gap-2.5 rounded-md bg-raised px-4 py-3 shadow-float data-[state=open]:animate-rise"
+                        className="flex items-start gap-2.5 rounded-md bg-raised px-3 py-2.5 shadow-float data-[state=open]:animate-rise"
                     >
-                        <span className="mt-[5px]"><Glyph tone={message.failed ? "failed" : "settled"} /></span>
+                        <span className="mt-1"><Glyph tone={message.failed ? "failed" : "settled"} /></span>
                         <Primitive.Description className="min-w-0 break-words">{message.text}</Primitive.Description>
                     </Primitive.Root>
                 ))}

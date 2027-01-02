@@ -292,6 +292,78 @@
     }
 }
 
+/*
+ * A select keeps its native element, so forms, keyboards, and phones work as people expect. Where the browser can draw
+ * its list with our styles, the list matches every other menu.
+ */
+@layer base {
+    select {
+        appearance: none;
+    }
+
+    @supports (appearance: base-select) {
+        select,
+        ::picker(select) {
+            appearance: base-select;
+        }
+
+        select {
+            align-items: center;
+        }
+
+        select::picker-icon {
+            display: none;
+        }
+
+        ::picker(select) {
+            margin-block: 4px;
+            max-height: 20rem;
+            border: 0;
+            border-radius: var(--radius-md);
+            background: var(--raised);
+            padding: 4px;
+            color: var(--ink);
+            box-shadow: var(--shade);
+        }
+
+        select option {
+            display: flex;
+            min-height: 1.75rem;
+            align-items: center;
+            gap: 0.5rem;
+            border-radius: var(--radius-sm);
+            padding: 0.25rem 0.5rem;
+        }
+
+        select option:hover,
+        select option:focus-visible {
+            outline: none;
+            background: var(--hover);
+        }
+
+        select option:disabled {
+            color: var(--ink-mute);
+        }
+
+        select option::checkmark {
+            order: 1;
+            margin-left: auto;
+            color: var(--here);
+        }
+
+        select optgroup {
+            color: var(--ink-mute);
+            font-size: var(--text-note);
+            font-weight: 400;
+        }
+
+        select optgroup option {
+            color: var(--ink);
+            font-size: var(--text-base);
+        }
+    }
+}
+
 /* The slanted cut between desired and observed state, and the lean of the product mark. */
 @utility cut-end {
     clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
@@ -309,17 +381,17 @@
 
         th {
             padding: 0.375rem 1rem 0.375rem 0;
-            border-bottom: 1px solid var(--edge);
+            border-bottom: 1px solid var(--line);
             color: var(--ink-mute);
             font-size: var(--text-note);
             line-height: var(--text-note--line-height);
-            font-weight: 500;
+            font-weight: 400;
             white-space: nowrap;
         }
 
         td {
-            height: 2.75rem;
-            padding: 0.4375rem 1rem 0.4375rem 0;
+            height: 2.25rem;
+            padding: 0.25rem 1rem 0.25rem 0;
             border-bottom: 1px solid var(--rule);
             vertical-align: middle;
         }
@@ -339,8 +411,18 @@
             transition: background-color 80ms;
         }
 
-        tbody tr:hover {
+        tbody tr:hover,
+        tbody tr[data-state="open"] {
             background: var(--sunk);
+        }
+
+        tbody tr[data-selected] {
+            background: var(--here-wash);
+        }
+
+        .select-cell {
+            width: 2rem;
+            padding-right: 0.5rem;
         }
 
         @media (max-width: 40rem) {
@@ -356,7 +438,7 @@
 
             tbody {
                 display: block;
-                border-top: 1px solid var(--edge);
+                border-top: 1px solid var(--line);
             }
 
             tr {
@@ -382,6 +464,11 @@
             td[data-label]::before {
                 content: attr(data-label);
                 color: var(--ink-mute);
+            }
+
+            td.select-cell {
+                float: left;
+                width: 2rem;
             }
 
             td:not([data-label]):empty {
