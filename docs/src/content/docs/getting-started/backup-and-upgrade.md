@@ -181,7 +181,7 @@ The command refuses a database or a store that already contains something. On a 
 ### After the recovery
 
 - **Sign in again.** All sessions have ended. Passwords, second factors, and API tokens are those of the backup.
-- **Check the machines.** Agents reconnect by themselves. Enrol those again that were added after the backup. Revoke
+- **Check the machines.** Agents reconnect by themselves. Add again the machines that joined after the backup. Revoke
   access again that was withdrawn since, because the backup still contains it.
 - **Deploy again** what was deployed after the backup. The server does not know about it.
 - **Switch backups of Runtime on again.** They are off after a recovery, so that a rehearsal cannot remove backups of the

@@ -94,7 +94,7 @@ With `--wait`, the client waits until the rollout has ended and sets its exit co
 | 1 | An unexpected error | Read the message |
 | 2 | The command is wrong, or needs a decision, for example about a credential it found | Correct the script or the file |
 | 3 | The token is missing, invalid, or expired | Replace the token |
-| 4 | A permission is missing, or the publication needs an approval | Extend the role or the grant, or [submit a proposal](#when-changes-need-approval) |
+| 4 | A permission is missing, or the publication needs an approval | Extend the role or the grant, or [submit a change request](#when-changes-need-approval) |
 | 5 | The application or environment does not exist, or the token may not see it | Check the names and the grant |
 | 6 | The request contradicts the present state or a rule. The message says which | Correct the configuration. Repeating it changes nothing |
 | 7 | The deployment failed, or waits for an approval | Read the message, which names the instance and the reason |
@@ -110,7 +110,7 @@ A [policy](/docs/runtime/security/approvals) can demand approvals for an applica
 deployments, or both. The pipeline then meets one of these situations:
 
 - **The publication needs an approval.** `runtime apply` ends with exit code 4 and publishes nothing. Let the pipeline
-  create a draft and submit it as a proposal instead, which a person reviews and publishes.
+  create a draft and submit it as a change request instead, which a person reviews and publishes.
 - **The deployment needs an approval.** `runtime deploy` creates it in the state `awaiting_approval`. With `--wait` the
   client does not wait for the approval but ends immediately with exit code 7 and the error code `approval_required`.
   With `-o json`, a script can distinguish this from a failure by `error.code`.

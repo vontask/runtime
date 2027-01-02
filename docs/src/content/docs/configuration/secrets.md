@@ -23,7 +23,7 @@ The client reads the value from standard input and leaves out the final line bre
 file exactly as it is, **including a line break at the end**. Most editors add one, and a password with a line break can
 make a configuration file invalid. Use that option for content whose line breaks matter, such as a private key.
 
-In the dashboard, choose **Secrets** and then **New secret**.
+In the dashboard, open **Applications**, then **Secrets**, and choose **New secret**.
 
 ## Giving it to an application
 

@@ -11,7 +11,7 @@ started. Discovery lists them, and you decide which of them become part of your 
 
 ## Choosing where to search
 
-Rules in a Loop policy name the files to list by pattern, for example `plugins/**/*.yml`, and the files to leave out.
+Rules in a live change policy name the files to list by pattern, for example `plugins/**/*.yml`, and the files to leave out.
 Rules of the workspace, its groups, the application, and the instance add up, and the last one that matches a file
 decides. The agent searches when the policy or the release changes, once a day, and on request.
 
@@ -35,20 +35,20 @@ On a development server, people often install plugins and edit their configurati
 import such files without a person, so that the configuration keeps up with what was installed. The policy must be
 limited to one environment or one instance, and you need the permission to publish configuration there.
 
-In the dashboard, choose **Import automatically** for a rule of the Loop policy. With the CLI, add `--discover-adopt`:
+In the dashboard, choose **Import automatically** for a rule of the live change policy. With the CLI, add `--discover-adopt`:
 
 ```cli
 runtime policy create --kind loop --scope storefront/web --env development --mode proposal --discover 'extras/**' --discover-adopt
 ```
 
-What happens to a new file depends on the mode of the policy. With `proposal`, it is added to Loop's proposal for
+What happens to a new file depends on the mode of the policy. With `proposal`, it is added to a change request for
 somebody to review. With `direct`, it is published in a revision. Under any other mode it is only listed. A binary is
 uploaded to asset storage first.
 
 Anyone who can write files on a matching instance can add them to the configuration of the application. Use a narrow
 pattern, and prefer `proposal` wherever a mistake would reach people.
 
-Runtime leaves a file for you to decide, and shows the reason in the list of unmanaged files, when:
+Runtime leaves a file for you to decide, and shows the reason in the list of files outside the configuration, when:
 
 - it contains a credential, or is a database, a log, session data, or a game world
 - its path was part of the configuration before and somebody removed it

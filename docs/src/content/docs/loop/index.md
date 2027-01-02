@@ -1,14 +1,14 @@
 ---
-title: Loop
+title: Live changes (Loop)
 description: Keeping live files on an instance and published configuration in agreement, with clear ownership and safeguards.
 status: experimental
 ---
 
 Runtime publishes configuration to an instance when a release is deployed. People and applications also change files
-directly on a running instance. Loop notices where those files differ from what was published, and a policy that you
+directly on a running instance. Runtime notices where those files differ from what was published, and a policy that you
 choose decides what happens to each difference.
 
-Loop is experimental. It is off until you create a policy for it, and some parts are still missing. The
+This feature is experimental. It is off until you create a policy for it, and some parts are still missing. The
 [limits](#what-does-not-work-yet) at the end of this page list them.
 
 ## How a live change travels
@@ -18,10 +18,10 @@ Loop is experimental. It is off until you create a policy for it, and some parts
 2. It reports what changed. In YAML, JSON, and the other formats that Runtime can patch, that is the changed keys and not
    the whole file. References to variables and secrets keep their place, and a changed secret value stays on the machine.
 3. The server compares the change with the current configuration and with the other instances of the application.
-4. Under the policy, the change is only recorded, opened as a proposal, published as a revision, or reversed.
+4. Under the policy, the change is only recorded, opened as a change request, published as a revision, or reversed.
 
 A published change becomes part of the application's own patch. Inherited values that nobody edited stay inherited, and a
-value that returns to the inherited one removes the override. Loop never creates separate configuration files for an
+value that returns to the inherited one removes the override. Runtime never creates separate configuration files for an
 environment.
 
 ## Documents in this section

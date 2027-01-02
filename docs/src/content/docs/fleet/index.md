@@ -36,5 +36,5 @@ These pages describe what is planned and does not work yet:
 - [Moving and cloning instances](/docs/runtime/fleet/moving-instances)
 - [Backups](/docs/runtime/fleet/backups)
 - [Workflows and schedules](/docs/runtime/fleet/workflows)
-- [Datastores](/docs/runtime/fleet/datastores)
+- [Databases](/docs/runtime/fleet/datastores)
 - [Fleet monitoring](/docs/runtime/fleet/monitoring)

@@ -11,7 +11,7 @@ operation does this in one step. It works through the selection in batches, reco
 pauses by itself if too many fail.
 
 To restart a single application while it stays available, use [`runtime restart`](/docs/runtime/deployment/rollouts)
-instead. A bulk operation does not respect the limit for instances that may be missing, because you chose the instances
+instead. A bulk action does not respect the limit for instances that may be missing, because you chose the instances
 yourself.
 
 ## Choosing the instances

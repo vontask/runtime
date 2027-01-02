@@ -16,7 +16,7 @@ to the repository never changes anything in Runtime. The mirror also supplements
 ## What the repository holds
 
 The repository holds groups and applications, environments, files, patches, exclusions, variables, workloads,
-templates, and the history of revisions. Secrets, assets, and datastore bindings appear only as references. It holds no
+templates, and the history of revisions. Secrets, assets, and database bindings appear only as references. It holds no
 secret values, asset content, people, permissions, tokens, drafts, policies, or running state such as instances,
 deployments, and backups.
 
@@ -79,7 +79,7 @@ Content-Type: application/json
 ```
 
 If a policy governs administration, enabling, disabling, redirecting, and deleting the mirror go through a
-[proposal](/docs/runtime/security/approvals). A proposal never holds a credential. Once a new address has been approved
+[change request](/docs/runtime/security/approvals). A change request never holds a credential. Once a new address has been approved
 and applied, Runtime discards the earlier token, so that it cannot reach the new host, and the page asks for the next one.
 Entering it needs no further approval.
 
@@ -133,7 +133,7 @@ mandatory entries.
 6. Follow **Review the draft**, check it, and publish it as you would any other draft. Runtime never publishes it for
    you.
 
-Then add by hand what the plan marks as withheld content, and register and bind datastores again. Archived groups and
+Then add by hand what the plan marks as withheld content, and register and bind databases again. Archived groups and
 applications are not restored, and earlier revisions are not replayed, although they stay readable in the repository.
 
 Treat the repository as untrusted input. Runtime verifies formats and digests, but anyone who could edit a commit could

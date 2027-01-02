@@ -34,7 +34,7 @@ Each line of the report has an outcome:
 | `changed` | It works differently, or you have to decide something |
 | `unsupported` | It has no effect in Runtime |
 
-If the result suits you, repeat the command without `--preview`. In the dashboard, the import is part of **Templates**.
+If the result suits you, repeat the command without `--preview`. In the dashboard, the import is under **Applications**, then **Templates**.
 
 ## What to check
 

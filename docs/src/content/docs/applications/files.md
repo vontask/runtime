@@ -144,8 +144,8 @@ runtime file write web-production-0 conf/site.conf -f site.conf --managed --app 
 ```
 
 This also needs `config.write`, and is refused if a policy requires [approval](/docs/runtime/security/approvals) for
-such changes. The file then counts as drifted. The next deployment makes a copy of it on the machine and restores the
-version from the release, unless [Loop](/docs/runtime/loop) is set up to take the change over into the configuration.
+such changes. The file then counts as different from the configuration. The next deployment makes a copy of it on the machine and restores the
+version from the release, unless [Live changes](/docs/runtime/loop) is set up to take the change over into the configuration.
 
 ## If a change is refused as busy
 
