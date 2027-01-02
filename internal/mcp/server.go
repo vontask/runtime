@@ -93,6 +93,7 @@ func New(api *client.Client, options Options) *sdk.Server {
 	link.quotas()
 	link.exploring()
 	link.updates()
+	link.recovery()
 
 	return server
 }
