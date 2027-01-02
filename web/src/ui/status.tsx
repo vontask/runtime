@@ -1,7 +1,7 @@
 import type {ReactElement, ReactNode} from "react";
 
 /**
- * Settled is the quiet default, so a healthy fleet has no colour. Colour is reserved for what needs a person.
+ * The mark is coloured for every state that someone scans for. Words take a colour only when the state needs a person.
  */
 export type StatusTone = "settled" | "moving" | "waiting" | "idle" | "unknown" | "warning" | "failed";
 
@@ -18,7 +18,7 @@ const COLOURS: Readonly<Record<StatusTone, string>> = {
 function drawGlyph(tone: StatusTone): ReactElement {
     switch (tone) {
         case "settled":
-            return <circle cx="6" cy="6" r="4.500" fill="currentColor" />;
+            return <circle cx="6" cy="6" r="4" fill="var(--gain-fill)" />;
         case "moving":
             return (
                 <>

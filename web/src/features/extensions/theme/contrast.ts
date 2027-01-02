@@ -18,6 +18,7 @@ export const EDITOR_TOKENS: readonly EditorToken[] = [
     {name: "--raised", group: "Surfaces"},
     {name: "--sunk", group: "Surfaces"},
     {name: "--rule", group: "Surfaces"},
+    {name: "--line", group: "Surfaces"},
     {name: "--edge", group: "Surfaces"},
     {name: "--ink", group: "Text"},
     {name: "--ink-soft", group: "Text"},

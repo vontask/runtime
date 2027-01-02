@@ -64,14 +64,14 @@ const MINIMUM_CONTRAST = 4.6;
  * Surface and foreground tones mirrored from `styles/index.css`. They are channel triples rather than colour
  * literals so that this module stays free of palette values and every colour still lives in the style sheet.
  */
-const LIGHT_GROUND: Channels = [250, 250, 251];
+const LIGHT_GROUND: Channels = [247, 247, 247];
 const LIGHT_SHEET: Channels = [255, 255, 255];
 const LIGHT_INK: Channels = [22, 23, 25];
-const DARK_GROUND: Channels = [15, 16, 18];
-const DARK_SHEET: Channels = [22, 23, 26];
+const DARK_GROUND: Channels = [5, 5, 6];
+const DARK_SHEET: Channels = [8, 8, 9];
 const DARK_INK: Channels = [244, 245, 247];
 const WHITE: Channels = [255, 255, 255];
-const DARK_FOREGROUND: Channels = [16, 17, 20];
+const DARK_FOREGROUND: Channels = [7, 7, 7];
 const DEFAULT_ACCENT_CHANNELS: Channels = [0, 127, 255];
 
 const LIGHT_SHEET_POLAR: Oklch = convertToPolar(LIGHT_SHEET);
@@ -149,12 +149,11 @@ function sameColour(left: string, right: string): boolean {
 function deriveScheme(raw: Channels, scheme: ColourScheme): DerivedScheme {
     const rawOklch: Oklch = convertToPolar(raw);
     const rawHex: string = toHex(raw);
-    const rawLuminance: number = luminance(raw);
-    const darkContrast: number = contrast(raw, DARK_FOREGROUND);
 
     let foreground: Channels = WHITE;
 
-    if (rawLuminance > 0.3 && darkContrast >= MINIMUM_CONTRAST) {
+    // White is kept where it is readable. A brighter colour, like azure itself, stays as chosen under a dark label.
+    if (contrast(raw, WHITE) < MINIMUM_CONTRAST && contrast(raw, DARK_FOREGROUND) >= MINIMUM_CONTRAST) {
         foreground = DARK_FOREGROUND;
     }
 
@@ -182,7 +181,7 @@ function deriveScheme(raw: Channels, scheme: ColourScheme): DerivedScheme {
     const surface: Channels = scheme === "light" ? LIGHT_GROUND : DARK_GROUND;
     const sheet: Channels = scheme === "light" ? LIGHT_SHEET : DARK_SHEET;
     const ink: Channels = scheme === "light" ? LIGHT_INK : DARK_INK;
-    const washAmount: number = scheme === "light" ? 0.1 : 0.2;
+    const washAmount: number = scheme === "light" ? 0.1 : 0.14;
 
     let wash: Oklch = mixPolar(sheetOklch, rawOklch, washAmount);
 

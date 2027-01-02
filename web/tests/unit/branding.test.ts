@@ -31,7 +31,7 @@ describe("branding colour derivation", () => {
     it.each(COLOURS)("derives readable tones for %s in both themes", colour => {
         const derived = deriveBrandingTokens(colour, colour);
 
-        for (const [scheme, surface] of [["light", "#ffffff"], ["dark", "#16171a"]] as const) {
+        for (const [scheme, surface] of [["light", "#ffffff"], ["dark", "#080809"]] as const) {
             const tokens = derived[scheme]?.tokens;
 
             expect(tokens, scheme).toBeDefined();
@@ -57,15 +57,15 @@ describe("branding colour derivation", () => {
         }
     });
 
-    it("darkens a mid-tone button colour so white text passes, and says so", () => {
+    it("keeps azure at full strength under a dark label", () => {
         const derived = deriveBrandingTokens("#007fff", "#007fff");
-        const light = derived.light;
 
-        expect(light?.actionAdjusted).toBe(true);
-        expect(light?.tokens["--action"]).not.toBe("#007fff");
-        expect(light?.tokens["--on-action"]).toBe("#ffffff");
-        expect(adjustmentNote("light", light)).toContain("Adjusted for the light theme");
-        expect(adjustmentNote("light", light)).toContain("buttons use");
+        expect(derived.light?.tokens["--action"]).toBe("#007fff");
+        expect(derived.dark?.tokens["--action"]).toBe("#007fff");
+        expect(derived.dark?.tokens["--here"]).toBe("#007fff");
+        expect(derived.light?.actionAdjusted).toBe(false);
+        expect(adjustmentNote("dark", derived.dark)).toBeUndefined();
+        expect(adjustmentNote("light", derived.light)).toContain("Adjusted for the light theme");
     });
 
     it("keeps a bright button colour and switches to dark text instead", () => {

@@ -84,7 +84,7 @@ export function BrandLogo({size = "frame", className = ""}: BrandLogoProps): Rea
                     <span className="hidden md:block"><BrandMark size={144} /></span>
                 </>
             )}
-            <span className="text-center text-lead font-semibold md:text-name md:tracking-[-0.02em]">
+            <span className="text-center text-lead font-semibold md:text-display md:tracking-[-0.02em]">
                 {branding.applicationName}
             </span>
         </span>

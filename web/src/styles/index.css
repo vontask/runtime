@@ -1,34 +1,37 @@
 @import "tailwindcss";
 @import "@fontsource-variable/familjen-grotesk/wght.css";
-@import "@fontsource/commit-mono/latin-400.css";
-@import "@fontsource/commit-mono/latin-600.css";
+@import "@fontsource-variable/cascadia-mono/wght.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Vontask's azure. Every accent below derives from it, so the theme has one hue. Status never uses it. */
+/*
+ * Vontask's azure at full strength. It fills the primary button, and marks where you are and what has focus. Its label
+ * is near-black, because white on azure is too faint to read. Status never uses it.
+ */
 :root {
     --azure: #007fff;
     --mark: var(--azure);
-    --action: oklch(from var(--azure) 0.565 0.19 h);
-    --action-hover: oklch(from var(--azure) 0.51 0.18 h);
-    --on-action: oklch(1 0 0);
+    --action: var(--azure);
+    --action-hover: oklch(from var(--azure) 0.69 0.17 h);
+    --on-action: oklch(0.13 0 0);
 }
 
 :root,
 [data-theme="light"] {
     color-scheme: light;
-    --ground: oklch(0.985 0 0);
+    --ground: oklch(0.975 0 0);
     --sheet: oklch(1 0 0);
     --raised: oklch(1 0 0);
-    --sunk: oklch(0.975 0 0);
+    --sunk: oklch(0.968 0 0);
     --hover: oklch(0.945 0 0);
-    --rule: oklch(0.9 0 0);
+    --rule: oklch(0.905 0 0);
+    --line: oklch(0.83 0 0);
     --edge: oklch(0.6 0 0);
-    --ink: oklch(0.157 0.004 250);
+    --ink: oklch(0.157 0.003 250);
     --ink-soft: oklch(0.36 0 0);
-    --ink-mute: oklch(0.49 0 0);
+    --ink-mute: oklch(0.48 0 0);
     --on-ink: oklch(1 0 0);
-    --here: oklch(from var(--azure) 0.5 0.18 h);
+    --here: oklch(from var(--azure) 0.53 0.195 h);
     --here-wash: oklch(from var(--azure) 0.945 0.03 h);
     --warn: oklch(0.475 0.105 66);
     --warn-fill: oklch(0.77 0.155 78);
@@ -37,13 +40,14 @@
     --fail-fill: oklch(0.58 0.21 27);
     --fail-wash: oklch(0.955 0.022 25);
     --gain: oklch(0.42 0.095 150);
+    --gain-fill: oklch(0.6 0.15 150);
     --gain-wash: oklch(0.94 0.045 150);
-    --shade: 0 1px 1px oklch(0.2 0.008 255 / 0.06), 0 12px 32px -8px oklch(0.2 0.008 255 / 0.22);
-    --veil: oklch(0.25 0.008 255 / 0.34);
-    --rail: oklch(0.97 0 0);
+    --shade: 0 0 0 1px oklch(0.2 0 0 / 0.1), 0 2px 4px oklch(0.2 0 0 / 0.06), 0 12px 28px -8px oklch(0.2 0 0 / 0.2);
+    --veil: oklch(0.2 0 0 / 0.36);
+    --rail: oklch(0.968 0 0);
     --rail-lift: oklch(0.915 0 0);
-    --rail-ink: oklch(0.157 0.004 250);
-    --rail-mute: oklch(0.46 0 0);
+    --rail-ink: oklch(0.157 0.003 250);
+    --rail-mute: oklch(0.43 0 0);
     --ansi-red: oklch(0.5 0.17 25);
     --ansi-green: oklch(0.47 0.12 148);
     --ansi-yellow: oklch(0.49 0.1 80);
@@ -54,37 +58,39 @@
 
 [data-theme="dark"] {
     color-scheme: dark;
-    --ground: oklch(0.135 0.003 250);
-    --sheet: oklch(0.157 0.004 250);
-    --raised: oklch(0.192 0.005 255);
-    --sunk: oklch(0.183 0.005 255);
-    --hover: oklch(0.218 0.006 255);
-    --rule: oklch(0.248 0.007 260);
-    --edge: oklch(0.52 0.01 260);
-    --ink: oklch(0.955 0.003 250);
-    --ink-soft: oklch(0.78 0.008 260);
-    --ink-mute: oklch(0.655 0.01 260);
-    --on-ink: oklch(0.157 0.004 250);
-    --here: oklch(from var(--azure) 0.7 0.16 h);
-    --here-wash: oklch(from var(--azure) 0.25 0.06 h);
+    --ground: oklch(0.115 0.002 250);
+    --sheet: oklch(0.132 0.002 250);
+    --raised: oklch(0.178 0.003 255);
+    --sunk: oklch(0.163 0.003 255);
+    --hover: oklch(0.208 0.004 255);
+    --rule: oklch(0.232 0.004 260);
+    --line: oklch(0.315 0.005 260);
+    --edge: oklch(0.51 0.006 260);
+    --ink: oklch(0.955 0.002 250);
+    --ink-soft: oklch(0.79 0.005 260);
+    --ink-mute: oklch(0.655 0.006 260);
+    --on-ink: oklch(0.145 0.002 250);
+    --here: var(--azure);
+    --here-wash: oklch(from var(--azure) 0.205 0.055 h);
     --warn: oklch(0.845 0.125 82);
     --warn-fill: oklch(0.8 0.15 78);
-    --warn-wash: oklch(0.24 0.038 78);
+    --warn-wash: oklch(0.215 0.036 78);
     --fail: oklch(0.775 0.135 25);
     --fail-fill: oklch(0.67 0.19 26);
-    --fail-wash: oklch(0.238 0.052 25);
+    --fail-wash: oklch(0.215 0.05 25);
     --gain: oklch(0.82 0.11 152);
-    --gain-wash: oklch(0.24 0.038 155);
-    --shade: 0 0 0 1px oklch(0.3 0.008 260), 0 18px 40px -8px oklch(0 0 0 / 0.8);
-    --veil: oklch(0.06 0.002 250 / 0.7);
-    --rail: oklch(0.112 0.002 250);
-    --rail-lift: oklch(0.2 0.007 255);
-    --rail-ink: oklch(0.955 0.003 250);
-    --rail-mute: oklch(0.68 0.009 260);
+    --gain-fill: oklch(0.74 0.17 150);
+    --gain-wash: oklch(0.215 0.036 155);
+    --shade: 0 0 0 1px oklch(0.29 0.005 260), 0 16px 36px -8px oklch(0 0 0 / 0.85);
+    --veil: oklch(0 0 0 / 0.66);
+    --rail: oklch(0.098 0.002 250);
+    --rail-lift: oklch(0.2 0.004 255);
+    --rail-ink: oklch(0.955 0.002 250);
+    --rail-mute: oklch(0.7 0.005 260);
     --ansi-red: oklch(0.74 0.14 22);
     --ansi-green: oklch(0.79 0.13 150);
     --ansi-yellow: oklch(0.83 0.12 88);
-    --ansi-blue: oklch(from var(--azure) 0.72 0.14 h);
+    --ansi-blue: oklch(from var(--azure) 0.7 0.16 h);
     --ansi-magenta: oklch(0.76 0.13 325);
     --ansi-cyan: oklch(0.8 0.09 205);
 }
@@ -97,6 +103,7 @@
     --color-sunk: var(--sunk);
     --color-hover: var(--hover);
     --color-rule: var(--rule);
+    --color-line: var(--line);
     --color-edge: var(--edge);
     --color-ink: var(--ink);
     --color-ink-soft: var(--ink-soft);
@@ -111,6 +118,7 @@
     --color-fail-fill: var(--fail-fill);
     --color-fail-wash: var(--fail-wash);
     --color-gain: var(--gain);
+    --color-gain-fill: var(--gain-fill);
     --color-gain-wash: var(--gain-wash);
     --color-veil: var(--veil);
     --color-rail: var(--rail);
@@ -123,6 +131,7 @@
     --color-ansi-blue: var(--ansi-blue);
     --color-ansi-magenta: var(--ansi-magenta);
     --color-ansi-cyan: var(--ansi-cyan);
+    --color-azure: var(--azure);
     --color-mark: var(--mark);
     --color-action: var(--action);
     --color-action-hover: var(--action-hover);
@@ -135,20 +144,22 @@
 
 @theme {
     --font-sans: "Familjen Grotesk Variable", system-ui, sans-serif;
-    --font-mono: "Commit Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --font-mono: "Cascadia Mono Variable", "Cascadia Mono", ui-monospace, Consolas, monospace;
     --text-*: initial;
-    --text-tiny: 0.75rem;
+    --text-tiny: 0.71875rem;
     --text-tiny--line-height: 1rem;
-    --text-note: 0.8125rem;
+    --text-note: 0.78125rem;
     --text-note--line-height: 1.125rem;
     --text-code: 0.8125rem;
     --text-code--line-height: 1.25rem;
-    --text-base: 0.9375rem;
-    --text-base--line-height: 1.375rem;
-    --text-lead: 1.125rem;
-    --text-lead--line-height: 1.5rem;
-    --text-name: 2.125rem;
-    --text-name--line-height: 2.25rem;
+    --text-base: 0.875rem;
+    --text-base--line-height: 1.25rem;
+    --text-lead: 1rem;
+    --text-lead--line-height: 1.375rem;
+    --text-name: 1.375rem;
+    --text-name--line-height: 1.75rem;
+    --text-display: 2rem;
+    --text-display--line-height: 2.25rem;
     --radius-*: initial;
     --radius-xs: 2px;
     --radius-sm: 4px;
@@ -158,8 +169,8 @@
     --breakpoint-md: 56rem;
     --breakpoint-lg: 72rem;
     --breakpoint-xl: 90rem;
-    --animate-rise: rise 140ms cubic-bezier(0.2, 0.7, 0.2, 1);
-    --animate-slide: slide 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    --animate-rise: rise 120ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    --animate-slide: slide 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
     --animate-turn: turn 1.1s linear infinite;
     --animate-breathe: breathe 1.4s ease-in-out infinite;
 
@@ -196,7 +207,10 @@
         font-family: var(--font-sans);
         font-size: 16px;
         -webkit-text-size-adjust: 100%;
-        scrollbar-color: var(--edge) transparent;
+    }
+
+    * {
+        scrollbar-color: var(--line) transparent;
         scrollbar-width: thin;
     }
 
@@ -219,8 +233,37 @@
     }
 
     ::selection {
-        background: var(--here-wash);
-        color: var(--ink);
+        background: oklch(from var(--azure) l c h / 0.32);
+    }
+
+    /* Controls and labels of the application itself. Content stays selectable, which is the default. */
+    button,
+    nav,
+    summary,
+    label,
+    legend,
+    th,
+    kbd,
+    [role="button"],
+    [role="tab"],
+    [role="menu"],
+    [role="tree"],
+    [role="toolbar"],
+    [role="separator"],
+    [data-chrome] {
+        user-select: none;
+    }
+
+    input,
+    textarea,
+    [contenteditable="true"] {
+        user-select: text;
+    }
+
+    a:not([draggable="true"]),
+    img,
+    svg {
+        -webkit-user-drag: none;
     }
 
     button:not(:disabled),
