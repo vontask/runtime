@@ -139,6 +139,7 @@ export default function CodeEditor(props: EditorProps): ReactElement {
                 CODE_THEME,
                 fill ? EditorView.theme({"&": {height: "100%"}}) : [],
                 EditorView.contentAttributes.of({"aria-label": label, tabindex: "0"}),
+                EditorView.domEventObservers({focus: (_, view) => view.focus()}),
                 editable ? writing : reading,
                 original === undefined
                     ? []
