@@ -95,11 +95,44 @@ function SearchButton({onOpen}: SearchProps): ReactElement {
     );
 }
 
+/** How long a page may take to load what its address points at, in milliseconds. */
+const ANCHOR_WAIT = 5_000;
+
+/** What shows that a person has taken over, so the page must not move any more. */
+const TAKEOVERS = ["wheel", "pointerdown", "keydown"] as const;
+
+/** Keeps the section that an address names in view while the lists above it and the section itself still load. */
+function followAnchor(sheet: HTMLElement, hash: string): () => void {
+    const observer = new MutationObserver(align);
+    const timer: number = window.setTimeout(stop, ANCHOR_WAIT);
+
+    function align(): void {
+        document.getElementById(hash)?.scrollIntoView();
+    }
+
+    function stop(): void {
+        observer.disconnect();
+
+        clearTimeout(timer);
+        TAKEOVERS.forEach(name => removeEventListener(name, stop));
+    }
+
+    sheet.scrollTo({top: 0});
+    observer.observe(sheet, {childList: true, subtree: true});
+
+    TAKEOVERS.forEach(name => addEventListener(name, stop, {passive: true}));
+
+    align();
+
+    return stop;
+}
+
 export function Shell(): ReactElement {
     const {tree} = useWorkspace();
     const [palette, setPaletteOpen] = useState(false);
     const [slot, setCrumbSlot] = useState<HTMLElement | null>(null);
     const pathname: string = useRouterState({select: state => state.location.pathname});
+    const hash: string = useRouterState({select: state => state.location.hash});
     const [, , segment = "", , view] = pathname.split("/");
     const layered: boolean = useMatches({select: matches => matches.some(match => match.staticData.environments)});
     const settings: boolean = useMatches({select: matches => matches.some(match => match.staticData.settings)});
@@ -114,8 +147,18 @@ export function Shell(): ReactElement {
     useShortcuts({onSearch: () => setPaletteOpen(true), onSidebar: sidebar.toggle});
 
     useEffect(() => {
-        sheet.current?.scrollTo({top: 0});
-    }, [pathname]);
+        if (sheet.current === null) {
+            return;
+        }
+
+        if (hash === "") {
+            sheet.current.scrollTo({top: 0});
+
+            return;
+        }
+
+        return followAnchor(sheet.current, hash);
+    }, [pathname, hash]);
 
     const page: ReactElement = (
         <main
