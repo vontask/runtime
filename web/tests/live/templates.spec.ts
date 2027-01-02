@@ -1,6 +1,6 @@
 import {expect, type Locator, type Page} from "@playwright/test";
 
-import {capture, openMenu, test} from "./session";
+import {capture, chooseEnvironment, openMenu, openScope, preferExplorer, test} from "./session";
 
 const SCRIPT = `#!/bin/ash
 set -eu
@@ -51,20 +51,20 @@ async function readName(row: Locator): Promise<string> {
 }
 
 async function openApplication(page: Page): Promise<void> {
-    await page.goto("/tidewater");
-    await page.getByRole("link", {name: "Dinghy", exact: true}).first().click();
-    await page.getByRole("navigation", {name: "Environment"}).getByRole("link", {name: "Harbour trial"}).click();
+    await openScope(page, "Dinghy");
+    await chooseEnvironment(page, "Harbour trial");
 }
 
-async function openFiles(page: Page, directory: "Live directory" | "hold"): Promise<void> {
+async function openFiles(page: Page, directory: "Live directory" | "Volume hold"): Promise<void> {
+    await preferExplorer(page);
     await page.goto("/tidewater/instances");
     await findInstance(page).getByRole("link", {name: /^dinghy-/}).click();
     await page.getByRole("navigation", {name: "Instance", exact: true}).getByRole("link", {name: "Files"}).click();
-    await page.getByRole("navigation", {name: "Directory"}).getByRole("link", {name: directory}).click();
+    await page.getByLabel("Directory", {exact: true}).selectOption(directory);
 }
 
 async function createFile(page: Page, name: string, text: string): Promise<void> {
-    await page.getByRole("button", {name: "New file"}).click();
+    await openMenu(page, "Add", "New file");
     await page.getByRole("dialog").getByLabel("Name").fill(name);
     await page.getByRole("dialog").getByRole("button", {name: "Create"}).click();
     await page.locator(".cm-content").click();
@@ -127,7 +127,7 @@ test("imports an Egg, creates an application from it, and deploys it", async ({a
     await ada.getByRole("treeitem", {name: /How it runs/}).click();
 
     await ada.getByRole("region", {name: "Layers"}).getByRole("listitem").filter({hasText: /^Dinghy(?! in)/})
-        .getByRole("button", {name: "Edit"}).click();
+        .getByRole("button", {name: "Edit", exact: true}).click();
 
     await ada.getByText("JSON", {exact: true}).click();
 
@@ -157,7 +157,7 @@ test("imports an Egg, creates an application from it, and deploys it", async ({a
 
     await openApplication(ada);
     await ada.getByRole("button", {name: "Set up Harbour trial"}).click();
-    await dialog.getByLabel("Agent labels").fill("region=au");
+    await dialog.getByLabel("Machine labels").fill("region=au");
     await dialog.getByRole("button", {name: "Set up"}).click();
     await expect(dialog).toBeHidden();
 
@@ -179,7 +179,7 @@ test("reinstalls an instance, and replaces only what the installation produced",
 
     await openFiles(ada, "Live directory");
     await createFile(ada, "crew.txt", "Two hands");
-    await openFiles(ada, "hold");
+    await openFiles(ada, "Volume hold");
     await createFile(ada, "cargo.txt", "Nine crates of rope");
     await capture(ada, "volume-file");
 
@@ -231,7 +231,7 @@ test("gives the volume of a removed instance to a new one", async ({ada}) => {
     await ada.waitForURL("**/operations/**");
     await expect(ada.getByRole("status").getByText("Done", {exact: true})).toBeVisible({timeout: 60_000});
 
-    await openFiles(ada, "hold");
+    await openFiles(ada, "Volume hold");
     await ada.getByRole("link", {name: "cargo.txt"}).click();
     await expect(ada.locator(".cm-content")).toHaveText("Nine crates of rope");
 });

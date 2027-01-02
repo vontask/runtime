@@ -1,16 +1,15 @@
 import {expect, type Page} from "@playwright/test";
 
-import {capture, openMenu, readSetting, test} from "./session";
+import {capture, chooseEnvironment, openMenu, openScope, openView, readSetting, test} from "./session";
 
 const OWN_CHANGE = "This is your own change, so somebody else has to approve it.";
 
 /** Puts a new greeting into the working draft, or into a new one when there is none. */
 async function draftGreeting(page: Page, value: string): Promise<void> {
-    await page.getByRole("link", {name: "storefront", exact: true}).first().click();
-    await page.getByRole("navigation", {name: "storefront pages"}).getByRole("link", {name: "Configuration"}).click();
+    await openView(page, "storefront", "Configuration");
     await page.getByRole("searchbox", {name: "Find a file"}).fill("greeting");
     await page.getByRole("treeitem", {name: /greeting/}).click();
-    await page.getByRole("button", {name: "Edit", exact: true}).click();
+    await page.getByRole("region", {name: "Layers"}).getByRole("button", {name: "Edit", exact: true}).click();
     await page.getByRole("textbox", {name: "Value"}).fill(value);
     await page.getByRole("button", {name: "Save to draft"}).click();
     await page.getByRole("complementary", {name: "Working draft"}).getByRole("link", {name: "Review"}).click();
@@ -84,15 +83,15 @@ test("publishes a changed draft and deploys it only after someone else approves 
     await ada.getByRole("dialog").getByRole("button", {name: "Publish"}).click();
     await ada.waitForURL("**/revisions/4**");
 
-    await ada.getByRole("link", {name: "web", exact: true}).first().click();
-    await ada.getByRole("navigation", {name: "Environment"}).getByRole("link", {name: "Harbour trial"}).click();
+    await openScope(ada, "web");
+    await chooseEnvironment(ada, "Harbour trial");
     await ada.getByRole("button", {name: "Deploy to Harbour trial"}).click();
     await ada.getByRole("dialog").getByRole("button", {name: "Deploy"}).click();
     await ada.waitForURL("**/deployments/**");
 
     await expect(ada.getByRole("status").getByText("Awaiting approval")).toBeVisible();
     await expect(ada.getByText(OWN_CHANGE)).toBeVisible();
-    await expect(ada.getByText("No instance is part of this deployment yet.")).toBeVisible();
+    await expect(ada.getByText("No instance has been chosen for this deployment yet.")).toBeVisible();
     await expect(ada.getByRole("button", {name: "Start rollout"})).toBeHidden();
 
     await capture(ada, "deployment-waiting");
@@ -184,12 +183,12 @@ test("shows, verifies, and exports what happened", async ({ada}) => {
     await ada.getByRole("group", {name: "Outcome"}).getByText("Refused").click();
 
     // A script used Ada's token, and the record names both.
-    const refusal = table.getByRole("row", {name: /automation.*API token of Ada.*approval_required/});
+    const refusal = table.getByRole("row", {name: /automation.*API token of Ada.*approval required/});
 
     await expect(refusal.first()).toBeVisible();
 
     await capture(ada, "activity-refused");
-    await ada.getByRole("button", {name: "Clear"}).click();
+    await ada.getByRole("button", {name: "Clear filters"}).click();
 
     await ada.getByRole("navigation", {name: "Activity pages"}).getByRole("link", {name: "Integrity check"}).click();
     await ada.getByRole("button", {name: "Verify now"}).click();

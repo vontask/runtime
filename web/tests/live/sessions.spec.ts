@@ -4,9 +4,10 @@ import {gunzipSync, gzipSync} from "node:zlib";
 
 import {expect, type Page} from "@playwright/test";
 
-import {capture, readSetting, refusals, test} from "./session";
+import {capture, openMenu, preferExplorer, readSetting, refusals, test} from "./session";
 
 async function openInstance(page: Page, view: "Console" | "Files"): Promise<void> {
+    await preferExplorer(page);
     await page.goto("/tidewater/instances");
     await page.getByRole("table", {name: "Instances"}).getByRole("link", {name: /^web-/}).first().click();
     await page.getByRole("navigation", {name: "Instance", exact: true}).getByRole("link", {name: view}).click();
@@ -77,7 +78,7 @@ test("sends a command, sees what it does, and finds it again", async ({ada}) => 
 test("creates and edits a file, and keeps both texts when somebody else was faster", async ({ada}) => {
     await openInstance(ada, "Files");
 
-    await ada.getByRole("button", {name: "New file"}).click();
+    await openMenu(ada, "Add", "New file");
     await ada.getByRole("dialog").getByLabel("Name").fill("notes.txt");
     await ada.getByRole("dialog").getByRole("button", {name: "Create"}).click();
 
@@ -195,7 +196,7 @@ test("continues an upload after the page was closed, and downloads a folder", as
     expect(content.includes("cargo.bin")).toBe(true);
     expect(content.length).toBeGreaterThan(cargo.buffer.length);
 
-    await ada.getByRole("link", {name: "Transfers", exact: true}).click();
+    await ada.goto("/tidewater/transfers");
     await ada.getByText("Completed", {exact: true}).click();
     await expect(ada.getByText("cargo.bin")).toBeVisible();
     await capture(ada, "transfers");
@@ -249,8 +250,7 @@ test("copies a folder in the background, finds the job after a reload, and cance
 
     await ada.reload();
 
-    await ada.getByRole("button", {name: "Actions for hold", exact: true}).click();
-    await ada.getByRole("menuitem", {name: "Copy"}).click();
+    await openMenu(ada, "Actions for hold", "Copy");
     await ada.getByRole("dialog").getByLabel("Name").fill("lighter");
     await ada.getByRole("dialog").getByRole("button", {name: "Copy"}).click();
 
@@ -264,7 +264,7 @@ test("copies a folder in the background, finds the job after a reload, and cance
     await jobs.getByRole("button", {name: "Cancel: Copy hold to lighter"}).click();
     await expect(jobs.getByText("Cancelled", {exact: true})).toBeVisible();
     await capture(ada, "file-job");
-    await expect(ada.getByRole("link", {name: "lighter/"})).toBeHidden();
+    await expect(ada.getByRole("link", {name: "lighter", exact: true})).toBeHidden();
     await rm(hold);
 
     // A short job answers in its dialog, and the listing follows.

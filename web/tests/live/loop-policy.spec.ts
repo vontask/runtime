@@ -8,7 +8,7 @@ test("records live changes, and collects files outside the configuration", async
     await expect(ada.getByText("Edits on running instances are not watched yet")).toBeVisible();
 
     await ada.getByRole("main").getByRole("link", {name: "Add live change policy"}).click();
-    await ada.getByLabel("Scope", {exact: true}).selectOption({label: "storefront / web"});
+    await ada.getByLabel("Application or group", {exact: true}).selectOption({label: "storefront / web"});
     await ada.getByLabel("Environment", {exact: true}).selectOption({label: "Harbour trial"});
     await ada.getByRole("button", {name: "Add rule"}).click();
 

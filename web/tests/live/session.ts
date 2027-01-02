@@ -37,6 +37,29 @@ export async function openMenu(page: Page, trigger: string, item: string | RegEx
     await page.getByRole("menuitem", {name: item, exact: true}).click();
 }
 
+/** Opens a group or an application from the tree, which only the pages of applications show. */
+export async function openScope(page: Page, name: string): Promise<void> {
+    await page.goto("/tidewater/applications");
+    await page.getByRole("treeitem", {name, exact: true}).click();
+
+    await expect(page.getByRole("heading", {name, level: 1, exact: true})).toBeVisible();
+}
+
+/** Opens one view of a group or an application, such as its configuration. */
+export async function openView(page: Page, name: string, view: string): Promise<void> {
+    await openScope(page, name);
+    await page.getByRole("navigation", {name: `${name} pages`}).getByRole("link", {name: view}).click();
+}
+
+export async function chooseEnvironment(page: Page, name: string): Promise<void> {
+    await page.getByRole("navigation", {name: "Environment"}).getByRole("link", {name}).click();
+}
+
+/** Lists one folder at a time on every page that opens from now on, rather than a tree beside the open file. */
+export async function preferExplorer(page: Page): Promise<void> {
+    await page.addInitScript(() => localStorage.setItem("runtime.files.mode", "explorer"));
+}
+
 /** Pages whose test expects a policy to refuse something. */
 export const refusals = new WeakSet<Page>();
 
