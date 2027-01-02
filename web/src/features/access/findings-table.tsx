@@ -110,9 +110,11 @@ function Disclosure({summary, children}: {readonly summary: ReactNode; readonly 
 function Cause({reason}: {readonly reason: Reason}): ReactElement {
     const placeName = usePlaceName();
     const {role, roleName, scope, effect, membership} = reason;
+
     const place: string = scope === undefined
         ? "this instance"
         : scope.kind === "root" ? "the whole workspace" : placeName(scope.id, scope.name);
+
     const problem: string | undefined = PROBLEMS[effect];
 
     return (

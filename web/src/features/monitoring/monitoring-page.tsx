@@ -290,11 +290,36 @@ function MonitoringContent({scopeId}: {readonly scopeId?: string}): ReactElement
             <div className="mt-7">
                 <Section title="Use now" note={`Measured on ${shared.charAt(0).toLowerCase()}${shared.slice(1)}.`}>
                     <dl className="grid grid-cols-2 gap-x-6 md:grid-cols-5">
-                        <Measure label="CPU" measure={usage.cpu} counted={describeCoverage(usage.cpu) !== shared} format={formatCores} />
-                        <Measure label="Memory" measure={usage.memory} counted={describeCoverage(usage.memory) !== shared} format={formatBytes} />
-                        <Measure label="Disk" measure={usage.disk} counted={describeCoverage(usage.disk) !== shared} format={formatBytes} />
-                        <Measure label="Network received" measure={usage.received} counted={describeCoverage(usage.received) !== shared} format={formatRate} />
-                        <Measure label="Network sent" measure={usage.sent} counted={describeCoverage(usage.sent) !== shared} format={formatRate} />
+                        <Measure
+                            label="CPU"
+                            measure={usage.cpu}
+                            counted={describeCoverage(usage.cpu) !== shared}
+                            format={formatCores}
+                        />
+                        <Measure
+                            label="Memory"
+                            measure={usage.memory}
+                            counted={describeCoverage(usage.memory) !== shared}
+                            format={formatBytes}
+                        />
+                        <Measure
+                            label="Disk"
+                            measure={usage.disk}
+                            counted={describeCoverage(usage.disk) !== shared}
+                            format={formatBytes}
+                        />
+                        <Measure
+                            label="Network received"
+                            measure={usage.received}
+                            counted={describeCoverage(usage.received) !== shared}
+                            format={formatRate}
+                        />
+                        <Measure
+                            label="Network sent"
+                            measure={usage.sent}
+                            counted={describeCoverage(usage.sent) !== shared}
+                            format={formatRate}
+                        />
                     </dl>
                 </Section>
             </div>
@@ -331,7 +356,9 @@ function MonitoringContent({scopeId}: {readonly scopeId?: string}): ReactElement
                     ? (
                         <Empty
                             title={filter.text !== "" ? "No instance matches" : "No instances yet"}
-                            action={filter.text !== "" && <Button onClick={() => filter.setSearchText("")}>Clear filters</Button>}
+                            action={filter.text !== "" && (
+                                <Button onClick={() => filter.setSearchText("")}>Clear filters</Button>
+                            )}
                         >
                             {filter.text !== ""
                                 ? "Nothing here matches these filters."

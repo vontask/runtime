@@ -94,7 +94,11 @@ async function serve(request: Request): Promise<Response> {
 async function open(button: string): Promise<HTMLElement> {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
 
-    render(<QueryClientProvider client={client}><ToastProvider><Page title="Git mirror"><MirrorPanel /></Page></ToastProvider></QueryClientProvider>);
+    render(
+        <QueryClientProvider client={client}>
+            <ToastProvider><Page title="Git mirror"><MirrorPanel /></Page></ToastProvider>
+        </QueryClientProvider>,
+    );
 
     if (["Change", "Delete", "Disable"].includes(button)) {
         await userEvent.click(await screen.findByRole("button", {name: "Mirror actions"}));

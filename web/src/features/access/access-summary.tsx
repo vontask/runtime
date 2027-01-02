@@ -10,7 +10,10 @@ export function AccessSummary({summary}: {readonly summary: Schema<"AccessSummar
 
     const facts: readonly (readonly [string, string])[] = [
         ["Members without access", String(peopleWithoutAccess)],
-        ["Unused roles", unusedRoles.length === 0 ? "0" : unusedRoles.map(({role, name}) => labelRole(role, name)).join(", ")],
+        [
+            "Unused roles",
+            unusedRoles.length === 0 ? "0" : unusedRoles.map(({role, name}) => labelRole(role, name)).join(", "),
+        ],
         ["Access that reaches later members", countNoun(futureMemberGrants, "role")],
         ["Waiting for approval", String(waitingRequests)],
     ];
