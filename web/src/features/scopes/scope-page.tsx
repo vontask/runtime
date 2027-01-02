@@ -102,7 +102,7 @@ function GroupSummary({node}: {readonly node: ScopeNode}): ReactElement {
 }
 
 export function ScopePage(): ReactElement {
-    const {id, slug, name, environment, findScope, can, holds} = useWorkspace();
+    const {slug, name, environment, findScope, can, holds} = useWorkspace();
     const {scopeId = "", view: segment} = useParams({strict: false});
     const {applicationName} = useBranding();
     const [deploying, setDeployOpen] = useState(false);

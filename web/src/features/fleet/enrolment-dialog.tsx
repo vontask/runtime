@@ -128,7 +128,8 @@ function EnrolmentCommand({created, onClose}: CommandProps): ReactElement {
                     </p>
                 )}
                 <p className="text-ink-soft">
-                    The setup token is shown only now. It expires <Moment at={created.enrolment.expiresAt} /> and works once.
+                    The setup token is shown only now. It expires{" "}
+                    <Moment at={created.enrolment.expiresAt} /> and works once.
                     The machine appears in the list as soon as it connects.
                 </p>
             </div>
