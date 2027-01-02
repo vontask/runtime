@@ -158,15 +158,17 @@ function Membership({item, onAsk}: MembershipProps): ReactElement {
         return <>Lives here</>;
     }
 
+    const relation: string = item.relation === "home" ? "Lives here" : "Included";
+
     return (
         <span className="inline-flex flex-wrap items-center gap-x-3">
             <button
                 type="button"
-                aria-label={`Explain why ${item.name} is here`}
+                aria-label={`${relation}. Explain why ${item.name} is here`}
                 onClick={() => onAsk(item)}
                 className="min-h-6 rounded-xs whitespace-nowrap underline decoration-edge decoration-dotted underline-offset-3 hover:decoration-ink"
             >
-                {item.relation === "home" ? "Lives here" : "Included"}
+                {relation}
             </button>
             {item.waiting && <Status tone="waiting">Waits for approval</Status>}
         </span>
