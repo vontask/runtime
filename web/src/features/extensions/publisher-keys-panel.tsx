@@ -6,13 +6,50 @@ import {api, settle, unwrap, type Schema} from "@/api/client";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Textarea} from "@/ui/field";
-import {Ledger, Cell} from "@/ui/ledger";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Item} from "@/ui/menu";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
 import {extensionKeysQuery, useExtensionRefresh} from "./extension-queries";
 import {clockTime} from "./extensions-text";
+
+type Key = Schema<"ExtensionPublisherKey">;
+
+const COLUMNS: readonly Column<Key>[] = [
+    {
+        key: "publisher",
+        label: "Publisher",
+        sort: key => key.publisher,
+        render: key => <span className="font-medium">{key.publisher}</span>,
+    },
+    {
+        key: "label",
+        label: "Label",
+        sort: key => key.label,
+        render: key => key.label === "" ? <span className="text-ink-mute">No label</span> : key.label,
+    },
+    {
+        key: "fingerprint",
+        label: "Fingerprint",
+        above: "lg",
+        render: key => <code className="break-all font-mono text-note">{key.fingerprint}</code>,
+    },
+    {
+        key: "added",
+        label: "Added",
+        above: "xl",
+        sort: key => key.createdAt,
+        render: key => `${clockTime(key.createdAt)} by ${key.author.name}`,
+    },
+    {
+        key: "status",
+        label: "Status",
+        sort: key => key.revoked ? 1 : 0,
+        render: key => key.revoked ? <span className="text-ink-mute">Revoked</span> : "Trusted",
+    },
+];
 
 const PUBLISHER_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -95,9 +132,7 @@ export function PublisherKeysPanel(): ReactElement {
         <div>
             <Section
                 title="Publisher keys"
-                note={"Trusting a publisher's Ed25519 key lets packages signed with it install without an "
-                    + "unsigned-package acknowledgement. Keys are matched by publisher and fingerprint. Revoking a key "
-                    + "does not uninstall anything already installed."}
+                note="Packages signed with a trusted key install without an extra confirmation."
                 actions={<Button tone="primary" icon="lock" onClick={openAdd}>Trust a key</Button>}
             >
                 {items.length === 0 ? (
@@ -105,63 +140,39 @@ export function PublisherKeysPanel(): ReactElement {
                         title="No publisher keys are trusted"
                         action={<Button tone="primary" icon="lock" onClick={openAdd}>Trust a key</Button>}
                     >
-                        Packages from any publisher need explicit confirmation until their signing key is trusted here.
-                        Ask the publisher for the public key and verify its fingerprint through a separate channel.
+                        Ask the publisher for the public key and check its fingerprint through a separate channel.
                     </Empty>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <Ledger
-                            label="Trusted publisher keys"
-                            columns={["Publisher", "Label", "Fingerprint", "Added", "Status", ""]}
-                        >
-                            {items.map(key => (
-                                <tr key={key.id}>
-                                    <Cell>
-                                        <span className="font-medium">{key.publisher}</span>
-                                    </Cell>
-                                    <Cell label="Label">
-                                        {key.label === "" ? <span className="text-ink-mute">No label</span> : key.label}
-                                    </Cell>
-                                    <Cell label="Fingerprint">
-                                        <code className="break-all font-mono text-note">{key.fingerprint}</code>
-                                    </Cell>
-                                    <Cell label="Added">
-                                        {clockTime(key.createdAt)}
-                                        <span className="mt-0.5 block text-note text-ink-mute">
-                                            {`by ${key.author.name}`}
-                                        </span>
-                                    </Cell>
-                                    <Cell label="Status">
-                                        {key.revoked ? (
-                                            <span className="text-ink-mute">
-                                                Revoked
-                                                {key.revokedAt === undefined ? "" : ` ${clockTime(key.revokedAt)}`}
-                                            </span>
-                                        ) : (
-                                            <span className="font-medium text-ink">Trusted</span>
-                                        )}
-                                    </Cell>
-                                    <Cell>
-                                        {!key.revoked && (
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                aria-label={
-                                                    `Revoke ${key.publisher} key ${key.fingerprint.slice(0, 12)}`
-                                                }
-                                                onClick={() => {
-                                                    revoke.reset();
-                                                    setRevoking(key);
-                                                }}
-                                            >
-                                                Revoke
-                                            </Button>
-                                        )}
-                                    </Cell>
-                                </tr>
-                            ))}
-                        </Ledger>
-                    </div>
+                    <DataTable
+                        label="Trusted publisher keys"
+                        rows={items}
+                        columns={COLUMNS}
+                        order="publisher"
+                        identify={key => key.id}
+                        describe={key => `${key.publisher} key ${key.fingerprint.slice(0, 12)}`}
+                        menu={key => (
+                            <>
+                                <Item
+                                    icon="copy"
+                                    onSelect={() => void navigator.clipboard.writeText(key.fingerprint)}
+                                >
+                                    Copy fingerprint
+                                </Item>
+                                {!key.revoked && (
+                                    <Item
+                                        danger
+                                        icon="remove"
+                                        onSelect={() => {
+                                            revoke.reset();
+                                            setRevoking(key);
+                                        }}
+                                    >
+                                        Revoke…
+                                    </Item>
+                                )}
+                            </>
+                        )}
+                    />
                 )}
             </Section>
 
