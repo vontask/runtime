@@ -193,7 +193,7 @@ neither fits, these are the choices for the console, files, and hosting:
 
 | Capability | Evidence | Status | Runtime |
 | --- | --- | --- | --- |
-| Accounts, sessions, and passwords | `P2:routes/api-client.php` | **Implemented** | `internal/control/server/identity_test.go` |
+| Accounts, sessions, and passwords | `P2:routes/api-client.php` | **Implemented** | Hashes from a panel can be imported, as [account-access.md](account-access.md#passwords) defines. `internal/control/server/identity_test.go`, `internal/control/server/imported_test.go` |
 | Password reset | `P2:app/Notifications/SendPasswordReset.php` | **Implemented** | A reset code from an administrator or the server, without email. `internal/control/server/factor_test.go` |
 | Two-factor authentication | `P2:routes/api-client.php` | **Implemented** | Authenticator codes and recovery codes. `internal/control/server/factor_test.go` |
 | Passkeys | `LP:app/Livewire/Passkeys.php` | **Implemented** | Pelican only. A second factor, not a replacement for the password. `internal/control/server/factor_test.go` |

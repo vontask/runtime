@@ -6,10 +6,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,6 +24,9 @@ import (
 	"github.com/vontask/runtime/internal/telemetry"
 	"github.com/vontask/runtime/internal/update"
 )
+
+// inputLimit is ample for one hash. Anything cut off at it is refused as malformed.
+const inputLimit = 1024
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "version" {
@@ -84,10 +89,57 @@ func reset(ctx context.Context, arguments []string) error {
 	return nil
 }
 
+// adopt gives an account the password hash that standard input holds. It is never an argument, because other users of the
+// machine can read those and could then guess the password without any limit on attempts.
+func adopt(ctx context.Context, arguments []string, input io.Reader) error {
+	flags := flag.NewFlagSet("import-password", flag.ContinueOnError)
+	replace := flags.Bool("replace-password", false, "also replace a password that the person has set or used here")
+
+	if err := flags.Parse(arguments); err != nil {
+		return err
+	}
+
+	if flags.NArg() != 1 {
+		return errors.New("usage: runtime-server import-password [--replace-password] <email> < hash")
+	}
+
+	address := os.Getenv("RUNTIME_DATABASE_URL")
+
+	if address == "" {
+		return errors.New("RUNTIME_DATABASE_URL is required")
+	}
+
+	hash, err := io.ReadAll(io.LimitReader(input, inputLimit))
+
+	if err != nil {
+		return fmt.Errorf("read the hash from standard input: %w", err)
+	}
+
+	pool, err := database.Open(ctx, address)
+
+	if err != nil {
+		return err
+	}
+
+	defer pool.Close()
+
+	if err := identity.ImportPassword(ctx, pool, flags.Arg(0), strings.TrimSpace(string(hash)), *replace); err != nil {
+		return err
+	}
+
+	fmt.Fprintln(os.Stderr, "The password was imported, and the sessions of the account have ended.")
+
+	return nil
+}
+
 func run(ctx context.Context) error {
 	if len(os.Args) > 1 {
 		if os.Args[1] == "reset-account" {
 			return reset(ctx, os.Args[2:])
+		}
+
+		if os.Args[1] == "import-password" {
+			return adopt(ctx, os.Args[2:], os.Stdin)
 		}
 
 		if os.Args[1] == "update" {
@@ -103,7 +155,7 @@ func run(ctx context.Context) error {
 		}
 
 		return errors.New("usage: runtime-server [version | reset-account [--clear-second-factors] <email> | " +
-			"extensions <disable|enable|status> | recovery <command>]")
+			"import-password [--replace-password] <email> | extensions <disable|enable|status> | recovery <command>]")
 	}
 
 	configured, err := settings.Load(os.Getenv)

@@ -82,6 +82,7 @@ tasks, and CI runs every suite on `main`.
 - [x] Warnings on roles and grants that can let people run code with application credentials
 - [x] Single sign-on through OpenID Connect
 - [x] Second factor for password accounts, and recovery of a lost password or factor
+- [x] Import of bcrypt password hashes from another system, converted at the first sign-in
 - [x] API tokens limited to chosen network addresses
 - [x] Rate limits for authentication and expensive requests
 - [x] Dashboard screens for identity providers, account resets, group mappings, audit delivery, and master key state

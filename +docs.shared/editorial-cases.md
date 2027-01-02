@@ -2,8 +2,9 @@
 
 Read the [Vontask homepage][home] and [Runtime product page][page] as a visitor deciding whether Runtime suits
 their applications. Each case illustrates one possible edit under the [Editorial Standard](editorial-standard.md).
-The cases from “Readiness” onwards use an [earlier edition][earlier] of the product page. Check the
-[Runtime roadmap][roadmap] and implementation before reusing an example.
+The cases from “Readiness” to “Proposal screenshot” use an [earlier edition][earlier] of the product page, and those
+under “Cadence and terminology” are composed to isolate one habit each. Check the [Runtime roadmap][roadmap] and
+implementation before reusing an example.
 
 ## Annotated Contents
 
@@ -11,6 +12,7 @@ The cases from “Readiness” onwards use an [earlier edition][earlier] of the 
 - [Configuration](#configuration) - **Reference:** How to divide one example between prose and an illustration.
 - [Deployment](#deployment) - **Reference:** Connection requirements, recovery, and the limits of a workflow.
 - [Review and audit](#review-and-audit) - **Reference:** Separate decisions, evidence, and accessible captions.
+- [Cadence and terminology](#cadence-and-terminology) - **Reference:** Repeated shapes, availability, and internal names.
 
 ## Homepage
 
@@ -177,6 +179,66 @@ In this sample workspace, reviewers have approved an increase in the player limi
 The caption narrates the obvious by repeating the approval status while omitting what the reviewers approved. If
 the alternative text already describes the change and its readiness for publication, a shorter visible caption
 identifying the sample data is equally reasonable. Approval alone does not establish that the change is live.
+
+## Cadence and terminology
+
+### A list with one shape
+
+> - **Backups.** Runtime backs up each instance, so you can recover from mistakes.
+> - **Schedules.** Runtime runs tasks on a schedule, so you can automate maintenance.
+> - **Permissions.** Runtime checks every action, so you can delegate safely.
+
+**Alternative**
+
+> - **Backups.** Scheduled or manual, with the option to restore a single file.
+> - **Schedules.** Restart, back up, or run a command at a set time in the time zone you choose.
+> - **Permissions.** Grant access to one instance, such as its console without its files.
+
+Each original entry is defensible alone. Together they repeat the subject, the connective, and a benefit that the
+heading already implies. Replacing “so you can” with three different connectives would hide the repetition without
+adding anything. The edit gives each entry the detail that distinguishes it, after which the shared opening has
+nothing left to do. The entries remain parallel because readers compare them.
+
+### An explanation that explains itself
+
+> Deployments are atomic. This means that files are never half-updated. Instead of copying files one by one, the agent
+> prepares them first. This ensures that your application always starts correctly.
+
+**Alternative**
+
+> New files are prepared beside the running ones and swapped in once all of them have been verified. An interrupted
+> deployment therefore leaves the previous version in place.
+
+“This means”, “instead of”, and “this ensures” hold up a paragraph with one fact in it. The closing promise is also
+false, because an application can still fail to start with a complete set of files. The edit describes the mechanism
+once and gives the consequence that follows from it. “Atomic” can return wherever the exact guarantee is being
+specified.
+
+### Limits that mention today
+
+> Today, Runtime manages Docker containers. Kubernetes is not supported today. There is no way to import a Compose
+> file today.
+
+**Alternative**
+
+> Runtime manages Docker containers. Kubernetes is not supported, and Compose files cannot be imported yet.
+
+Only the Compose importer is planned in this example. Giving Kubernetes a “yet” would have announced a feature that
+nobody has agreed to build, so its limit is stated without one. The first sentence describes the product and needs no date.
+
+### Internal names in an interface
+
+> Resolved payload differs from observed state. Reconcile scope to converge.
+
+**Alternative**
+
+> This server’s files have changed since the last deployment. Review the differences, then keep the live version or
+> deploy the saved configuration again.
+
+The original is accurate to someone who knows the data model. An operator has to translate four terms before finding
+out that files were edited on the server. The edit names the event and the two available choices, and says nothing
+that an experienced administrator would find condescending. “Drift” could be used once the interface has introduced
+it beside this kind of explanation.
 
 [page]: https://github.com/vontask/web/blob/dfba85ebd5628b9b147878794dffc20ba238a987/src/pages/runtime/index.astro
 [home]: https://github.com/vontask/web/blob/dfba85ebd5628b9b147878794dffc20ba238a987/src/pages/index.astro

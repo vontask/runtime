@@ -27,6 +27,8 @@ const PHRASES: Readonly<Record<string, string>> = {
     "session.deleted": "Signed out",
     "account.reset_issued": "Issued a reset code for an account",
     "account.recovered": "Reset an account",
+    "password.imported": "Imported a password for an account",
+    "password.converted": "Replaced an imported password hash at sign-in",
     "second_factor.prepared": "Started adding a second factor",
     "grant.created": "Gave access with the role",
     "grant.updated": "Changed access with the role",

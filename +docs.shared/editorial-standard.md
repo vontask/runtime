@@ -10,8 +10,8 @@ source syntax, protocol values, and machine formats follow the relevant code and
 
 ## Annotated Contents
 
-- [Writing for colleagues](#writing-for-colleagues) - **Mandatory:** Choose terminology, voice, and order in context.
-- [Connections and rhythm](#connections-and-rhythm) - **Mandatory:** Make the reasoning clear across a passage.
+- [Writing for colleagues](#writing-for-colleagues) - **Mandatory:** Choose familiar terms, introduce new ones, and vary voice in context.
+- [Connections and rhythm](#connections-and-rhythm) - **Mandatory:** Make the reasoning clear, and avoid habitual constructions.
 - [Websites and releases](#websites-and-releases) - **Mandatory:** Distinguish product decisions from implementation.
 - [Evidence](#evidence) - **Mandatory:** Establish the scope and limits of each claim.
 - [Interfaces and instructions](#interfaces-and-instructions) - **Mandatory:** Preserve accessibility and explain risk.
@@ -24,15 +24,33 @@ source syntax, protocol values, and machine formats follow the relevant code and
 
 ## Writing for colleagues
 
-Write in the professional register you would use with a colleague. Assume knowledge of the technical domain,
-but introduce the product’s architecture and vocabulary. Keep precise terms such as atomic publication and
-configuration inheritance. An engineer familiar with inheritance may still need to know what this product calls
-a scope or which settings take precedence.
+Write in the professional register you would use with a colleague who works in the field but has never read this
+product’s source code. Such a reader knows what a container, a port, and a DNS record are. They cannot be expected
+to know what the product calls a scope, or which of two settings takes precedence.
 
-Introduce product terminology as the need arises. Explain what a component is and why it matters before relying
-on its name. Consider other common readings. Someone encountering “Runtime agents” for the first time could
-reasonably expect AI agents. The product name alone tells them nothing about the background service that installs
-releases on a managed host. Once established, use the term consistently.
+### Technical accessibility
+
+Use the established term wherever it describes the thing accurately. If a product’s “workload descriptor” is a
+configuration file, call it one. A specialised term earns its place by adding precision or by naming a concept
+that has no familiar equivalent, as atomic publication and configuration inheritance do. Names taken from packages,
+database tables, and protocol messages rarely qualify, however natural they seem to the people who wrote them.
+
+Explain a product-specific concept where the reader first needs it, beginning with what it is or does for them.
+Consider other common readings. Someone encountering “Runtime agents” for the first time could reasonably expect
+AI agents, and the product name alone tells them nothing about the background service that installs releases on a
+managed host. Once established, use the term consistently. Rotating through synonyms suggests differences that do
+not exist.
+
+> **Unexplained:** Edits to the base scope propagate on the next reconcile.
+>
+> **Explained:** Changes to the shared configuration reach every server in the group the next time each one is deployed.
+>
+> **Patronising:** Think of shared configuration as a recipe that all your servers cook from.
+
+The second version keeps the technical content and states a consequence the reader can act on. Simplifying further
+would remove information. Leave general technical knowledge unexplained and omit analogies that are vaguer than the
+thing itself. In an interface, where there may be no room to define a term, the label has to be understood by someone
+who arrived through a link or a search. Choose a more familiar label before adding a tooltip to rescue an obscure one.
 
 ### What the sentence is about
 
@@ -63,14 +81,54 @@ states the condition. Splitting the original into two sentences would still leav
 
 Ordinary conjunctions work well for related observations. “One instance is ready, and the other two are still
 starting” gives a coherent account of a rollout. Parallel labels likewise make equivalent options easy to compare.
-When every sentence gives a component a verb and an object, even accurate prose can sound like an API inventory.
-Vary the structure as the reasoning develops. Forced transitions, rhetorical questions, personification, and
-sentence-length targets merely exchange one mechanical rhythm for another.
+
+### Cadence
+
+A construction that is unremarkable once becomes conspicuous by the fourth use. The most common case in technical
+writing is a run of sentences that each give a component a verb and an object.
+
+> The server stores the configuration. The agent downloads it. The agent checks the signature. The dashboard shows
+> the result.
+
+Every statement is accurate, yet the passage reads as an API inventory, and its only connection is the order of the
+sentences. Rewriting begins with the relationship between the facts.
+
+> Configuration is stored on the server and downloaded by the agent, which checks the signature before applying
+> anything. If the check fails, the dashboard shows the reason and the previous configuration stays in place.
+
+Conditions, reasons, and exceptions produce varied sentences because they need different grammar. Let a sentence
+open with the circumstance when that is what the reader must recognise, and leave a plain statement alone when it
+is the clearest way to say something. Forced transitions, rhetorical questions, personification, and sentence-length
+targets merely exchange one mechanical rhythm for another.
+
+Look for repetition at the scale where a reader meets it. Five feature descriptions may each be sound and still share
+one shape, such as a capability followed by “so you can” and a benefit. Explanations can fall into the same habit by
+stating a rule, restating it with “this means”, and closing on what it avoids. Keep the version that carries
+information and let the others take the form their content suggests.
+
+### Time and availability
+
+Documentation is assumed to describe the product as it is. “Runtime supports Docker today” says no more than “Runtime
+supports Docker”, and the extra word raises a question about tomorrow. Omit the qualification unless the
+timing itself matters to the reader.
+
+Where it does matter, choose the expression from the facts. “Yet” fits only when the work is planned, because it
+invites the reader to wait. “Currently” acknowledges that a limit may change without promising that it will. For a
+deliberate or permanent boundary, state the boundary alone. “Today” suits events that belong to the day, as in
+“Three backups failed today”.
+
+| Habitual | Situation | Possible edit |
+| --- | --- | --- |
+| Importing from Helm is not supported today. | The importer is on the published roadmap. | Helm charts cannot be imported yet. |
+| This is not possible today. | No decision has been made. | This is not currently possible. |
+| There is no Windows agent today. | Windows is outside the project’s scope. | The agent runs on Linux only. |
+| Today, each host runs one agent. | Nothing depends on the timing. | Each host runs one agent. |
 
 ### Recognisable patterns
 
-The following edits assume the facts in the last column are true. The pattern is a reason to examine what the
-reader is being told, never a ban on particular words or punctuation.
+The following edits assume the facts in the last column are true. Each pattern is a reason to examine what the
+reader is being told. None is a ban on a word, a voice, or a punctuation mark, and a single instance that does its
+job can stay.
 
 | Pattern | Original | Possible edit |
 | --- | --- | --- |
@@ -82,6 +140,11 @@ reader is being told, never a ban on particular words or punctuation.
 | Empty closer | Export the log for full control. | Export the log to verify it offline. |
 | Performative openness | Built in the open. | The source is available on GitHub under the AGPLv3. |
 | Staccato over-compression | Reload failed. Settings kept. | If reload fails, the previous settings remain active. |
+| Mechanical agency | The agent follows the rules you set. | Updates are installed only within the maintenance window. |
+| Appended significance | Logs are signed, ensuring complete integrity. | A signed log reveals later edits to its entries. |
+| Reflexive contrast | Settings are inherited, not copied. | A change to the shared file reaches every server that uses it. |
+| Inflated verb | The dashboard serves as a central hub for backups. | Backups are listed in the dashboard. |
+| Explanatory scaffolding | Here’s how it works. The key thing to know is that restores overwrite files. | Restoring a backup overwrites the current files. |
 
 ## Websites and releases
 
@@ -123,6 +186,9 @@ conversion could still be followed by an upload. Likewise, preserving transparen
 every pixel survives conversion. Never invent guarantees, measurements, endorsements, ratings, or usage figures.
 
 ## Interfaces and instructions
+
+This section concerns the words in an interface. [Interface Design](interface-design.md) covers layout, behaviour,
+and visual states.
 
 “Choose PNG to keep the background transparent” connects a specific choice to its purpose. For someone
 implementing an encoder, details of the alpha channel may be essential.
@@ -273,8 +339,9 @@ order, or a connection the reader has been left to infer. Remove repetition that
 Read the **whole piece aloud as continuous prose**, including the transitions between components. Would a competent
 infrastructure engineer or technical writer have written it this way for a colleague? For other audiences, apply
 the same test with a writer and reader familiar with that setting. Revise anything that sounds like a catalogue
-of API calls, a succession of slogans, or a simplified account that loses the technical point. Check the revised
-passage with its neighbours. Passing lint cannot complete this review.
+of API calls, a succession of slogans, or a simplified account that loses the technical point. Then look at how the
+sentences and paragraphs begin and end, where habits are easiest to see. Check the revised passage with its
+neighbours, since an edit made in several places can become a new habit. Passing lint cannot complete this review.
 
 Apply the standard to new and changed work, leaving good copy alone. Preserve meaning, placeholders, tags, colours,
 configuration keys, and required line order, and update related references when a name changes.
@@ -285,10 +352,11 @@ sources in the handback. Say explicitly if nothing warranted deletion or if any 
 ## Automated checks
 
 The optional command `python +docs.shared/check-copy page.html` accepts one or more UTF-8 HTML files on Python
-3.11 or later. It reports plain paragraphs repeating their headings, button titles repeating their labels, and
-three consecutive sentences in one plain paragraph where the only comma in each precedes “and”. The checker
-estimates sentence boundaries from punctuation and skips nested labels. Even a genuine match may be deliberate,
-so the report is advisory.
+3.11 or later. It reports plain paragraphs repeating their headings and button titles repeating their labels. Within
+one plain paragraph, it also reports three consecutive sentences that open with the same two words, or in which the
+only comma precedes “and”. The checker estimates sentence boundaries from punctuation and skips nested labels. Even
+a genuine match may be deliberate, so the report is advisory. Words such as “today” are left to the reviewer because
+their legitimate uses cannot be told apart by pattern.
 
 Use syntax-aware extraction or known prose fields, distinguishing authored copy from examples, quotations, code,
 and machine values. Scope product checks to their intended audience and test legitimate uses alongside violations.
