@@ -454,15 +454,20 @@ func TestComposeReplacesItsServer(t *testing.T) {
 				return false
 			}
 
-			_ = response.Body.Close()
+			defer func() { _ = response.Body.Close() }()
 
 			if response.StatusCode != http.StatusOK {
 				return false
 			}
 
-			run = controltest.Expect[generated.UpdateRun](
-				t, admin, 200, http.MethodGet, "/updates/runs/"+run.ID.String(), nil,
-			)
+			// A second request for the same run could meet the server as it stops. An answer can also break off then.
+			var current generated.UpdateRun
+
+			if err := json.NewDecoder(response.Body).Decode(&current); err != nil {
+				return false
+			}
+
+			run = current
 
 			return run.FinishedAt != nil
 		})
