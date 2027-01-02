@@ -1717,6 +1717,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("row", {name: /After plugin change/})
                 .getByRole("button", {name: /^Actions for/}).click();
+
             await page.getByRole("menuitem", {name: "Delete"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },

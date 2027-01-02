@@ -194,7 +194,7 @@ export function RetainedPage(): ReactElement {
     return (
         <Page
             title="Retained data"
-            summary="Data of removed and moved instances that is still on its machine, where another instance can use it."
+            summary="Data that removed and moved instances left on their machines. Another instance there can use it."
         >
             {error !== null && data === undefined && (
                 <Failure error={error} subject="the data that was kept" retry={refetch} />
@@ -281,7 +281,7 @@ function MovedDataSection({items, names, onChoose}: MovedSectionProps): ReactEle
     return (
         <Section
             title="Data left by moves"
-            note="Files and volumes stay on the former machine after a move, until they are deleted here or by the rule below."
+            note="Files and volumes stay on the former machine until they are deleted here or by the rule below."
         >
             <Ledger
                 label="Data left by moves"
