@@ -484,8 +484,8 @@ const SCREENS: readonly Screen[] = [
         name: "panels-new-import",
         path: `${base}/panels`,
         act: async page => {
-            await page.getByRole("button", {name: "Plan an import"}).click();
-            await expect(page.getByRole("dialog")).toContainText("Plan an import");
+            await page.getByRole("button", {name: "Preview an import"}).click();
+            await expect(page.getByRole("dialog")).toContainText("Import from a panel");
         },
     },
     {

@@ -70,6 +70,7 @@ const LIGHT_INK: Channels = [22, 23, 25];
 const DARK_GROUND: Channels = [5, 5, 6];
 const DARK_SHEET: Channels = [8, 8, 9];
 const DARK_INK: Channels = [244, 245, 247];
+const DARK_RAISED: Channels = [17, 18, 19];
 const WHITE: Channels = [255, 255, 255];
 const DARK_FOREGROUND: Channels = [7, 7, 7];
 const DEFAULT_ACCENT_CHANNELS: Channels = [0, 127, 255];
@@ -195,7 +196,7 @@ function deriveScheme(raw: Channels, scheme: ColourScheme): DerivedScheme {
     const here: Oklch = pushContrast(
         rawOklch,
         textDirection,
-        [surface, sheet, washChannels],
+        [surface, sheet, washChannels, ...(scheme === "dark" ? [DARK_RAISED] : [])],
         MINIMUM_CONTRAST,
     ).colour;
 

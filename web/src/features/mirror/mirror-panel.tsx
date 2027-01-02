@@ -22,7 +22,7 @@ import {OmissionList} from "./omission-list";
 import {RecoveryList} from "./recovery-list";
 
 type Mirror = Schema<"Mirror">;
-type Intent = "create" | "edit" | "delete" | "accept";
+type Intent = "create" | "edit" | "delete" | "accept" | "disable";
 
 export function MirrorPanel(): ReactElement {
     const {id, can} = useWorkspace();
@@ -66,7 +66,14 @@ export function MirrorPanel(): ReactElement {
                     values or assets and does not replace backups of the database.
                 </Empty>
             )}
-            {data !== null && <Overview mirror={data} manages={manages} stale={stale} onIntent={setIntent} />}
+            {data !== null && <Overview
+                mirror={data}
+                manages={manages}
+                stale={stale}
+                confirming={intent === "disable"}
+                onIntent={setIntent}
+                onCancel={close}
+            />}
             {data !== null && data.withheldEntries > 0 && <OmissionList />}
             {data !== null && recovers && <RecoveryList enabled={data.enabled} />}
             {intent === "create" && <MirrorForm mirror={undefined} onClose={close} />}
@@ -83,10 +90,13 @@ interface OverviewProps {
     readonly mirror: Mirror;
     readonly manages: boolean;
     readonly stale: boolean;
+    readonly confirming: boolean;
     readonly onIntent: (intent: Intent) => void;
+    readonly onCancel: () => void;
 }
 
-function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactElement {
+function Overview(props: OverviewProps): ReactElement {
+    const {mirror, manages, stale, confirming, onIntent, onCancel} = props;
     const {id} = useWorkspace();
     const client = useQueryClient();
     const announce = useToast();
@@ -136,7 +146,7 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
                 tone={mirror.enabled ? "plain" : "primary"}
                 disabled={stale}
                 busy={toggle.isPending}
-                onClick={() => toggle.mutate(!mirror.enabled)}
+                onClick={() => mirror.enabled ? onIntent("disable") : toggle.mutate(true)}
             >
                 {mirror.enabled ? "Disable" : "Enable"}
             </Button>
@@ -148,6 +158,22 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
         <Section title="Repository" actions={actions}>
             <p className="font-mono text-code break-all">{mirror.url}</p>
             <p className="mb-3 text-ink-mute">Branch {mirror.branch}</p>
+            {confirming && (
+                <Dialog open title="Disable the Git mirror?" onClose={onCancel}>
+                    <Form
+                        action="Disable mirror"
+                        busy={toggle.isPending}
+                        error={needsApproval(toggle.error) ? null : toggle.error}
+                        onSubmit={() => toggle.mutate(false, {onSettled: onCancel})}
+                        onCancel={onCancel}
+                    >
+                        <p>
+                            Published revisions stop being copied until you enable it again. The repository keeps what
+                            it already holds.
+                        </p>
+                    </Form>
+                </Dialog>
+            )}
             {needsApproval(toggle.error) && toggle.variables !== undefined ? (
                 <ProposeDialog
                     subject={{
@@ -271,10 +297,10 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
                 <Fact label="Commit">
                     <span className="font-mono text-code">{mirror.commit?.slice(0, 12) ?? "None"}</span>
                 </Fact>
-                <Fact label="Withheld entries">
+                <Fact label="Left out">
                     {mirror.withheldEntries === 0
                         ? "None"
-                        : <a href="#withheld" className="underline">{mirror.withheldEntries} withheld</a>}
+                        : <a href="#withheld" className="underline">{mirror.withheldEntries} entries</a>}
                 </Fact>
             </dl>
         </Section>

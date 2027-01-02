@@ -37,6 +37,7 @@ export function PanelsPage(): ReactElement {
     const imports = useQuery({...panelImportsQuery(id), enabled: holds("config.read")});
     const [addingConnection, setAddingConnection] = useState(false);
     const [planningImport, setPlanningImport] = useState(false);
+    const [removing, setRemoving] = useState<PanelConnection>();
     const client = useQueryClient();
     const announce = useToast();
 
@@ -53,12 +54,10 @@ export function PanelsPage(): ReactElement {
         )),
         onSuccess: () => {
             announce("Panel connection removed.");
+            setRemoving(undefined);
             void client.invalidateQueries({queryKey: [id, "panel_connection"]});
             void client.invalidateQueries({queryKey: [id, "panel_import"]});
         },
-        onError: error => announce(
-            error instanceof Error ? error.message : "The connection could not be removed.", true,
-        ),
     });
 
     const items = connections.data?.items ?? [];
@@ -73,9 +72,7 @@ export function PanelsPage(): ReactElement {
     return (
         <Page
             title="Panel imports"
-            summary={"Read definitions from Pterodactyl or Pelican without changing the source panel. A dry run lists "
-                + "every difference, template, application, target, instance, release, and unsupported item before "
-                + "anything is created."}
+            summary="Bring servers over from Pterodactyl or Pelican. The panel is only read."
             actions={(
                 <>
                     {holds("workspace.manage") && (
@@ -83,7 +80,7 @@ export function PanelsPage(): ReactElement {
                     )}
                     {mayImport && items.length > 0 && (
                         <Button tone="primary" icon="add" onClick={() => setPlanningImport(true)}>
-                            Plan an import
+                            Preview an import
                         </Button>
                     )}
                 </>
@@ -92,7 +89,7 @@ export function PanelsPage(): ReactElement {
             {holds("workspace.manage") && (
                 <Section
                     title="Connections"
-                    note="Addresses and key presence are shown. Keys are encrypted at rest and never returned."
+                    note="Keys are stored encrypted and never shown again."
                 >
                     {connections.error !== null && connections.data === undefined && (
                         <Failure error={connections.error} subject="panel connections" retry={connections.refetch} />
@@ -102,8 +99,7 @@ export function PanelsPage(): ReactElement {
                         <Empty title="No panel connections" action={
                             <Button tone="primary" onClick={() => setAddingConnection(true)}>Add connection</Button>
                         }>
-                            Connect a Pterodactyl or Pelican panel to read its nodes, eggs, and servers. Nothing is
-                            written to the panel.
+                            Connect a Pterodactyl or Pelican panel to read its nodes, eggs, and servers.
                         </Empty>
                     )}
                     {items.length > 0 && (
@@ -130,9 +126,9 @@ export function PanelsPage(): ReactElement {
                                     <Cell>
                                         <Button
                                             small
-                                            tone="danger"
-                                            busy={remove.isPending && remove.variables === connection.id}
-                                            onClick={() => remove.mutate(connection.id)}
+                                            tone="quiet"
+                                            aria-label={`Remove ${connection.name}`}
+                                            onClick={() => setRemoving(connection)}
                                         >
                                             Remove
                                         </Button>
@@ -146,8 +142,7 @@ export function PanelsPage(): ReactElement {
 
             <Section
                 title="Imports"
-                note={"A plan changes nothing. Executing it creates ordinary templates, scopes, targets, instances, "
-                    + "releases, secrets, and grants."}
+                note="A preview lists what would be created and changes nothing."
             >
                 {imports.error !== null && imports.data === undefined && (
                     <Failure error={imports.error} subject="panel imports" retry={imports.refetch} />
@@ -156,14 +151,14 @@ export function PanelsPage(): ReactElement {
                 {imports.data !== undefined && plans.length === 0 && (
                     <Empty title="No imports yet">
                         {items.length === 0
-                            ? "Add a panel connection first, then create a dry-run plan."
-                            : "Create a dry-run plan to review what an import would create."}
+                            ? "Add a panel connection first, then preview an import."
+                            : "Preview an import to see what it would create."}
                     </Empty>
                 )}
                 {plans.length > 0 && (
                     <Ledger
                         label="Panel imports"
-                        columns={["Import", "State", "Mode", "Provider", "Totals", "Created"]}
+                        columns={["Import", "State", "Kind", "Runs with", "Totals"]}
                     >
                         {plans.map(plan => (
                             <tr key={plan.id}>
@@ -173,14 +168,14 @@ export function PanelsPage(): ReactElement {
                                         params={{workspace: slug, importId: plan.id}}
                                         className="font-medium decoration-edge underline-offset-3 hover:underline"
                                     >
-                                        {plan.id.slice(0, 8)}
+                                        <Moment at={plan.createdAt} />
                                     </Link>
                                 </Cell>
                                 <Cell label="State">
                                     <Status tone={stateTone(plan.state)}>{plan.state}</Status>
                                 </Cell>
-                                <Cell label="Mode">{plan.dryRun ? "Dry run" : "Definition import"}</Cell>
-                                <Cell label="Provider">{plan.provider}</Cell>
+                                <Cell label="Kind">{plan.dryRun ? "Preview" : "Import"}</Cell>
+                                <Cell label="Runs with">{plan.provider}</Cell>
                                 <Cell label="Totals">
                                     <span className="text-ink-soft">
                                         {plan.total} items: {plan.planned} planned, {plan.applied} applied,
@@ -188,7 +183,6 @@ export function PanelsPage(): ReactElement {
                                         {" "}{plan.failed} failed
                                     </span>
                                 </Cell>
-                                <Cell label="Created"><Moment at={plan.createdAt} /></Cell>
                             </tr>
                         ))}
                     </Ledger>
@@ -197,6 +191,23 @@ export function PanelsPage(): ReactElement {
 
             {addingConnection && (
                 <ConnectionDialog onClose={() => setAddingConnection(false)} />
+            )}
+            {removing !== undefined && (
+                <Dialog open title={`Remove ${removing.name}?`} onClose={() => setRemoving(undefined)}>
+                    <Form
+                        action="Remove connection"
+                        tone="danger"
+                        busy={remove.isPending}
+                        error={remove.error}
+                        onSubmit={() => remove.mutate(removing.id)}
+                        onCancel={() => setRemoving(undefined)}
+                    >
+                        <p>
+                            Runtime forgets the address and its keys. The panel itself is not changed, and anything
+                            already imported stays.
+                        </p>
+                    </Form>
+                </Dialog>
             )}
             {planningImport && (
                 <ImportDialog
@@ -313,7 +324,6 @@ function ConnectionDialog({onClose}: {readonly onClose: () => void}): ReactEleme
                         />
                     )}
                 </Field>
-                <Callout>Reading a panel never changes it. Unsupported items are listed in every plan.</Callout>
             </Form>
         </Dialog>
     );
@@ -344,7 +354,7 @@ function ImportDialog({connections, scopes, environments, workspaceName, onClose
             body: {connectionId, scopeId, environmentId, provider, dryRun},
         })),
         onSuccess: async imported => {
-            announce(dryRun ? "Dry-run plan queued." : "Definition import queued.");
+            announce(dryRun ? "Preview queued." : "Import queued.");
             await client.invalidateQueries({queryKey: [id, "panel_import"]});
             onClose();
 
@@ -363,12 +373,12 @@ function ImportDialog({connections, scopes, environments, workspaceName, onClose
         <Dialog
             open
             wide
-            title="Plan an import"
-            summary="Each panel server becomes an application, target, instance, and release in the chosen environment."
+            title="Import from a panel"
+            summary="Each panel server becomes an application with one instance in the chosen environment."
             onClose={onClose}
         >
             <Form
-                action={dryRun ? "Create dry-run plan" : "Import definitions"}
+                action={dryRun ? "Preview import" : "Import"}
                 busy={create.isPending}
                 blocked={connectionId === "" || scopeId === "" || environmentId === ""}
                 error={create.error}
@@ -387,7 +397,7 @@ function ImportDialog({connections, scopes, environments, workspaceName, onClose
                     )}
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Destination scope" hint="Applications are created beneath this group.">
+                    <Field label="Create in" hint="Applications are created inside this group.">
                         {links => (
                             <Select {...links} value={scopeId} onChange={event => setScopeId(event.target.value)}>
                                 {scopes.map(node => (
@@ -411,23 +421,23 @@ function ImportDialog({connections, scopes, environments, workspaceName, onClose
                     </Field>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Provider" hint="Targets and instances use this provider until an agent is assigned.">
+                    <Field label="Runs with" hint="Used until an instance is given a machine.">
                         {links => (
                             <Select
                                 {...links}
                                 value={provider}
                                 onChange={event => setProvider(event.target.value as typeof provider)}
                             >
-                                <option value="docker">docker</option>
-                                <option value="pterodactyl">pterodactyl</option>
-                                <option value="pelican">pelican</option>
+                                <option value="docker">Docker</option>
+                                <option value="pterodactyl">Pterodactyl</option>
+                                <option value="pelican">Pelican</option>
                             </Select>
                         )}
                     </Field>
                     <div className="self-end pb-2">
                         <Checkbox
-                            label="Dry run only"
-                            note="Review the differences before executing. Turning this off imports definitions now."
+                            label="Preview only"
+                            note="Turn off to import now."
                             checked={dryRun}
                             onChange={setDryRun}
                         />
@@ -435,8 +445,8 @@ function ImportDialog({connections, scopes, environments, workspaceName, onClose
                 </div>
                 {!dryRun && (
                     <Callout tone="warning">
-                        This creates scopes, templates, targets, instances, releases, secrets, and grants. It cannot be
-                        undone from the panel, and needs a recent sign-in.
+                        This creates groups, applications, templates, deployment targets, instances, releases, secrets, and
+                        access. It cannot be undone in one step, and needs a recent sign-in.
                     </Callout>
                 )}
             </Form>

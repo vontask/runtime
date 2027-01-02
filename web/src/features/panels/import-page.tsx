@@ -14,6 +14,7 @@ import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 type PanelImport = Schema<"PanelImport">;
 type PanelImportItem = Schema<"PanelImportItem">;
@@ -46,11 +47,12 @@ function itemTone(status: ItemStatus): "settled" | "moving" | "warning" | "faile
 }
 
 export function PanelImportPage(): ReactElement {
-    const {id: workspaceId, slug} = useWorkspace();
+    const {id: workspaceId, slug, findScope, findEnvironment} = useWorkspace();
     const {importId = ""} = useParams({strict: false});
     const imported = useQuery(panelImportQuery(workspaceId, importId));
     const items = useQuery(panelImportItemsQuery(workspaceId, importId));
     const [status, setStatus] = useState<"all" | ItemStatus>("all");
+    const [search, setSearch] = useState("");
     const client = useQueryClient();
     const announce = useToast();
 
@@ -63,7 +65,7 @@ export function PanelImportPage(): ReactElement {
                 params: {path: {workspaceId, panelImportId: importId}},
             })),
         onSuccess: (_result, kind) => {
-            announce(kind === "execute" ? "Import execution queued." : "Import queued to resume.");
+            announce(kind === "execute" ? "Import queued." : "Import queued to resume.");
             void client.invalidateQueries({queryKey: [workspaceId, "panel_import", importId]});
             void client.invalidateQueries({queryKey: [workspaceId, "panel_import", "list"]});
         },
@@ -83,27 +85,30 @@ export function PanelImportPage(): ReactElement {
 
     const plan = imported.data;
     const all = items.data ?? [];
-    const visible = status === "all" ? all : all.filter(item => item.status === status);
+    const needle = search.trim().toLowerCase();
+
+    const visible = all.filter(item => (status === "all" || item.status === status)
+        && `${item.kind} ${item.sourceName} ${item.sourceId} ${item.message}`.toLowerCase().includes(needle));
 
     return (
         <Page
-            title={plan.dryRun ? "Panel import plan" : "Panel import"}
-            trail={(
+            title={plan.dryRun ? "Import preview" : "Panel import"}
+            crumbs={[
                 <Link
+                    key="imports"
                     to="/$workspace/panels"
                     params={{workspace: slug}}
                     search={previous => ({env: previous.env})}
-                    className="hover:text-ink hover:underline"
+                    className="hover:underline"
                 >
                     Panel imports
-                </Link>
-            )}
+                </Link>,
+            ]}
             summary={(
                 <>
-                    <span className="mr-2 font-mono text-code">{plan.id}</span>
                     <Status tone={importTone(plan.state)}>{plan.state}</Status>
                     {plan.dryRun && (
-                        <span className="ml-2 text-ink-mute">Dry run: nothing was created in Runtime.</span>
+                        <span className="ml-2 text-ink-mute">Preview only. Nothing was created.</span>
                     )}
                 </>
             )}
@@ -116,7 +121,7 @@ export function PanelImportPage(): ReactElement {
                             busy={action.isPending && action.variables === "execute"}
                             onClick={() => action.mutate("execute")}
                         >
-                            Execute import
+                            Import
                         </Button>
                     )}
                     {plan.state === "failed" && (
@@ -133,10 +138,12 @@ export function PanelImportPage(): ReactElement {
             )}
         >
             <dl className="grid gap-4 border-y border-rule py-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Fact label="Provider" value={plan.provider} />
-                <Fact label="Connection" value={plan.connectionId} mono />
-                <Fact label="Destination scope" value={plan.scopeId} mono />
-                <Fact label="Environment" value={plan.environmentId} mono />
+                <Fact label="Runs with" value={plan.provider} />
+                <Fact label="Created in" value={findScope(plan.scopeId)?.scope.name ?? plan.scopeId} />
+                <Fact
+                    label="Environment"
+                    value={findEnvironment(plan.environmentId)?.name ?? plan.environmentId}
+                />
                 <Fact label="Created" value={<Moment at={plan.createdAt} />} />
                 <Fact
                     label="Started"
@@ -162,7 +169,7 @@ export function PanelImportPage(): ReactElement {
                 <div className="mt-4 max-w-3xl">
                     <Callout tone="warning">
                         <span className="font-mono text-code">{plan.code}</span>
-                        {plan.message !== undefined && <> — {plan.message}</>}
+                        {plan.message !== undefined && <>: {plan.message}</>}
                     </Callout>
                 </div>
             )}
@@ -171,17 +178,14 @@ export function PanelImportPage(): ReactElement {
                 <div className="mt-4 max-w-3xl"><Refusal error={action.error} /></div>
             )}
 
-            <div className="mt-6 max-w-xl">
-                <Callout>
-                    The source panel is only read. Executing creates definitions and needs a recent sign-in, and the
-                    governance gate applies. Data, backups, schedules, and databases are not copied.
-                </Callout>
-            </div>
+            <p className="mt-4 max-w-2xl text-ink-soft">
+                The panel is only read. Importing needs a recent sign-in and follows your policies. Server data,
+                backups, schedules, and databases are not copied.
+            </p>
 
             <Section
                 title="Items"
-                note="Every panel object, variable, permission, and unsupported item found by the survey.
-                    Values and credentials are never shown."
+                note="Values and credentials are never shown."
                 actions={(
                     <div className="w-52">
                         <Field label="Status">
@@ -208,12 +212,17 @@ export function PanelImportPage(): ReactElement {
                 )}
                 {items.data === undefined && items.error === null && <Pending rows={6} />}
                 {items.data !== undefined && visible.length === 0 && (
-                    <p className="py-6 text-ink-soft">No item has this status.</p>
+                    <p className="py-6 text-ink-soft">No item matches.</p>
+                )}
+                {all.length > 5 && (
+                    <Toolbar label="Items">
+                        <SearchField label="Search items" value={search} onChange={setSearch} />
+                    </Toolbar>
                 )}
                 {visible.length > 0 && (
                     <Ledger
                         label="Panel import items"
-                        columns={["Kind", "Source", "Action", "Status", "Target", "Message"]}
+                        columns={["Kind", "Source", "Action", "Status", "Becomes", "Message"]}
                     >
                         {visible.map(item => (
                             <tr key={item.id}>
@@ -237,7 +246,7 @@ export function PanelImportPage(): ReactElement {
                                 <Cell label="Status">
                                     <Status tone={itemTone(item.status)}>{item.status}</Status>
                                 </Cell>
-                                <Cell label="Target">
+                                <Cell label="Becomes">
                                     {item.targetKind === "" ? "—" : item.targetKind}
                                     {item.targetId !== undefined && (
                                         <span className="block font-mono text-note text-ink-mute">{item.targetId}</span>

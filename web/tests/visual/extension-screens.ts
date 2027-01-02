@@ -84,7 +84,8 @@ export const EXTENSION_SCREENS: readonly Screen[] = [
         path: `${extensions}?show=packages`,
         overrides: PACKAGES,
         act: async (page: Page): Promise<void> => {
-            await page.getByRole("button", {name: "Remove acme/shared 1.0.0"}).click();
+            await page.getByRole("button", {name: "Actions for acme/shared 1.0.0"}).click();
+            await page.getByRole("menuitem", {name: "Remove version…"}).click();
 
             const dialog = page.getByRole("dialog");
 

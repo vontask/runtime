@@ -38,12 +38,12 @@ const IMAGE_SLOTS: readonly {
     {
         kind: "logoLight",
         title: "Logo on light backgrounds",
-        description: "Shown on the rail in the light theme.",
+        description: "Shown in the sidebar in the light theme.",
     },
     {
         kind: "logoDark",
         title: "Logo on dark backgrounds",
-        description: "Shown on the rail in the dark theme.",
+        description: "Shown in the sidebar in the dark theme.",
     },
     {
         kind: "mark",
@@ -318,8 +318,7 @@ function BrandingEditor({saved}: {readonly saved: Schema<"Branding">}): ReactEle
 
                     <Section
                         title="Colours"
-                        note="Each theme has its own accent. Hover, subtle, and foreground tones are derived from it,
-                            and adjusted when needed so that text keeps WCAG AA contrast."
+                        note="One accent for each theme. It is adjusted where needed so that text stays readable."
                     >
                         <div className="grid max-w-2xl gap-6">
                             <ColourField
