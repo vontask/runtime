@@ -2596,9 +2596,9 @@ async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promi
 async function settle(page: Page): Promise<void> {
     // CodeMirror loads lazily, so its plain fallback must give way to a focusable editor before axe looks.
     await page.waitForFunction(() => {
-        const panes = document.querySelectorAll("div[class~='max-h-[68dvh]']").length;
+        const panes = document.querySelectorAll("[data-code-pane]").length;
 
-        return document.querySelectorAll("pre.p-3.font-mono.text-code").length === 0
+        return document.querySelectorAll("[data-code-pane] > pre").length === 0
             && document.querySelectorAll(".cm-editor").length === panes;
     });
 
