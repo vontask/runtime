@@ -38,7 +38,7 @@ export RUNTIME_PUBLIC_URL=https://runtime.example.com
 export RUNTIME_DATABASE_PASSWORD='replace-with-a-safe-password'
 export RUNTIME_SETUP_TOKEN="$(openssl rand -hex 24)"
 export RUNTIME_MASTER_KEY_PATH="$PWD/master.key"
-export RUNTIME_TRUSTED_PROXIES=127.0.0.1
+export RUNTIME_TRUSTED_PROXIES=127.0.0.1/32
 ```
 
 Start the control plane. The server applies its embedded database migrations on startup. The first request to the
