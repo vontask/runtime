@@ -231,10 +231,10 @@ function ScheduleSection({workflowId, permitted}: PartProps): ReactElement {
             label: "When",
             render: ({cron, timeZone}) => (
                 <>
-                    <span className="block font-medium">
-                        {describeCron(cron) ?? <code className="font-mono text-code">{cron}</code>}
+                    <span className="block font-medium">{describeCron(cron) ?? "Custom times"}</span>
+                    <span className="text-note text-ink-mute">
+                        <code className="font-mono">{cron}</code>, {timeZone}
                     </span>
-                    <span className="text-note text-ink-mute">{timeZone}</span>
                 </>
             ),
         },

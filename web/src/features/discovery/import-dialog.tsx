@@ -154,7 +154,7 @@ export function ImportDialog({files, onDone, onClose}: DialogProps): ReactElemen
         <Dialog
             open
             title={files.length === 1 ? "Import this file" : `Import ${files.length} files`}
-            summary={files.length === 1 && <span className="font-mono text-code break-all">{subject}</span>}
+            summary={files.length === 1 && <span className="break-all">{subject}</span>}
             onClose={onClose}
         >
             <Form

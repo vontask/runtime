@@ -138,7 +138,7 @@ describe("administrative changes", () => {
         expect(describeChange({action: "grant.create", grant}, hidden))
             .toBe("Give a person the viewer role on a place you cannot see");
 
-        expect(describeChange({action: "grant.delete", resourceId: "g1"}, hidden)).toBe("Remove a grant");
+        expect(describeChange({action: "grant.delete", resourceId: "g1"}, hidden)).toBe("Remove someone's access");
         expect(describeChange({action: "role.update", resourceId: "r1"}, hidden)).toBe("Change a custom role");
 
         expect(describeChange({action: "grant.create", grant: {...grant, role: "custom", roleId: "r1"}}, hidden))

@@ -74,8 +74,9 @@ export function DeploymentsPage(): ReactElement {
         >
             <Toolbar label="Deployment filters">
                 <Picker
-                    aria-label="Application"
-                    className="w-56"
+                    aria-label={`Application: ${applications.find(({value}) => value === scope)?.label
+                        ?? "All applications"}`}
+                    className="sm:max-w-56"
                     value={scope ?? ""}
                     options={[{value: "", label: "All applications"}, ...applications]}
                     onChange={value => updateAddress({scope: value})}
@@ -531,8 +532,8 @@ export function OperationPage(): ReactElement {
             )}
             {data.changeHooks !== undefined && data.changeHooks.length > 0 && (
                 <Section
-                    title="Actions after the change"
-                    note="They run after the files are in place, so the files may have changed even if an action
+                    title="Change hooks"
+                    note="They run after the files are in place, so the files may have changed even if a hook
                         failed."
                 >
                     <ul className="border-t border-edge">

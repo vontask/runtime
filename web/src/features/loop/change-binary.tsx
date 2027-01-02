@@ -70,7 +70,7 @@ export function BinaryChange({change}: {readonly change: LiveChange}): ReactElem
                 <FactRow label="On the machine">
                     {length === undefined ? "Unknown size" : formatBytes(length)}
                     {current !== undefined && (
-                        <span className="block font-mono text-note break-all text-ink-mute">{current}</span>
+                        <span className="block break-all text-ink-mute">{current}</span>
                     )}
                 </FactRow>
                 <FactRow label="Asset storage">
@@ -84,7 +84,7 @@ export function BinaryChange({change}: {readonly change: LiveChange}): ReactElem
 }
 
 function FileName({name}: {readonly name: string}): ReactElement {
-    return <span className="font-mono text-code font-semibold break-all">{name}</span>;
+    return <span className="font-semibold break-all">{name}</span>;
 }
 
 function UploadProgress({upload}: {readonly upload: Upload}): ReactElement {

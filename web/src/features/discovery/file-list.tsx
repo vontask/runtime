@@ -1,5 +1,5 @@
 import {useInfiniteQuery} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -7,16 +7,18 @@ import {discoveredFilesQuery, type LoopPlace} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {formatBytes} from "@/features/configuration/layers";
 import {ScopeLink} from "@/features/fleet/scope-link";
-import {countNoun} from "@/features/groups/group-text";
 import {useAddress} from "@/features/loop/address";
 import {FilterBar} from "@/features/loop/list-filter";
 import {Button} from "@/ui/button";
-import {Checkbox, Choice} from "@/ui/field";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Choice} from "@/ui/field";
 import type {IconName} from "@/ui/icon";
-import {Cell, Ledger, More} from "@/ui/ledger";
+import {More} from "@/ui/ledger";
+import {Divider, Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
 import {Status} from "@/ui/status";
+import {SelectionBar} from "@/ui/toolbar";
 
 import {
     canPreview,
@@ -57,7 +59,8 @@ interface ListProps {
 
 /** Files on running instances that no release owns. */
 export function FileList({place, general = false, hidden = []}: ListProps): ReactElement {
-    const {id, can} = useWorkspace();
+    const {id, slug, can, findEnvironment} = useWorkspace();
+    const navigate = useNavigate();
     const [{state, search, scope}, updateAddress] = useAddress();
     const [marked, setMarkedIds] = useState<ReadonlySet<string>>(new Set());
     const [task, setFileTask] = useState<Task>();
@@ -80,17 +83,25 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
     const actions: readonly FileAction[] = (Object.keys(BUTTONS) as FileAction[])
         .filter(action => chosen.some(file => listFileActions(file, can).includes(action)));
 
-    function mark(fileId: string, checked: boolean): void {
-        const next = new Set(marked);
-
-        if (checked) {
-            next.add(fileId);
-        } else {
-            next.delete(fileId);
-        }
-
-        setMarkedIds(next);
-    }
+    const columns: readonly Column<FoundFile>[] = [
+        {
+            key: "file",
+            label: "File",
+            render: file => <FileName file={file} hidden={hidden} onOpen={() => setShownFile(file)} />,
+        },
+        {key: "state", label: "State", render: file => <FileState file={file} />},
+        ...(hidden.includes("application") ? [] : [{
+            key: "application",
+            label: "Application",
+            render: ({applicationId, environmentId}: FoundFile) => (
+                <>
+                    <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+                    <span className="block text-note text-ink-mute">{findEnvironment(environmentId)?.name}</span>
+                </>
+            ),
+        }]),
+        {key: "changed", label: "Changed", render: ({modifiedAt}) => <Moment at={modifiedAt} />},
+    ];
 
     function choose(action: FileAction): void {
         setFileTask({files: chosen.filter(file => listFileActions(file, can).includes(action)), action});
@@ -118,47 +129,45 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
                     )}
                 </p>
             )}
-            {choices.length > 0 && (
-                <div className="mb-1 flex min-h-9 flex-wrap items-center gap-2">
-                    <span role="status" className="text-ink-soft">
-                        {chosen.length > 0 ? `${countNoun(chosen.length, "file")} chosen` : ""}
-                    </span>
-                    {actions.map(action => (
-                        <Button key={action} small icon={BUTTONS[action].icon} onClick={() => choose(action)}>
-                            {BUTTONS[action].label}
-                        </Button>
-                    ))}
-                    {choices.length > 1 && chosen.length < choices.length && (
-                        <Button
-                            small
-                            tone="quiet"
-                            onClick={() => setMarkedIds(new Set(choices.map(file => file.id)))}
-                        >
-                            Choose all {choices.length} listed
-                        </Button>
-                    )}
-                    {chosen.length > 0 && (
-                        <Button small tone="quiet" onClick={() => setMarkedIds(new Set())}>Clear</Button>
-                    )}
-                </div>
-            )}
+            <SelectionBar count={chosen.length} noun="file" onClear={() => setMarkedIds(new Set())}>
+                {actions.map(action => (
+                    <Button key={action} small icon={BUTTONS[action].icon} onClick={() => choose(action)}>
+                        {BUTTONS[action].label}
+                    </Button>
+                ))}
+            </SelectionBar>
             {files.length > 0 && (
-                <Ledger
+                <DataTable
                     label="Files outside the configuration"
-                    columns={["File", "State", ...(hidden.includes("application") ? [] : ["Application"]), "Changed"]}
-                >
-                    {files.map(file => (
-                        <FileRow
-                            key={file.id}
-                            file={file}
-                            hidden={hidden}
-                            selectable={choices.includes(file)}
-                            marked={marked.has(file.id)}
-                            onMark={checked => mark(file.id, checked)}
-                            onOpen={() => setShownFile(file)}
-                        />
-                    ))}
-                </Ledger>
+                    rows={files}
+                    columns={columns}
+                    identify={file => file.id}
+                    describe={({path, instanceName}) => `${path} on ${instanceName}`}
+                    {...(choices.length > 0 ? {selected: marked, onSelect: setMarkedIds} : {})}
+                    menu={file => (
+                        <>
+                            <Item onSelect={() => setShownFile(file)}>Show the file</Item>
+                            {listFileActions(file, can).map(action => (
+                                <Item
+                                    key={action}
+                                    icon={BUTTONS[action].icon}
+                                    onSelect={() => setFileTask({files: [file], action})}
+                                >
+                                    {BUTTONS[action].label}
+                                </Item>
+                            ))}
+                            <Divider />
+                            <Item
+                                onSelect={() => void navigate({
+                                    to: "/$workspace/instances/$instanceId",
+                                    params: {workspace: slug, instanceId: file.instanceId},
+                                })}
+                            >
+                                Open {file.instanceName}
+                            </Item>
+                        </>
+                    )}
+                />
             )}
             <More query={query} />
             {shown !== undefined && (
@@ -192,79 +201,56 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
     );
 }
 
-interface RowProps {
+interface NameProps {
     readonly file: FoundFile;
     readonly hidden: readonly string[];
-    readonly selectable: boolean;
-    readonly marked: boolean;
-    readonly onMark: (checked: boolean) => void;
     readonly onOpen: () => void;
 }
 
-function FileRow({file, hidden, selectable, marked, onMark, onOpen}: RowProps): ReactElement {
-    const {slug, findEnvironment} = useWorkspace();
-    const {path, size, state, instanceId, instanceName, instances, modifiedAt, draftId} = file;
+function FileName({file, hidden, onOpen}: NameProps): ReactElement {
+    const {path, size, instanceName, instances} = file;
+
+    return (
+        <>
+            <button
+                type="button"
+                onClick={onOpen}
+                className="min-h-6 text-left font-semibold break-all decoration-edge underline-offset-3 hover:underline"
+            >
+                {path}
+            </button>
+            <span className="block text-note text-ink-mute">
+                {formatBytes(size)}
+                {!hidden.includes("instance") && <> on {instanceName}</>}
+                {instances > 1 && `, the same on ${instances} instances`}
+            </span>
+        </>
+    );
+}
+
+interface StateProps {
+    readonly file: FoundFile;
+}
+
+function FileState({file}: StateProps): ReactElement {
+    const {slug} = useWorkspace();
+    const {state, draftId} = file;
     const {label, tone} = FILE_STATES[state];
     const note: string | undefined = explainAdoption(file) ?? (state === "candidate" ? explainFile(file) : undefined);
 
     return (
-        <tr>
-            <Cell>
-                <span className="flex items-start">
-                    {selectable && (
-                        <Checkbox
-                            label={<span className="sr-only">{path} on {instanceName}</span>}
-                            checked={marked}
-                            onChange={onMark}
-                        />
-                    )}
-                    <span className="mt-0.5 min-w-0">
-                        <button
-                            type="button"
-                            onClick={onOpen}
-                            className="min-h-6 text-left font-mono text-code font-semibold break-all decoration-edge underline-offset-3 hover:underline"
-                        >
-                            {path}
-                        </button>
-                        <span className="block text-note text-ink-mute">
-                            {formatBytes(size)}
-                            {!hidden.includes("instance") && <> on {instanceName}</>}
-                            {instances > 1 && `, the same on ${instances} instances`}
-                        </span>
-                    </span>
-                </span>
-            </Cell>
-            <Cell label="State">
-                <Status tone={tone}>{label}</Status>
-                {note !== undefined && <span className="block max-w-md text-note text-ink-soft">{note}</span>}
-                {draftId !== undefined && (
-                    <Link
-                        to="/$workspace/drafts/$draftId"
-                        params={{workspace: slug, draftId}}
-                        className="block text-note underline decoration-edge underline-offset-3"
-                    >
-                        Open the draft
-                    </Link>
-                )}
-            </Cell>
-            {!hidden.includes("application") && (
-                <Cell label="Application">
-                    <ScopeLink scopeId={file.applicationId} environmentId={file.environmentId} />
-                    <span className="block text-note text-ink-mute">{findEnvironment(file.environmentId)?.name}</span>
-                </Cell>
+        <>
+            <Status tone={tone}>{label}</Status>
+            {note !== undefined && <span className="block max-w-md text-note text-ink-soft">{note}</span>}
+            {draftId !== undefined && (
+                <Link
+                    to="/$workspace/drafts/$draftId"
+                    params={{workspace: slug, draftId}}
+                    className="block text-note underline decoration-edge underline-offset-3"
+                >
+                    Open the draft
+                </Link>
             )}
-            <Cell label="Changed">
-                <Moment at={modifiedAt} />
-                {!hidden.includes("instance") && (
-                    <Link
-                        to="/$workspace/instances/$instanceId"
-                        params={{workspace: slug, instanceId}}
-                        className="block text-note text-ink-mute decoration-edge underline-offset-3 hover:underline"
-                    >
-                        Open {instanceName}
-                    </Link>
-                )}
-            </Cell>
-        </tr>
+        </>
     );
 }

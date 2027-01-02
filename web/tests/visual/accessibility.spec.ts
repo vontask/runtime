@@ -494,7 +494,7 @@ test("offers from the menu of an entry what dragging does, and returns focus", a
 test("decides about a live change from the keyboard, and returns focus when that is called off", async ({page}) => {
     await visit(page, `${base}/loop/changes/${overtaken.id}`, LOOPED);
 
-    const trigger = page.getByRole("button", {name: "Publish", exact: true});
+    const trigger = page.getByRole("button", {name: "Publish to configuration"}).first();
 
     await tabTo(page, trigger);
     await expectOutline(page);
@@ -519,7 +519,7 @@ test("announces how many live changes are chosen", async ({page}) => {
     await tabTo(page, boxes.nth(1));
     await page.keyboard.press("Space");
 
-    await expect(page.getByRole("status").filter({hasText: "2 changes chosen"})).toBeVisible();
+    await expect(page.getByRole("status").filter({hasText: "2 edits selected"})).toBeVisible();
 });
 
 test("keeps focus in the discovery rules while they are moved and removed", async ({page}) => {

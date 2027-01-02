@@ -113,7 +113,7 @@ export function ExceptionDialog({subject, onClose}: DialogProps): ReactElement {
             open
             title="Not a credential?"
             summary={(
-                <span className="font-mono text-code break-all">
+                <span className="break-all">
                     {path}{key.length > 0 && <span className="block">{key.join(".")}</span>}
                 </span>
             )}

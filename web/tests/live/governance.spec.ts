@@ -45,17 +45,17 @@ async function approve(page: Page): Promise<void> {
 
 test("publishes a changed draft and deploys it only after someone else approves each", async ({ada, ben}) => {
     // Another publication changed what this proposal would do after Ben had approved it.
-    await ben.goto("/tidewater/changes");
+    await ben.goto("/tidewater/changes?show=requests");
     await ben.getByRole("link", {name: "Greet harbour visitors"}).click();
 
     await expect(ben.getByText("An approval no longer counts")).toBeVisible();
 
     await capture(ben, "approval-lapsed");
 
-    await ada.goto("/tidewater/changes");
+    await ada.goto("/tidewater/changes?show=requests");
     await ada.getByRole("link", {name: "Greet harbour visitors"}).click();
-    await openMenu(ada, "Proposal actions", "Cancel proposal");
-    await ada.getByRole("dialog").getByRole("button", {name: "Cancel proposal"}).click();
+    await openMenu(ada, "Change request actions", "Cancel change request");
+    await ada.getByRole("dialog").getByRole("button", {name: "Cancel change request"}).click();
     await ada.getByRole("link", {name: "Open the draft"}).click();
     await openMenu(ada, "Draft actions", "Add my edits to this draft");
     await draftGreeting(ada, "approved in the browser");
@@ -70,7 +70,7 @@ test("publishes a changed draft and deploys it only after someone else approves 
     await capture(ada, "own-proposal");
 
     // The earlier approval belonged to the earlier content, so the new proposal starts without any.
-    await ben.goto("/tidewater/changes");
+    await ben.goto("/tidewater/changes?show=requests");
     await ben.getByRole("link", {name: "Greet every harbour visitor"}).click();
 
     await expect(ben.getByRole("status").getByText("Awaiting approval")).toBeVisible();
@@ -80,6 +80,7 @@ test("publishes a changed draft and deploys it only after someone else approves 
 
     // Nothing reloads Ada's page, so the approval reaches it as an event.
     await ada.getByRole("button", {name: "Publish"}).click();
+    await ada.getByRole("dialog").getByRole("button", {name: "Publish"}).click();
     await ada.waitForURL("**/revisions/4**");
 
     await ada.getByRole("link", {name: "web", exact: true}).first().click();
@@ -110,7 +111,7 @@ test("overrides a requirement only with a reason", async ({ada}) => {
 
     await draftGreeting(ada, "published in an emergency");
     await submitDraft(ada, "The greeting is wrong");
-    await openMenu(ada, "Proposal actions", "Emergency override");
+    await openMenu(ada, "Change request actions", "Emergency override");
     await dialog.getByLabel("Go without this requirement").check();
 
     await expect(dialog.getByRole("button", {name: "Override"})).toBeDisabled();
@@ -120,7 +121,7 @@ test("overrides a requirement only with a reason", async ({ada}) => {
     await capture(ada, "override");
     await dialog.getByRole("button", {name: "Override"}).click();
 
-    await expect(ada.getByRole("link", {name: "Open r5"})).toBeVisible();
+    await expect(ada.getByRole("link", {name: "Open revision 5"})).toBeVisible();
     await expect(ada.getByRole("list", {name: "History"})).toContainText("Visitors are sent to the wrong berth");
 });
 
@@ -189,14 +190,14 @@ test("shows, verifies, and exports what happened", async ({ada}) => {
     await capture(ada, "activity-refused");
     await ada.getByRole("button", {name: "Clear"}).click();
 
-    await ada.getByRole("navigation", {name: "Activity pages"}).getByRole("link", {name: "Integrity"}).click();
+    await ada.getByRole("navigation", {name: "Activity pages"}).getByRole("link", {name: "Integrity check"}).click();
     await ada.getByRole("button", {name: "Verify now"}).click();
 
     await expect(ada.getByRole("status").getByText("Intact")).toBeVisible();
 
     await capture(ada, "integrity");
 
-    await ada.getByRole("navigation", {name: "Activity pages"}).getByRole("link", {name: "Records"}).click();
+    await ada.getByRole("navigation", {name: "Activity pages"}).getByRole("link", {name: "History"}).click();
     await ada.getByRole("button", {name: "Export"}).click();
 
     const download = ada.waitForEvent("download");

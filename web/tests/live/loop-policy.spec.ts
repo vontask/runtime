@@ -2,10 +2,10 @@ import {expect} from "@playwright/test";
 
 import {capture, test} from "./session";
 
-test("lets Loop record changes, and collects unmanaged files", async ({ada}) => {
+test("records live changes, and collects files outside the configuration", async ({ada}) => {
     await ada.goto("/tidewater/loop");
 
-    await expect(ada.getByText("No policy uses Loop yet")).toBeVisible();
+    await expect(ada.getByText("Edits on running instances are not watched yet")).toBeVisible();
 
     await ada.getByRole("main").getByRole("link", {name: "Add Loop policy"}).click();
     await ada.getByLabel("Scope", {exact: true}).selectOption({label: "storefront / web"});
@@ -26,5 +26,5 @@ test("lets Loop record changes, and collects unmanaged files", async ({ada}) => 
     await capture(ada, "loop-policy");
     await ada.goto("/tidewater/loop");
 
-    await expect(ada.getByText("No change needs a decision.")).toBeVisible();
+    await expect(ada.getByText("No edit is waiting for a decision.")).toBeVisible();
 });

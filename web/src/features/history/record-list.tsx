@@ -133,7 +133,10 @@ export function RecordList({chain, place}: ListProps): ReactElement {
                             {record.resourceId !== undefined && (
                                 <Item
                                     icon="search"
-                                    onSelect={() => setFilterCriteria({...NO_CRITERIA, resource: record.resourceId ?? ""})}
+                                    onSelect={() => setFilterCriteria({
+                                        ...NO_CRITERIA,
+                                        resource: record.resourceId ?? "",
+                                    })}
                                 >
                                     Show only what happened to this
                                 </Item>

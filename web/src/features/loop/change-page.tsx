@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {useParams} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -34,16 +34,16 @@ export function ChangePage(): ReactElement {
 
     if (error !== null && data === undefined) {
         return (
-            <div className="px-4 pt-4 sm:px-8">
+            <div className="px-4 pt-4 sm:px-6">
                 <title>{`Live change · ${applicationName}`}</title>
-                <Failure error={error} subject="this change" retry={refetch} />
+                <Failure error={error} subject="this live change" retry={refetch} />
             </div>
         );
     }
 
     if (data === undefined) {
         return (
-            <div className="px-4 pt-7 sm:px-8">
+            <div className="px-4 pt-4 sm:px-6">
                 <title>{`Live change · ${applicationName}`}</title>
                 <Pending rows={6} />
             </div>
@@ -62,7 +62,7 @@ function findOwn(entries: readonly Schema<"Entry">[], {path, detail}: LiveChange
 }
 
 function ChangeReview({change}: {readonly change: LiveChange}): ReactElement {
-    const {id, slug, can} = useWorkspace();
+    const {id, can} = useWorkspace();
     const {applicationId, path, state, detail} = change;
     const [decision, setOpenDecision] = useState<LoopAction>();
     const actions: readonly LoopAction[] = listActions(change, can);
@@ -72,16 +72,7 @@ function ChangeReview({change}: {readonly change: LiveChange}): ReactElement {
     return (
         <Page
             title={path}
-            trail={(
-                <Link
-                    to="/$workspace/loop"
-                    params={{workspace: slug}}
-                    search={previous => ({env: previous.env})}
-                    className="hover:text-ink hover:underline"
-                >
-                    Loop
-                </Link>
-            )}
+            crumbs={[]}
             summary={<ChangeSummary change={change} />}
             actions={actions.length > 0 && <ActionBar actions={actions} onChoose={setOpenDecision} />}
         >
@@ -132,8 +123,8 @@ function ChangeSummary({change}: {readonly change: LiveChange}): ReactElement {
                 </span>
                 <span>
                     {origin.kind === "session"
-                        ? `Edited by ${origin.actor?.name ?? "somebody"} on ${instanceName} `
-                        : `Changed directly on ${instanceName} `}
+                        ? `Edited by ${origin.actor?.name ?? "someone"} on ${instanceName} `
+                        : `Edited directly on the machine, in ${instanceName}, `}
                     <Moment at={latestAt} />
                 </span>
             </span>
@@ -190,7 +181,7 @@ function ViolationSection({violations}: ViolationProps): ReactElement {
                     <li key={index} className="border-b border-rule py-2">
                         {message}
                         {path !== undefined && (
-                            <span className="block font-mono text-note break-all text-ink-mute">{path}</span>
+                            <span className="block text-note break-all text-ink-mute">{path}</span>
                         )}
                     </li>
                 ))}

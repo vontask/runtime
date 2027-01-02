@@ -112,7 +112,9 @@ export function ChangeList({place, hidden = [], general = false, empty}: ListPro
                 <>
                     <Moment at={latestAt} />
                     <span className="block text-note text-ink-mute">
-                        {origin.kind === "session" ? `by ${origin.actor?.name ?? "someone"}` : "directly on the machine"}
+                        {origin.kind === "session"
+                            ? `by ${origin.actor?.name ?? "someone"}`
+                            : "directly on the machine"}
                     </span>
                 </>
             ),

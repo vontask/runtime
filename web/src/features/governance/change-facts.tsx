@@ -37,7 +37,7 @@ function InstanceName({instanceId}: {readonly instanceId: string}): ReactElement
     const {id} = useWorkspace();
     const {data} = useQuery(instanceQuery(id, instanceId));
 
-    return <code className="font-mono text-code">{data?.name ?? instanceId}</code>;
+    return <span>{data?.name ?? instanceId}</span>;
 }
 
 interface QuotaProps {
@@ -239,7 +239,7 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
 
         return (
             <dl className="border-t border-edge">
-                <Fact label="Group"><code className="font-mono text-code">{mapping.group}</code></Fact>
+                <Fact label="Group">{mapping.group}</Fact>
                 <Fact label="Role">{labelRole(mapping.role, findRole(mapping.roleId)?.name)}</Fact>
                 <Fact label="Where">
                     {nameScope(mapping.scopeId) ?? "A place you cannot see"}

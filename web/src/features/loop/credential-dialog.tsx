@@ -142,7 +142,7 @@ export function CredentialDialog({change, digest, choice, credentials, onClose}:
             open
             title={title}
             summary={(
-                <span className="font-mono text-code break-all">
+                <span className="break-all">
                     {path}
                     {credentials.map(credential => (
                         <span key={identifyKey(credential.key)} className="block">{nameCredential(credential)}</span>

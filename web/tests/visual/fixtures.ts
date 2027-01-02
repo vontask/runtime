@@ -981,7 +981,7 @@ export const changes: Schema<"Change">[] = [
             ],
         },
     }),
-    changeOf(entries[11]!, {id: uuid("change/new"), path: "SPAWN_LIMIT", variable: {literal: "40"}}),
+    changeOf(entries[11]!, {id: uuid("change/new"), kind: "variable", path: "SPAWN_LIMIT", variable: {literal: "40"}}),
     changeOf(entries[4]!, {delete: true}),
 ].map((item, index) => {
     if (index !== 1) {

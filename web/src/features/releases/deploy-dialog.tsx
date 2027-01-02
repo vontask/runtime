@@ -207,7 +207,7 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
                         )}
                         {options.map(release => (
                             <option key={release.id} value={release.id}>
-                                r{release.revision} {release.digest.slice(0, 7)}, {formatExact(release.createdAt)}
+                                Revision {release.revision} {release.digest.slice(0, 7)}, {formatExact(release.createdAt)}
                                 {release.id === target.activeReleaseId ? " (active)" : ""}
                             </option>
                         ))}
@@ -278,31 +278,29 @@ function describeRollout({replicas, maxUnavailable}: Schema<"Target">): string {
         return "The instance stops while its files change. If it does not become ready, the previous release returns.";
     }
 
-    return `${replicas} instances update, at most ${maxUnavailable} at a time. `
-        + "An instance that does not become ready returns to its previous release.";
+    return `${replicas} instances update, at most ${maxUnavailable} at a time, and each one stops `
+        + "while its files change. An instance that does not become ready returns to its previous release.";
 }
 
 interface PathProps {
     readonly verb: string;
-    readonly symbol: string;
     readonly paths: readonly string[];
 }
 
 const SHOWN = 6;
 
-function PathList({verb, symbol, paths}: PathProps): ReactElement {
+function PathList({verb, paths}: PathProps): ReactElement {
     return (
         <>
             {paths.slice(0, SHOWN).map(path => (
                 <li key={path} className="flex gap-2">
-                    <span aria-hidden="true" className="w-2.5 text-ink-mute">{symbol}</span>
-                    <span className="sr-only">{verb}</span>
+                    <span className="w-16 shrink-0 text-ink-mute">{verb}</span>
                     <span className="min-w-0 break-all">{path}</span>
                 </li>
             ))}
             {paths.length > SHOWN && (
-                <li className="pl-4.5 font-sans text-note text-ink-mute">
-                    {paths.length - SHOWN} more {verb.toLowerCase()}
+                <li className="pl-18 text-note text-ink-mute">
+                    {paths.length - SHOWN} more
                 </li>
             )}
         </>
@@ -332,14 +330,14 @@ export function ChangeSummary({comparison, first}: SummaryProps): ReactElement |
     return (
         <section aria-label="Changes from the active release">
             <h3 className="font-medium">Compared with the active release</h3>
-            <ul className="mt-1.5 max-h-52 overflow-y-auto rounded-sm bg-sunk px-3 py-2 font-mono text-code">
-                <PathList verb="Added" symbol="+" paths={added} />
-                <PathList verb="Changed" symbol="~" paths={changed} />
-                <PathList verb="Removed" symbol="−" paths={removed} />
-                <PathList verb="Variables changed" symbol="~" paths={variables.map(name => `\${${name}}`)} />
-                {workload && <li className="pl-4.5 font-sans text-base">How it runs changes</li>}
+            <ul className="mt-1.5 max-h-52 overflow-y-auto rounded-sm bg-sunk px-3 py-2">
+                <PathList verb="Added" paths={added} />
+                <PathList verb="Changed" paths={changed} />
+                <PathList verb="Removed" paths={removed} />
+                <PathList verb="Variable" paths={variables.map(name => `\${${name}}`)} />
+                {workload && <li>How it runs changes</li>}
                 {added.length + changed.length + removed.length + variables.length === 0 && !workload && (
-                    <li className="font-sans text-base">Only secret versions differ</li>
+                    <li>Only secret versions differ</li>
                 )}
             </ul>
         </section>

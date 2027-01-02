@@ -161,7 +161,7 @@ function HistoryDialog({policy, names, onClose}: HistoryProps): ReactElement {
                         {versions.map(({version, settings, deleted, author, createdAt}) => (
                             <tr key={version}>
                                 <Cell>
-                                    <span className="font-mono text-code">v{version}</span>
+                                    <span>v{version}</span>
                                     {version === policy.version && (
                                         <span className="ml-2 text-note text-ink-mute">In use</span>
                                     )}
@@ -228,7 +228,7 @@ function RemovalDialog({policy, onClose}: DialogProps): ReactElement {
             >
                 <p>
                     {policy.kind === "loop"
-                        && "The next policy above takes over here. Without one, live changes to these files are not watched."}
+                        && "The next policy above takes over here. Without one, these files are not watched."}
                     {policy.kind === "detection"
                         && "Its rules stop counting here. Built-in detection and other policies still apply."}
                     {policy.kind === "protected"

@@ -44,7 +44,7 @@ export function DecisionDialog({changes, action, onDone, onClose}: DialogProps):
     const [first] = changes;
     const unable: number = changes.filter(change => !listActions(change, can).includes(action)).length;
     const destructive: boolean = action === "restore";
-    const subject: string = changes.length === 1 ? first?.path ?? "" : countNoun(changes.length, "change");
+    const subject: string = changes.length === 1 ? first?.path ?? "" : countNoun(changes.length, "edit");
 
     const mutation = useMutation({
         mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/loop/decisions", {
@@ -56,7 +56,7 @@ export function DecisionDialog({changes, action, onDone, onClose}: DialogProps):
 
             // A single decision that led nowhere else needs no report of its own.
             if (items.length === 1 && only?.accepted === true && only.proposalId === undefined) {
-                announce(only.revision === undefined ? `${label} accepted` : `Published as revision ${only.revision}`);
+                announce(only.revision === undefined ? `${label}: accepted` : `Published as revision ${only.revision}`);
 
                 onClose();
                 onDone?.();
@@ -98,14 +98,14 @@ export function DecisionDialog({changes, action, onDone, onClose}: DialogProps):
                 </dl>
                 {unable > 0 && (
                     <Callout>
-                        {unable === 1 ? "One change does" : `${unable} changes do`} not allow this. The result lists
+                        {unable === 1 ? "One edit does" : `${unable} edits do`} not allow this. The result lists
                         {unable === 1 ? " it" : " them"} as refused, and the others continue.
                     </Callout>
                 )}
                 {changes.length > CHANGE_LIMIT && (
-                    <Callout tone="warning">Choose at most {CHANGE_LIMIT} changes at once.</Callout>
+                    <Callout tone="warning">Choose at most {CHANGE_LIMIT} edits at once.</Callout>
                 )}
-                <Field label="Reason" hint="Appears in the history of the change and in the activity log.">
+                <Field label="Reason" hint="Everyone who can see this edit can read it, here and in Activity.">
                     {links => (
                         <Textarea
                             {...links}
@@ -142,9 +142,9 @@ function OutcomeDialog({changes, action, verdicts, onClose}: OutcomeProps): Reac
             open
             wide={verdicts.length > 1}
             title={refused === 0
-                ? `${countNoun(accepted, "change")} ${ACTIONS[action].done}`
-                : `${countNoun(refused, "change")} refused`}
-            summary={refused > 0 && accepted > 0 && `${countNoun(accepted, "change")} ${ACTIONS[action].done}.`}
+                ? `${countNoun(accepted, "edit")} ${ACTIONS[action].done}`
+                : `${countNoun(refused, "edit")} refused`}
+            summary={refused > 0 && accepted > 0 && `${countNoun(accepted, "edit")} ${ACTIONS[action].done}.`}
             onClose={onClose}
         >
             <Form action="Done" busy={false} error={null} onSubmit={onClose}>

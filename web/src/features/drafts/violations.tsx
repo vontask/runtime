@@ -33,7 +33,7 @@ export function Violations({title, violations, nameFormer, renderAction}: Violat
                         return (
                             <li key={`${code}/${path ?? ""}/${applicationId ?? ""}/${index}`}>
                                 {code === "credentials_detected" && path !== undefined && (
-                                    <code className="mr-2 font-mono text-code break-all">{path}</code>
+                                    <span className="mr-2 font-medium break-all">{path}</span>
                                 )}
                                 {message}
                                 {application !== undefined && (

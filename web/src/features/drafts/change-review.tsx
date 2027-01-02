@@ -193,7 +193,7 @@ function PatchChanges({steps}: {readonly steps: readonly PatchStep[]}): ReactEle
     return (
         <ul aria-label="Settings that change" className="rounded-sm bg-sunk px-3 py-1.5">
             {steps.map(({key, path, before, after}) => (
-                <li key={key} className="flex flex-wrap items-baseline gap-x-2 py-1 font-mono text-code">
+                <li key={key} className="flex flex-wrap items-baseline gap-x-2 py-1">
                     <span className="font-semibold break-all">{path}</span>
                     {before !== undefined && (
                         <span className="break-all text-ink-mute line-through">
@@ -201,7 +201,7 @@ function PatchChanges({steps}: {readonly steps: readonly PatchStep[]}): ReactEle
                         </span>
                     )}
                     {after === undefined
-                        ? <span className="font-sans text-base text-ink-soft">no longer overridden here</span>
+                        ? <span className="text-ink-soft">no longer overridden here</span>
                         : <span className="break-all">{describeOperation(after)}</span>}
                 </li>
             ))}

@@ -61,7 +61,7 @@ test("shows where each value comes from, and overrides one", async ({ada}) => {
 
     await expect(ada.getByText("only this berth")).toBeVisible();
 
-    await ada.goto("/tidewater/changes");
+    await ada.goto("/tidewater/changes?show=published");
 
     const history = ada.getByRole("table", {name: "Published revisions"});
 

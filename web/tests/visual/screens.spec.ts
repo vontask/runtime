@@ -316,7 +316,7 @@ const SCREENS: readonly Screen[] = [
 
             const dialog = page.getByRole("dialog");
 
-            await expect(dialog.getByText("Steps run in order")).toBeVisible();
+            await expect(dialog.getByText("They run in this order.")).toBeVisible();
             await dialog.getByLabel("Name", {exact: true}).fill("Weekly game backup");
         },
     },
@@ -336,7 +336,7 @@ const SCREENS: readonly Screen[] = [
 
             const dialog = page.getByRole("dialog");
 
-            await expect(dialog.getByLabel("Cron")).toHaveValue("0 3 * * *");
+            await expect(dialog.getByLabel("Cron expression")).toHaveValue("0 3 * * *");
             await dialog.getByLabel("Time zone").fill("Europe/Berlin");
         },
     },
@@ -344,8 +344,9 @@ const SCREENS: readonly Screen[] = [
         name: "workflow-next-runs",
         path: NIGHTLY,
         act: async page => {
-            await page.getByRole("button", {name: "Next runs"}).first().click();
-            await expect(page.locator("td ol li").first()).toBeVisible();
+            await page.getByRole("table", {name: "Schedules"}).getByRole("button", {name: /^Actions for/}).first().click();
+            await page.getByRole("menuitem", {name: /next runs/i}).click();
+            await expect(page.getByRole("dialog").getByRole("listitem").first()).toBeVisible();
         },
     },
     {
@@ -353,7 +354,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/workflow-runs/${run.id}`,
         act: async page => {
             await expect(page.getByText("northreach-production-1").first()).toBeVisible();
-            await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+            await page.getByRole("heading", {name: /^Step 1/}).scrollIntoViewIfNeeded();
         },
     },
     {
@@ -361,7 +362,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/workflow-runs/${failedRun.id}`,
         act: async page => {
             await expect(page.getByText("The failure limit of 1 was reached.").first()).toBeVisible();
-            await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+            await page.getByRole("heading", {name: /^Step 1/}).scrollIntoViewIfNeeded();
         },
     },
     {
@@ -630,9 +631,9 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/operations/${data.takenOperation.id}`,
         overrides: {[`operations/${data.takenOperation.id}`]: data.takenOperation},
         act: async page => {
-            await expect(page.getByRole("heading", {name: "Taken volumes"})).toBeVisible();
+            await expect(page.getByRole("heading", {name: "Data from a removed instance"})).toBeVisible();
             await expect(page.getByText("southmere-production-3")).toBeVisible();
-            await expect(page.locator("tbody").getByText("Verified", {exact: true})).toBeVisible();
+            await expect(page.locator("tbody").getByText("Confirmed", {exact: true})).toBeVisible();
         },
     },
     {
@@ -744,7 +745,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/operations/${reinstalled.id}`,
         overrides: {[`operations/${reinstalled.id}`]: SEVERED},
         act: async page => {
-            const evidence = page.getByText("The agent finished the work after losing contact.");
+            const evidence = page.getByText("The machine finished the work after losing contact.");
 
             await expect(evidence).toBeVisible();
             await evidence.scrollIntoViewIfNeeded();
@@ -1766,7 +1767,7 @@ const SCREENS: readonly Screen[] = [
                 pendingAssets: [{id: uuid("asset/claims"), name: "claims.jar", version: 3, verification: "declared"}],
             },
         },
-        act: page => expect(page.getByText("Waiting for verification")).toBeVisible(),
+        act: page => expect(page.getByText("Finishing an upload")).toBeVisible(),
     },
     {
         name: "asset-upload",
@@ -2195,7 +2196,7 @@ const SCREENS: readonly Screen[] = [
                 ready: false,
                 authors: data.readiness.authors,
                 requirements: data.readiness.requirements,
-                blockers: [{code: "conflict", message: "config/server.yaml was changed in r49."}],
+                blockers: [{code: "conflict", message: "config/server.yaml was changed in revision 49."}],
             },
         }),
     },
@@ -2227,7 +2228,7 @@ const SCREENS: readonly Screen[] = [
         name: "proposal-override",
         path: REVIEW,
         overrides: review({}),
-        act: page => openAction(page, "Proposal actions", "Emergency override"),
+        act: page => openAction(page, "Change request actions", "Emergency override"),
     },
     {name: "deployment-awaiting", path: `${base}/${HELD}`, overrides: hold(0)},
     {name: "deployment-approved", path: `${base}/${HELD}`, overrides: hold(1)},
@@ -2320,7 +2321,7 @@ const SCREENS: readonly Screen[] = [
         name: "activity-record",
         path: `${base}/activity`,
         act: async page => {
-            await page.getByRole("button", {name: /Published/}).click();
+            await page.getByRole("button", {name: /^Published/}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },

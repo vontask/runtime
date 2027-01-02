@@ -154,7 +154,7 @@ function KeyTable({operations, own}: TableProps): ReactElement {
 export function KeyName({name}: {readonly name: string}): ReactElement {
     return name === ""
         ? <span className="font-medium">The whole file</span>
-        : <span className="font-mono text-code font-semibold break-all">{name}</span>;
+        : <span className="font-semibold break-all">{name}</span>;
 }
 
 interface MarkProps {

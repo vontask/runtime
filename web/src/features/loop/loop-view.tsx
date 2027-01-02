@@ -20,9 +20,9 @@ interface PanelText {
 }
 
 const PANELS: readonly PanelText[] = [
-    {value: "changes", label: "Changes"},
-    {value: "state", label: "State"},
-    {value: "files", label: "Unmanaged files"},
+    {value: "changes", label: "Edits"},
+    {value: "state", label: "Applications"},
+    {value: "files", label: "Other files"},
     {value: "searches", label: "Searches"},
 ];
 
@@ -37,19 +37,19 @@ interface ViewProps {
     readonly subject: Subject;
 }
 
-/** What the Loop area shows for the whole workspace, for one group, application, or instance. */
+/** What the live changes page shows for the whole workspace, for one group, application, or instance. */
 export function LoopView({place, subject}: ViewProps): ReactElement {
     const [{show}, updateAddress] = useAddress();
 
-    // The state of Loop belongs to an application in an environment, which an instance only shares.
+    // Detection belongs to an application in an environment, which an instance only shares.
     const panels: readonly PanelText[] = PANELS.filter(({value}) => value !== "state" || subject !== "instance");
     const panel: Panel = panels.find(({value}) => value === show)?.value ?? "changes";
 
     return (
         <>
-            <div className="mb-5">
+            <div className="mb-3">
                 <Choice
-                    label="Loop"
+                    label="Live changes"
                     value={panel}
                     options={panels}
                     onChange={value => updateAddress({

@@ -42,7 +42,7 @@ export function OutcomeList({files, outcomes}: ListProps): ReactElement {
 
                 return (
                     <li key={fileId} className="border-b border-rule py-2">
-                        <span className="font-mono text-code font-semibold break-all">{lookup.get(fileId)?.path}</span>
+                        <span className="font-semibold break-all">{lookup.get(fileId)?.path}</span>
                         <span className="block text-note text-ink-mute">{lookup.get(fileId)?.instanceName}</span>
                         {uploading && (
                             <>
@@ -62,7 +62,7 @@ export function OutcomeList({files, outcomes}: ListProps): ReactElement {
                                     <ul className="mt-1 text-note text-ink-soft">
                                         {findings.map((finding, index) => (
                                             <li key={index}>
-                                                <span className="font-mono break-all">{describePlace(finding)}</span>
+                                                <span className="break-all">{describePlace(finding)}</span>
                                                 {". "}{explainEvidence(finding.kind)}
                                             </li>
                                         ))}

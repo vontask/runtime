@@ -30,7 +30,7 @@ export function PolicyPlace({policy}: {readonly policy: Held}): ReactElement {
                 )}
             {environmentId !== undefined && <span>, {environment?.name ?? "one environment"} only</span>}
             {instanceId !== undefined && <span>, one instance</span>}
-            {path !== undefined && <span>, <code className="font-mono text-code">{path}</code></span>}
+            {path !== undefined && <span>, {path}</span>}
         </span>
     );
 }

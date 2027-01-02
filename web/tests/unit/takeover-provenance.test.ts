@@ -27,11 +27,11 @@ describe("takeover provenance", () => {
             verification: "verified",
         };
 
-        expect(verificationLabel(taken.verification)).toBe("Verified");
+        expect(verificationLabel(taken.verification)).toBe("Confirmed");
         expect(describeSource(source)).toBe("southmere-production-3, placement 2, docker");
 
         expect(describeTakenVolume(taken)).toBe(
-            "world from world-old: southmere-production-3, placement 2, docker; verified",
+            "world from world-old: southmere-production-3, placement 2, docker; confirmed",
         );
     });
 
@@ -44,9 +44,9 @@ describe("takeover provenance", () => {
         };
 
         expect(describeSource(undefined)).toBe("Source unavailable");
-        expect(verificationLabel(taken.verification)).toBe("Unavailable");
-        expect(describeTakenVolume(taken)).toBe("world from world: Source unavailable; unavailable");
-        expect(verificationLabel("pending")).toBe("Pending");
-        expect(verificationLabel("unverified")).toBe("Unverified");
+        expect(verificationLabel(taken.verification)).toBe("Cannot be confirmed");
+        expect(describeTakenVolume(taken)).toBe("world from world: Source unavailable; cannot be confirmed");
+        expect(verificationLabel("pending")).toBe("Waiting for confirmation");
+        expect(verificationLabel("unverified")).toBe("Not confirmed");
     });
 });
