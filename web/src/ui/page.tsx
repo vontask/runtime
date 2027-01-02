@@ -79,7 +79,7 @@ export function Page(props: PageProps): ReactElement {
     const shown: string = brief ? "max-md:hidden" : "";
 
     return (
-        <div className={`px-4 sm:px-6 ${inset} ${fill ? "flex h-full min-h-120 flex-col pb-4" : "pb-16"}`}>
+        <div className={`px-4 sm:px-6 ${inset} ${fill ? "flex h-full min-h-120 flex-col pb-4 max-md:min-h-148" : "pb-16"}`}>
             <title>{`${title} · ${applicationName}`}</title>
             {(crumbs !== undefined || trail !== undefined) && <Crumbs title={title} crumbs={crumbs ?? []} />}
             <header>

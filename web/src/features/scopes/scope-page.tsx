@@ -205,7 +205,7 @@ export function ScopePage(): ReactElement {
         .filter(item => application && can("deployment.create", {scopeId, environmentId: item.id}));
 
     return (
-        <div className={view === "configuration" ? "flex h-full min-h-120 flex-col" : "pb-24"}>
+        <div className={view === "configuration" ? "flex h-full min-h-120 flex-col max-md:min-h-148" : "pb-24"}>
             <title>{`${title} · ${applicationName}`}</title>
             <header className="px-4 pt-4 sm:px-6">
                 <Crumbs title={title} crumbs={listCrumbs(node, slug, name)} />

@@ -254,7 +254,7 @@ test("asks for approval only once policies exist", async ({ada}) => {
 
     await ada.getByRole("button", {name: "Add policy"}).click();
     await ada.getByRole("menuitem", {name: /^Approval/}).click();
-    await dialog.getByText("Deploying", {exact: true}).click();
+    await dialog.getByLabel("Policy type").selectOption("Deploying");
     await dialog.getByLabel("Environment").selectOption("Harbour trial");
 
     await capture(ada, "add-policy");

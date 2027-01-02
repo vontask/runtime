@@ -59,7 +59,7 @@ test("proposes a grant and a policy deletion once administration needs approval"
     await ada.goto("/tidewater/settings/policies");
     await ada.getByRole("button", {name: "Add policy"}).click();
     await ada.getByRole("menuitem", {name: /^Approval/}).click();
-    await dialog.getByText("Administration", {exact: true}).click();
+    await dialog.getByLabel("Policy type").selectOption("Administration");
     await dialog.getByRole("button", {name: "Add policy"}).click();
 
     await expect(policies.getByRole("row", {name: /Administration/})).toContainText("1 approval");

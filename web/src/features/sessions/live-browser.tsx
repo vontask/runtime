@@ -198,6 +198,7 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
 
     function look({name, path, kind, value}: FileNode<Entry>, unfolded: boolean): NodeLook {
         const foreign: boolean = volume === undefined && value?.managed === false;
+
         const edited: boolean = volume === undefined
             && kind === "folder"
             && containsPath(path, instance.observed.drifted);

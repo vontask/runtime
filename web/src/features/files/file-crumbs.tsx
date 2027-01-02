@@ -50,7 +50,16 @@ export function FileCrumbs({steps, name, place, folder = false}: CrumbProps): Re
         keep.write(TRAIL, "place", place);
 
         // A tree keeps the focus while somebody moves through it with the keyboard.
-        if (typeof previous !== "string" || previous === place || active?.closest("[role=tree]")) {
+        if (typeof previous !== "string" || active?.closest("[role=tree]")) {
+            return;
+        }
+
+        // The name is drawn again once the file has loaded, and the focus was on the one that this replaced.
+        if (previous === place) {
+            if (active === null || active === document.body) {
+                focusPlace();
+            }
+
             return;
         }
 
