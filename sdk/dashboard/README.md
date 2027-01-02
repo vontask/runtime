@@ -95,6 +95,10 @@ height.
 The dashboard sends the design tokens listed in `THEME_TOKEN_NAMES` in `src/protocol.ts`. `applyDefaultStyles()` adds
 `runtime-extension.css`, which styles plain HTML elements with those tokens in both themes. It is optional.
 
+A dashboard may be older or newer than the SDK a plugin was built with. Use a fallback for every token, such as
+`var(--field, var(--raised))`, because an older dashboard does not send the tokens that were added later. The SDK leaves
+out tokens it does not know.
+
 ## Protocol source and verification
 
 `src/protocol.ts` is the single source of the protocol types, validation, limits, token list and navigation

@@ -17,8 +17,11 @@ export const MAX_NAVIGATION_LENGTH = 2_048;
 export const MAX_REQUEST_ID_LENGTH = 200;
 export const MAX_TOKEN_VALUE_LENGTH = 2_048;
 export const MAX_ERROR_MESSAGE_LENGTH = 2_000;
-/** The stable design tokens a dashboard sends to an extension. Values are read from the dashboard's root element. */
-export const THEME_TOKEN_NAMES = [
+/**
+ * The design tokens that every version of the SDK knows. The list never grows, because the first versions discard a
+ * theme that holds any other name. New tokens belong in `LATER_TOKEN_NAMES`.
+ */
+export const FIRST_TOKEN_NAMES = [
     "azure",
     "mark",
     "action",
@@ -28,11 +31,9 @@ export const THEME_TOKEN_NAMES = [
     "sheet",
     "raised",
     "sunk",
-    "field",
     "hover",
     "rule",
     "edge",
-    "line",
     "ink",
     "ink-soft",
     "ink-mute",
@@ -46,7 +47,6 @@ export const THEME_TOKEN_NAMES = [
     "fail-fill",
     "fail-wash",
     "gain",
-    "gain-fill",
     "gain-wash",
     "shade",
     "veil",
@@ -61,6 +61,10 @@ export const THEME_TOKEN_NAMES = [
     "ansi-magenta",
     "ansi-cyan",
 ];
+/** The design tokens added since. They travel in a message of their own, which earlier versions of the SDK ignore. */
+export const LATER_TOKEN_NAMES = ["field", "line", "gain-fill"];
+/** The stable design tokens a dashboard sends to an extension. Values are read from the dashboard's root element. */
+export const THEME_TOKEN_NAMES = [...FIRST_TOKEN_NAMES, ...LATER_TOKEN_NAMES];
 const TOKEN_SET = new Set(THEME_TOKEN_NAMES);
 export const SCOPE_KINDS = ["workspace", "group", "application", "instance"];
 const SCOPE_KIND_SET = new Set(SCOPE_KINDS);
@@ -262,19 +266,16 @@ function validError(value) {
     }
     return validErrorFields(record);
 }
+/** Keeps the tokens this version knows and leaves out all others, which a newer dashboard may send. */
 function validThemeTokens(value) {
     const record = asRecord(value);
     if (record === undefined) {
         return undefined;
     }
     const tokens = {};
-    const entries = Object.entries(record);
-    if (entries.length > THEME_TOKEN_NAMES.length) {
-        return undefined;
-    }
-    for (const [name, token] of entries) {
+    for (const [name, token] of Object.entries(record)) {
         if (!TOKEN_SET.has(name)) {
-            return undefined;
+            continue;
         }
         if (typeof token !== "string" || token.length > MAX_TOKEN_VALUE_LENGTH || hasControlCharacters(token)) {
             return undefined;
@@ -283,6 +284,9 @@ function validThemeTokens(value) {
     }
     return tokens;
 }
+function validRevision(value) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
 function validThemePayload(record) {
     const mode = record["mode"];
     if (mode !== "light" && mode !== "dark") {
@@ -290,7 +294,7 @@ function validThemePayload(record) {
     }
     const tokens = validThemeTokens(record["tokens"]);
     const revision = record["revision"];
-    if (tokens === undefined || typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) {
+    if (tokens === undefined || !validRevision(revision)) {
         return undefined;
     }
     return { mode, tokens, revision };
@@ -394,6 +398,17 @@ function parseHostMessageUnchecked(data) {
                 locale: record["locale"],
             };
             return message;
+        }
+        case "theme.tokens": {
+            if (!hasOnlyKeys(record, ["v", "id", "type", "tokens", "revision"])) {
+                return undefined;
+            }
+            const tokens = validThemeTokens(record["tokens"]);
+            const revision = record["revision"];
+            if (tokens === undefined || !validRevision(revision)) {
+                return undefined;
+            }
+            return { ...base, type, tokens, revision };
         }
         case "theme":
         case "theme.changed": {
@@ -683,6 +698,7 @@ export function connect(options = {}) {
         let port;
         let context;
         let themeState;
+        let laterTokens;
         let closed = false;
         let timer;
         let frameRequest;
@@ -834,11 +850,16 @@ export function connect(options = {}) {
                     }
                     break;
                 }
+                case "theme.tokens": {
+                    laterTokens = message;
+                    break;
+                }
                 case "theme":
                 case "theme.changed": {
                     const next = readTheme(message);
                     if (next !== undefined) {
-                        handleTheme(next);
+                        const added = laterTokens?.revision === next.revision ? laterTokens.tokens : {};
+                        handleTheme({ ...next, tokens: { ...next.tokens, ...added } });
                     }
                     break;
                 }

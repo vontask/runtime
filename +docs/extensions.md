@@ -335,14 +335,14 @@ API, embedded objects did not load, and when the attachment was omitted the scri
 Every bridge message is `{"v": 1, "id": "<uuid>", "type": "<name>", ...}`. Host to frame messages are `connect`;
 `context` with `workspaceId`, `scope` (`kind`, `id`, `name`), optional `instance` (`id`, `name`), `activationId`,
 `packageId`, `version`, `permissions` and `locale`; `theme` with `mode`, `tokens` and `revision`, also sent as
-`theme.changed` when the theme or mode changes; `response` with `requestId`, `ok` and `result` or `error` (`code`,
-`message`); and `error` with `code`, `message` and optional `retryable`. Frame to host messages are `ready`; `resize`
-with `height` from 120 to 4,000 pixels; `navigate` with a path beginning `/` that stays inside the dashboard; `toast`
-with `level` (`info`, `success`, `warning`, `error`) and bounded `message`; and `request` with `requestId`, either
-`operationId` with `parameters` and `body` or backend `method` and `params`, and an optional `idempotencyKey`. For a
-backend call, `method` names the HTTP method and path, such as `POST /notes`, and `params` is passed whole as the JSON
-body, or URL-encoded as the query for GET and DELETE; backend parameters are never interpreted as controls. Explicit
-`parameters` and `body` remain for public API operations.
+`theme.changed` when the theme or mode changes; `theme.tokens` with `tokens` and `revision`; `response` with
+`requestId`, `ok` and `result` or `error` (`code`, `message`); and `error` with `code`, `message` and optional
+`retryable`. Frame to host messages are `ready`; `resize` with `height` from 120 to 4,000 pixels; `navigate` with a path
+beginning `/` that stays inside the dashboard; `toast` with `level` (`info`, `success`, `warning`, `error`) and bounded
+`message`; and `request` with `requestId`, either `operationId` with `parameters` and `body` or backend `method` and
+`params`, and an optional `idempotencyKey`. For a backend call, `method` names the HTTP method and path, such as `POST
+/notes`, and `params` is passed whole as the JSON body, or URL-encoded as the query for GET and DELETE; backend
+parameters are never interpreted as controls. Explicit `parameters` and `body` remain for public API operations.
 Navigation is normalised through repeated percent-decoding and URL resolution, and refused when it is protocol-relative,
 contains a backslash or control character, resolves to `/api` or `/extensions` in any letter case or after any
 encoded traversal, or exceeds 2,048 characters. The dashboard prefixes every toast with `Plugin <packageId>: ` so it
@@ -356,6 +356,14 @@ loses its port.
 
 `web/src/features/extensions/frame` holds the frame component, the bridge and the theme-token reader. The stable design
 tokens sent to a frame are defined once in `sdk/dashboard/src/protocol.ts` and derived from `web/src/styles/index.css`.
+
+Packages keep the SDK they were built with, and its first versions discard a whole theme that holds a token they do not
+know. Therefore `theme` and `theme.changed` carry only the tokens in `FIRST_TOKEN_NAMES`, a list that must never grow. A
+new token belongs in `LATER_TOKEN_NAMES`. The dashboard sends those in `theme.tokens`, immediately before the theme with
+the same `revision`. Earlier versions ignore that message, and the current one joins both before it calls a listener. The
+SDK leaves out unknown tokens in either message. `sdk/dashboard/tests/fixtures/earlier-sdk.js` is an unchanged build of an
+earlier version, and the unit tests of the bridge connect it to the dashboard. Never rebuild that file.
+
 `sdk/dashboard` is the experimental, private TypeScript SDK, version `0.0.0` and dependent on nothing at runtime. It
 builds to one ES module, which Chromium loads and runs from an opaque origin under the package headers above because
 `Access-Control-Allow-Origin: *` permits the module fetch; no classic script build is needed. Its optional stylesheet

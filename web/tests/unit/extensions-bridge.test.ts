@@ -1,8 +1,15 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 
 import {FrameBridge} from "@/features/extensions/frame/frame-bridge";
-import {frameProof, PROTOCOL_VERSION} from "../../../sdk/dashboard/src/protocol";
+import {
+    FIRST_TOKEN_NAMES,
+    frameProof,
+    LATER_TOKEN_NAMES,
+    parseHostMessage,
+    PROTOCOL_VERSION,
+} from "../../../sdk/dashboard/src/protocol";
 import type {ExtensionContext} from "../../../sdk/dashboard/src/protocol";
+import {connect as connectEarlier} from "../../../sdk/dashboard/tests/fixtures/earlier-sdk.js";
 
 const context: ExtensionContext = {
     workspaceId: "workspace-1",
@@ -100,6 +107,7 @@ function connectedPorts(frame: FakeIframe): readonly MessagePort[] {
 }
 
 afterEach(() => {
+    vi.unstubAllGlobals();
     document.documentElement.removeAttribute("data-theme");
     document.documentElement.removeAttribute("style");
 });
@@ -266,6 +274,65 @@ describe("the frame bridge handshake", () => {
         expect(onToast).toHaveBeenCalledWith("warning", "Plugin acme/server-status: Check this.");
         expect(onNavigate).toHaveBeenCalledTimes(1);
 
+        bridge.close();
+    });
+
+    it("gives a plugin with an earlier SDK its theme, and sends the later tokens apart", async () => {
+        vi.stubGlobal("getComputedStyle", () => ({getPropertyValue: (name: string) => `value of ${name}`}));
+
+        const frame: FakeIframe = makeIframe();
+        const onFailure = vi.fn();
+
+        const bridge: FrameBridge = new FrameBridge(frame.element, {
+            context,
+            request: () => Promise.resolve({ok: true, result: {}}),
+            onReady: vi.fn(),
+            onResize: vi.fn(),
+            onNavigate: vi.fn(),
+            onToast: vi.fn(),
+            onFailure,
+        });
+
+        bridge.start("https://runtime.example/extensions/abc/index.html");
+
+        const connecting = connectEarlier({autoResize: false});
+
+        connect(frame);
+
+        const port: MessagePort = connectedPorts(frame)[0]!;
+        const received: unknown[] = [];
+
+        port.addEventListener("message", event => received.push(event.data));
+
+        const handover: Event = new Event("message");
+
+        Object.defineProperty(handover, "data", {value: message("connect")});
+        Object.defineProperty(handover, "source", {value: window.parent});
+        Object.defineProperty(handover, "ports", {value: [port]});
+        window.dispatchEvent(handover);
+
+        const client = await connecting;
+
+        expect(Object.keys(client.theme.tokens).toSorted()).toEqual([...FIRST_TOKEN_NAMES].toSorted());
+        expect(client.theme.tokens["ground"]).toBe("value of --ground");
+
+        const changed = vi.fn();
+
+        client.onTheme(changed);
+        document.documentElement.dataset["theme"] = "dark";
+
+        await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+        expect(client.theme.mode).toBe("dark");
+
+        const types = received.map(data => parseHostMessage(data)?.type);
+        const later = received.map(data => parseHostMessage(data)).find(item => item?.type === "theme.tokens");
+
+        expect(types).toEqual(["context", "theme.tokens", "theme", "theme.tokens", "theme.changed"]);
+        expect(later).toMatchObject({revision: 1});
+        expect(Object.keys((later as {readonly tokens: object}).tokens)).toEqual([...LATER_TOKEN_NAMES]);
+        expect(onFailure).not.toHaveBeenCalled();
+
+        client.close();
         bridge.close();
     });
 
