@@ -50,7 +50,7 @@ export function ExtensionsPanel(): ReactElement {
 
     return (
         <div>
-            <h2 className="text-lead font-semibold">Plugins and themes</h2>
+            <h2 className="text-lead font-semibold">Extension packages</h2>
             <p className="mb-3 max-w-2xl text-ink-mute">{EXPERIMENTAL_TEXT}</p>
             <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Choice label="Show" value={current} options={VIEWS} onChange={open} />

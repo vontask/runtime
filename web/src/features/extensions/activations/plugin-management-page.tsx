@@ -8,16 +8,17 @@ import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Select} from "@/ui/field";
-import {Callout, Empty, Failure, Pending} from "@/ui/notice";
+import {ContextMenu, Item, Menu} from "@/ui/menu";
+import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {availablePluginsQuery, activationsQuery, useActivationRefresh} from "./activation-queries";
 import {
     PLUGINS_EXPERIMENTAL_TEXT,
     dashboardSummary,
-    hasBackend,
     requestSummary,
     stateDetail,
     stateLabel,
@@ -26,71 +27,66 @@ import {
 
 function scopeLabel(workspaceName: string, scope: Schema<"Scope"> | undefined): string {
     if (scope === undefined) {
-        return "Unknown scope";
+        return "Unknown place";
     }
 
     return scope.kind === "root" ? `${workspaceName} (whole workspace)` : `${scope.name} (${scope.kind})`;
 }
 
-function ExperimentalTag(): ReactElement {
-    return (
-        <span className="rounded-xs bg-sunk px-1.5 py-0.5 text-tiny font-medium text-ink-mute inset-ring inset-ring-rule">
-            Experimental
-        </span>
-    );
-}
-
-interface ActivationRowProps {
-    readonly activation: Schema<"ExtensionActivation">;
-}
-
-function ActivationRow({activation}: ActivationRowProps): ReactElement {
+function ActivationRow({activation}: {readonly activation: Schema<"ExtensionActivation">}): ReactElement {
     const {slug, name, findScope} = useWorkspace();
+    const navigate = useNavigate();
     const scope = findScope(activation.scopeId)?.scope;
     const {manifest} = activation;
+    const link = {
+        to: "/$workspace/extensions/$activationId",
+        params: {workspace: slug, activationId: activation.id},
+    } as const;
+
+    const items: ReactElement = (
+        <>
+            <Item onSelect={() => void navigate(link)}>Manage</Item>
+            <Item icon="copy" onSelect={() => void navigator.clipboard.writeText(activation.packageId)}>
+                Copy package ID
+            </Item>
+        </>
+    );
 
     return (
-        <li className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-rule py-4">
-            <div className="min-w-0 flex-1 basis-72">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <ContextMenu items={items}>
+            <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-rule py-2">
+                <div className="min-w-0 flex-1 basis-72">
                     <Link
-                        to="/$workspace/extensions/$activationId"
-                        params={{workspace: slug, activationId: activation.id}}
-                        className="font-semibold decoration-edge underline-offset-3 hover:underline"
+                        {...link}
+                        data-resource
+                        className="font-medium decoration-edge underline-offset-3 hover:underline"
                     >
                         {manifest.name}
                     </Link>
-                    <span className="font-mono text-note text-ink-mute">{activation.packageId}</span>
-                    <span className="text-note text-ink-mute">v{activation.version}</span>
-                    <ExperimentalTag />
-                </div>
-                <p className="mt-0.5 text-note text-ink-soft">{manifest.description}</p>
-                <p className="mt-1 text-note text-ink-mute">
-                    {manifest.publisher.name} · {scopeLabel(name, scope)}
-                </p>
-                {activation.state !== "active" && (
-                    <p className={`mt-1.5 text-note ${activation.state === "degraded" ? "text-warn" : "text-ink-soft"}`}>
-                        {stateDetail(activation)}
+                    <span className="ml-2 text-note text-ink-mute">
+                        {activation.version} · {scopeLabel(name, scope)}
+                    </span>
+                    <p className={`text-note ${activation.state === "degraded" ? "text-warn" : "text-ink-mute"}`}>
+                        {activation.state === "active" ? manifest.description : stateDetail(activation)}
                     </p>
-                )}
-            </div>
-            <div className="flex shrink-0 items-center gap-3 pt-0.5">
-                <Status tone={stateTone(activation.state)}>{stateLabel(activation.state)}</Status>
-                <Link
-                    to="/$workspace/extensions/$activationId"
-                    params={{workspace: slug, activationId: activation.id}}
-                    className="text-note font-medium text-here underline decoration-here/45 underline-offset-2 hover:decoration-here"
-                >
-                    Manage
-                </Link>
-            </div>
-        </li>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                    <Status tone={stateTone(activation.state)}>{stateLabel(activation.state)}</Status>
+                    <Menu
+                        trigger={<Button small tone="quiet" icon="more" aria-label={`Actions for ${manifest.name}`} />}
+                    >
+                        {items}
+                    </Menu>
+                </div>
+            </li>
+        </ContextMenu>
     );
 }
 
 function ActivationList(): ReactElement {
     const {id, holds} = useWorkspace();
     const activations = useQuery({...activationsQuery(id), enabled: holds("config.read")});
+    const [search, setSearch] = useState("");
 
     if (activations.error !== null && activations.data === undefined) {
         return (
@@ -109,16 +105,31 @@ function ActivationList(): ReactElement {
     if (activations.data.length === 0) {
         return (
             <Empty title="No plugins are activated in this workspace yet">
-                A workspace manager can activate an installed plugin below. Until one is active, every page looks and
-                behaves as it did before.
+                A workspace manager can activate an installed plugin.
             </Empty>
         );
     }
 
+    const needle: string = search.trim().toLowerCase();
+
+    const shown = activations.data.filter(activation =>
+        `${activation.manifest.name} ${activation.packageId}`.toLowerCase().includes(needle));
+
     return (
-        <ul className="border-t border-edge">
-            {activations.data.map(activation => <ActivationRow key={activation.id} activation={activation} />)}
-        </ul>
+        <>
+            {activations.data.length > 5 && (
+                <Toolbar label="Activated plugins">
+                    <SearchField label="Search activated plugins" value={search} onChange={setSearch} />
+                </Toolbar>
+            )}
+            {shown.length === 0
+                ? <Empty title="No plugin matches" action={<Button onClick={() => setSearch("")}>Clear search</Button>} />
+                : (
+                    <ul className="border-t border-rule">
+                        {shown.map(activation => <ActivationRow key={activation.id} activation={activation} />)}
+                    </ul>
+                )}
+        </>
     );
 }
 
@@ -181,9 +192,9 @@ function ActivateDialog({plugin, onClose}: ActivateDialogProps): ReactElement {
                     {plugin.name} {plugin.version} asks for: {requestSummary(plugin.manifest)}.
                 </p>
                 <Field
-                    label="Scope"
-                    hint="The plugin applies at this scope and everything beneath it in the workspace."
-                    error={scopeId === "" ? "You cannot manage any scope in this workspace." : undefined}
+                    label="Applies to"
+                    hint="Includes everything inside the group or application you choose."
+                    error={scopeId === "" ? "You cannot manage any group or application here." : undefined}
                 >
                     {links => (
                         <Select
@@ -246,35 +257,25 @@ function AvailableList(): ReactElement | null {
 
     return (
         <>
-            <ul className="border-t border-edge">
+            <ul className="border-t border-rule">
                 {available.data.items.map(plugin => (
-                    <li key={plugin.packageId} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-rule py-4">
+                    <li
+                        key={plugin.packageId}
+                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule py-2"
+                    >
                         <div className="min-w-0 flex-1 basis-72">
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <span className="font-semibold">{plugin.name}</span>
-                                <span className="font-mono text-note text-ink-mute">{plugin.packageId}</span>
-                                <span className="text-note text-ink-mute">v{plugin.version}</span>
-                                <ExperimentalTag />
-                                {!plugin.compatible && (
-                                    <Status tone="warning">Incompatible with this server</Status>
-                                )}
-                            </div>
-                            <p className="mt-0.5 max-w-2xl text-note text-ink-soft">{plugin.description}</p>
-                            <p className="mt-1 text-note text-ink-mute">
-                                {hasBackend(plugin.manifest) ? "WebAssembly backend" : "No backend"}
-                                {" · "}
-                                {dashboardSummary(plugin.manifest)}
-                                {" · "}
+                            <span className="font-medium">{plugin.name}</span>
+                            <span className="ml-2 text-note text-ink-mute">{plugin.version}</span>
+                            {!plugin.compatible && (
+                                <span className="ml-3"><Status tone="warning">Incompatible with this server</Status></span>
+                            )}
+                            <p className="text-note text-ink-soft">{plugin.description}</p>
+                            <p className="text-note text-ink-mute">
+                                {`${plugin.manifest.publisher.name} · ${dashboardSummary(plugin.manifest)} · `}
                                 {requestSummary(plugin.manifest)}
                             </p>
                         </div>
-                        <Button
-                            tone="primary"
-                            disabled={!plugin.compatible}
-                            onClick={() => setChoosing(plugin)}
-                        >
-                            Activate
-                        </Button>
+                        <Button disabled={!plugin.compatible} onClick={() => setChoosing(plugin)}>Activate</Button>
                     </li>
                 ))}
             </ul>
@@ -285,38 +286,19 @@ function AvailableList(): ReactElement | null {
 
 /** Lists plugins activated in the workspace and the installed plugins a workspace manager may activate. */
 export function PluginManagementPage(): ReactElement {
-    const {name, holds, tree, can} = useWorkspace();
+    const {holds, tree, can} = useWorkspace();
     const rootId: string | undefined = tree.root?.scope.id;
     const canActivate: boolean = rootId !== undefined && can("scope.manage", {scopeId: rootId});
 
-    const summary: string = `Extend ${name} with dashboard parts and background work. `
-        + "Each plugin acts with only the permissions you approve.";
-
     return (
-        <Page title="Plugins" summary={summary}>
-            <div className="mb-7 max-w-3xl">
-                <Callout>
-                    <p>
-                        <strong className="font-semibold text-ink">Experimental.</strong>
-                        {" "}
-                        {PLUGINS_EXPERIMENTAL_TEXT.replace("Plugins are experimental. ", "")}
-                    </p>
-                </Callout>
-            </div>
+        <Page title="Plugins" summary={PLUGINS_EXPERIMENTAL_TEXT}>
             {holds("config.read") && (
-                <Section
-                    title="Activated plugins"
-                    note="Every plugin activated in this workspace, at the workspace root or a scope beneath it."
-                >
+                <Section title="Activated plugins">
                     <ActivationList />
                 </Section>
             )}
             {canActivate && (
-                <Section
-                    title="Available plugins"
-                    note={"Installed on this server and ready to activate. "
-                        + "Activating adds the plugin at the scope you choose."}
-                >
+                <Section title="Available plugins">
                     <AvailableList />
                 </Section>
             )}

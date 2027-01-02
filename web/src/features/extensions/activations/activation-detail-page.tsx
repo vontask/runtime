@@ -106,7 +106,7 @@ function VersionSection({activation, canManage}: VersionSectionProps): ReactElem
 
     const refresh = useActivationRefresh(id);
     const announce = useToast();
-    const [problem, setProblem] = useState<string | undefined>();
+    const [confirming, setConfirming] = useState<"update" | "rollback">();
 
     const update = useMutation({
         mutationFn: (version: string) => unwrap(api.POST(
@@ -117,7 +117,7 @@ function VersionSection({activation, canManage}: VersionSectionProps): ReactElem
             },
         )),
         onSuccess: async updated => {
-            setProblem(undefined);
+            setConfirming(undefined);
             await refresh();
 
             announce(updated.state === "update_pending"
@@ -135,7 +135,7 @@ function VersionSection({activation, canManage}: VersionSectionProps): ReactElem
             },
         )),
         onSuccess: async updated => {
-            setProblem(undefined);
+            setConfirming(undefined);
             await refresh();
             announce(`Rolled back ${updated.manifest.name} to ${updated.version}`);
         },
@@ -182,7 +182,7 @@ function VersionSection({activation, canManage}: VersionSectionProps): ReactElem
                         <Button
                             tone="primary"
                             busy={update.isPending}
-                            onClick={() => update.mutate(latest.version)}
+                            onClick={() => setConfirming("update")}
                         >
                             Update to {latest.version}
                         </Button>
@@ -190,16 +190,38 @@ function VersionSection({activation, canManage}: VersionSectionProps): ReactElem
                     {canRollback && activation.previousVersion !== undefined && (
                         <Button
                             busy={rollback.isPending}
-                            onClick={() => {
-                                rollback.mutate(activation.previousVersion ?? "");
-                            }}
+                            onClick={() => setConfirming("rollback")}
                         >
                             Roll back to {activation.previousVersion}
                         </Button>
                     )}
                 </div>
             )}
-            <Refusal error={problem ?? update.error ?? rollback.error} />
+            {confirming !== undefined && (
+                <Dialog
+                    open
+                    title={confirming === "update"
+                        ? `Update ${activation.manifest.name} to ${latest?.version ?? ""}?`
+                        : `Roll back ${activation.manifest.name} to ${activation.previousVersion ?? ""}?`}
+                    onClose={() => setConfirming(undefined)}
+                >
+                    <Form
+                        action={confirming === "update" ? "Update plugin" : "Roll back"}
+                        busy={update.isPending || rollback.isPending}
+                        error={confirming === "update" ? update.error : rollback.error}
+                        onSubmit={() => confirming === "update"
+                            ? update.mutate(latest?.version ?? "")
+                            : rollback.mutate(activation.previousVersion ?? "")}
+                        onCancel={() => setConfirming(undefined)}
+                    >
+                        <p>
+                            {confirming === "update"
+                                ? "The running version is kept for a rollback. New requests wait for your approval."
+                                : "The plugin runs the earlier version again."}
+                        </p>
+                    </Form>
+                </Dialog>
+            )}
         </div>
     );
 }
@@ -209,6 +231,7 @@ function ActivationDetail({activation}: {readonly activation: Schema<"ExtensionA
     const refresh = useActivationRefresh(id);
     const announce = useToast();
     const [removing, setRemoving] = useState(false);
+    const [stopping, setStopping] = useState(false);
     const scope = findScope(activation.scopeId)?.scope;
     const canManage: boolean = can("scope.manage", {scopeId: activation.scopeId});
     const {manifest} = activation;
@@ -222,6 +245,7 @@ function ActivationDetail({activation}: {readonly activation: Schema<"ExtensionA
             },
         )),
         onSuccess: async updated => {
+            setStopping(false);
             await refresh();
 
             if (updated.state === "pending_approval") {
@@ -267,26 +291,16 @@ function ActivationDetail({activation}: {readonly activation: Schema<"ExtensionA
     return (
         <Page
             title={manifest.name}
-            trail={(
-                <Link
-                    to="/$workspace/extensions"
-                    params={{workspace: slug}}
-                    className="hover:text-ink hover:underline"
-                >
+            crumbs={[
+                <Link key="plugins" to="/$workspace/extensions" params={{workspace: slug}} className="hover:underline">
                     Plugins
-                </Link>
-            )}
+                </Link>,
+            ]}
             summary={(
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <Status tone={tone}>{stateLabel(activation.state)}</Status>
-                    <span className="font-mono text-note">{activation.packageId}</span>
-                    <span className="text-note">v{activation.version}</span>
-                    <span className="text-note">at {scopeText}</span>
-                    <span
-                        className={"rounded-xs bg-sunk px-1.5 py-0.5 text-tiny font-medium text-ink-mute "
-                            + "inset-ring inset-ring-rule"}
-                    >
-                        Experimental
+                    <span className="text-note">
+                        {`${activation.packageId} ${activation.version}, for ${scopeText}`}
                     </span>
                 </div>
             )}
@@ -308,7 +322,7 @@ function ActivationDetail({activation}: {readonly activation: Schema<"ExtensionA
                     )}
                     {(activation.state === "active" || activation.state === "degraded"
                         || activation.state === "update_pending") && (
-                        <Button busy={reactivate.isPending} onClick={() => reactivate.mutate("disabled")}>
+                        <Button busy={reactivate.isPending} onClick={() => setStopping(true)}>
                             Deactivate
                         </Button>
                     )}
@@ -318,18 +332,10 @@ function ActivationDetail({activation}: {readonly activation: Schema<"ExtensionA
         >
             <div className="grid gap-2">
                 <p className="max-w-3xl text-ink-soft">{manifest.description}</p>
+                <p className="max-w-3xl text-note text-ink-mute">{PLUGINS_EXPERIMENTAL_TEXT}</p>
                 {activation.state !== "degraded" && (
                     <p className="max-w-3xl text-ink-soft">{stateDetail(activation)}</p>
                 )}
-                <div className="mt-2 max-w-3xl">
-                    <Callout>
-                        <p>
-                            <strong className="font-semibold text-ink">Experimental.</strong>
-                            {" "}
-                            {PLUGINS_EXPERIMENTAL_TEXT.replace("Plugins are experimental. ", "")}
-                        </p>
-                    </Callout>
-                </div>
                 {activation.state === "degraded" && (
                     <div className="mt-2 max-w-3xl">
                         <Callout tone="warning">
@@ -346,28 +352,34 @@ function ActivationDetail({activation}: {readonly activation: Schema<"ExtensionA
                 )}
                 <Refusal error={reactivate.error ?? retry.error} />
             </div>
-            <Section
-                title="Permissions and requests"
-                note={"What this plugin asked for and what you have approved. "
-                    + "The server enforces these approvals on every call."}
-            >
+            <Section title="Permissions and requests" note="The server enforces what you approve on every call.">
                 <ApprovalPanel activation={activation} />
             </Section>
-            <Section
-                title="Version and dashboard parts"
-                note="Updates keep the previous version for a rollback. Changes apply to this activation only."
-            >
+            <Section title="Version and dashboard parts">
                 <VersionSection activation={activation} canManage={canManage} />
             </Section>
-            <Section
-                title="Settings"
-                note="Values for this activation. Secret settings are write-only and never displayed."
-            >
+            <Section title="Settings" note="Secret settings are never shown again.">
                 <ActivationSettingsPanel activation={activation} />
             </Section>
-            <Section title="Recent logs" note="Lines this plugin wrote, newest first.">
+            <Section title="Recent logs" note="Newest first.">
                 <ActivationLogs activationId={activation.id} />
             </Section>
+            {stopping && (
+                <Dialog open title={`Deactivate ${manifest.name}?`} onClose={() => setStopping(false)}>
+                    <Form
+                        action="Deactivate plugin"
+                        busy={reactivate.isPending}
+                        error={reactivate.error}
+                        onSubmit={() => reactivate.mutate("disabled")}
+                        onCancel={() => setStopping(false)}
+                    >
+                        <p>
+                            Its pages and background work stop. Settings and stored data are kept, and you can activate
+                            it again.
+                        </p>
+                    </Form>
+                </Dialog>
+            )}
             {removing && <RemoveDialog activation={activation} onClose={() => setRemoving(false)} />}
         </Page>
     );
